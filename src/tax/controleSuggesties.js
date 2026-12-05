@@ -220,3 +220,147 @@ export function vindInkomstenInKosten({ classified = [], bevestigd = {}, minPosi
   }
   return meldingen.sort((a, b) => b.in - a.in);
 }
+
+// ---------- C5–C8 (nieuw-V11R0, regressietest 5-12, akkoord Boska "Alle") ----------
+const r2 = (x) => Math.round(x * 100) / 100;
+const dagVan = (d) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
+const tekstVan = (t) => String(t.fullDescription || t.description || "");
+const kortVan = (t) => String(t.description || t.fullDescription || "").replace(/\s+/g, " ").trim();
+
+// C5 — uitgaande betalingen die als omzet tellen (negatieve omzet). Per tegenpartij, over alle jaren.
+export function vindUitgavenAlsOmzet({ classified = [], bevestigd = {}, minBedrag = 50 }) {
+  const per = new Map();
+  for (const t of classified) {
+    if (t.isMirror || t.transferLocked || !(t.amount < 0)) continue;
+    if (fiscalTreatmentOf(t.category) !== "omzet") continue;
+    const naam = t.counterparty || t.description || "onbekend";
+    const key = `uitOmzet|${t.counterpartyIban ? String(t.counterpartyIban).replace(/\s/g, "").toUpperCase() : counterpartyKey(naam, 1)}`;
+    if (bevestigd[key]) continue;
+    if (!per.has(key)) per.set(key, { key, naam, bedrag: 0, ids: [], jaren: new Set(), voorbeeld: kortVan(t).slice(0, 80), categorie: t.category });
+    const g = per.get(key);
+    g.bedrag += -t.amount; g.ids.push(t.id); g.jaren.add(t.year);
+  }
+  return [...per.values()].filter((g) => g.bedrag >= minBedrag)
+    .map((g) => ({ ...g, bedrag: r2(g.bedrag), aantal: g.ids.length, jaren: [...g.jaren].sort() }))
+    .sort((a, b) => b.bedrag - a.bedrag);
+}
+
+// C6 — dubbele betalingen: zelfde rekening, dag, bedrag, tegenpartij en omschrijving, maar los geboekt door de bank.
+export function vindDubbeleBetalingen({ classified = [], bevestigd = {}, minBedrag = 25 }) {
+  const groepen = new Map();
+  for (const t of classified) {
+    if (t.isMirror || !(t.amount < 0) || -t.amount < minBedrag || !t.date) continue;
+    const k = [t.ownAccount || t.source, dagVan(t.date), Math.round(t.amount * 100), (t.counterparty || "").toLowerCase().trim(), tekstVan(t).toLowerCase().replace(/\s+/g, " ").trim()].join("|");
+    if (!groepen.has(k)) groepen.set(k, []);
+    groepen.get(k).push(t);
+  }
+  const uit = [];
+  for (const lijst of groepen.values()) {
+    if (lijst.length < 2) continue;
+    const t = lijst[0];
+    const key = `dubbel|${lijst.map((x) => x.id).sort((a, b) => a - b).join(",")}`;
+    if (bevestigd[key]) continue;
+    const zelfdeSaldo = lijst.every((x) => x.balance != null && x.balance === t.balance);
+    uit.push({ key, date: t.date, naam: t.counterparty || t.description || "onbekend", omschrijving: kortVan(t).slice(0, 80), bedrag: r2(-t.amount), aantal: lijst.length, ids: lijst.map((x) => x.id), extraIds: lijst.slice(1).map((x) => x.id), categorie: t.category, zelfdeSaldo,
+      boekingen: lijst.map((x) => ({ id: x.id, date: x.date, bedrag: x.amount, saldo: x.balance ?? null, bestand: x.source || "", omschrijving: tekstVan(x).replace(/\s+/g, " ").trim() })) });
+  }
+  return uit.sort((a, b) => b.bedrag * (b.aantal - 1) - a.bedrag * (a.aantal - 1));
+}
+
+// C7 — btw-schuld die jaar op jaar oploopt: verschuldigd volgens de app min wat aan de Belastingdienst is betaald (cumulatief).
+export function vindGroeiendeBtwSchuld({ yearlyOpenOB = {}, classified = [], bevestigd = {}, korRegeling = false, minSchuld = 5000 }) {
+  if (korRegeling) return null;
+  const betaald = {};
+  const overig = {};
+  // een betaling in januari–maart hoort bij het jaar ervoor (btw over het vierde kwartaal)
+  const jaarVan = (t) => { const [y, m] = String(t.month || "").split("-").map(Number); return y ? (m <= 3 ? y - 1 : y) : t.year; };
+  for (const t of classified) {
+    if (t.isMirror) continue;
+    if (t.category === "Belastingen: OB") { const y = jaarVan(t); betaald[y] = (betaald[y] || 0) - (t.amount || 0); }
+    else if (t.category === "Belastingen: overig") { const y = jaarVan(t); overig[y] = (overig[y] || 0) - (t.amount || 0); }
+  }
+  const jaren = Object.keys(yearlyOpenOB).map(Number).sort((a, b) => a - b);
+  if (jaren.length < 3) return null;
+  let cum = 0;
+  const rijen = jaren.map((y) => { cum += (yearlyOpenOB[y] || 0) - (betaald[y] || 0); return { jaar: y, verschuldigd: r2(yearlyOpenOB[y] || 0), betaald: r2(betaald[y] || 0), schuld: r2(cum), overig: r2(overig[y] || 0) }; });
+  const n = rijen.length;
+  const groeit = rijen[n - 1].schuld > rijen[n - 2].schuld && rijen[n - 2].schuld > rijen[n - 3].schuld;
+  if (!groeit || rijen[n - 1].schuld < minSchuld) return null;
+  const key = `btwSchuld|${rijen[n - 1].jaar}`;
+  if (bevestigd[key]) return null;
+  return { key, rijen, heeftOverig: rijen.some((r) => Math.abs(r.overig) >= 1) };
+}
+
+// C8 — lease en auto nakijken: contractgegevens die niet passen bij de betalingen.
+const KENTEKEN_RE = /\b([A-Z0-9]{1,3}-[A-Z0-9]{2,3}-[A-Z0-9]{1,3})\b/gi;
+const normKenteken = (k) => String(k || "").toUpperCase().replace(/[\s-]/g, "");
+const kentekensIn = (txs) => {
+  const s = new Map();
+  for (const t of txs) for (const m of tekstVan(t).matchAll(KENTEKEN_RE)) {
+    const n = normKenteken(m[1]);
+    if (/[A-Z]/.test(n) && /\d/.test(n) && n.length === 6) s.set(n, m[1].toUpperCase());
+  }
+  return s;
+};
+const VERZEKERING_RE = /\b(premie|polis|verzeker\w*|assuradeur\w*|assurantie\w*)\b/i;
+const BTW_AUTO_RE = /\bbtw\b[^.]{0,20}\bauto\b|\bauto\b[^.]{0,20}\bbtw\b/i;
+const segmentenVan = (d) => (Array.isArray(d?.contracts) && d.contracts.length ? d.contracts : d ? [d] : []).filter(Boolean);
+const fmtD = (s) => { const d = new Date(s); return Number.isNaN(d.getTime()) ? String(s) : d.toLocaleDateString("nl-NL"); };
+
+export function vindLeaseSignalen({ leaseSummary = [], leaseDetails = {}, classified = [], bevestigd = {} }) {
+  const uit = [];
+  const add = (key, leaseKey, naam, tekst, extra = {}) => { if (!bevestigd[key] && !uit.some((x) => x.key === key)) uit.push({ key, leaseKey, naam, tekst, ...extra }); };
+  const laatsteDatum = classified.reduce((m, t) => (t.date && t.date > m ? t.date : m), new Date(0));
+  const leaseTxIds = new Set(leaseSummary.flatMap((l) => l.transactions.map((t) => t.id)));
+  const contractKentekens = new Map();
+  for (const l of leaseSummary) for (const sg of segmentenVan(leaseDetails[l.key])) if (sg.kenteken) contractKentekens.set(normKenteken(sg.kenteken), l);
+  for (const l of leaseSummary) {
+    const d = leaseDetails[l.key];
+    const segs = segmentenVan(d);
+    const txs = l.transactions || [];
+    const naam = l.name || l.key;
+    const inTx = kentekensIn(txs);
+    for (const sg of segs) {
+      const kc = normKenteken(sg.kenteken);
+      if (kc && inTx.size && !inTx.has(kc)) {
+        const anderen = [...inTx.values()];
+        const ander = [...inTx.keys()].map((k) => contractKentekens.get(k)).find((x) => x && x.key !== l.key);
+        add(`lease|kenteken|${l.key}`, l.key, naam, `Kenteken in het contract (${String(sg.kenteken).toUpperCase()}) staat niet in de betalingen; daar staat ${anderen.join(", ")}${ander ? `, het kenteken van "${ander.name}"` : ""}.`);
+      }
+      if (sg.startdatum && sg.datumEersteTermijn && new Date(sg.datumEersteTermijn) < new Date(sg.startdatum)) {
+        add(`lease|eerste|${l.key}`, l.key, naam, `Eerste termijn (${fmtD(sg.datumEersteTermijn)}) ligt vóór de startdatum (${fmtD(sg.startdatum)}).`);
+      }
+      const looptijd = Number(sg.looptijd) || 0;
+      const afTx = txs.filter((t) => t.amount < 0);
+      if (looptijd >= 12 && afTx.length === 1 && laatsteDatum - afTx[0].date > 90 * 86400000) {
+        const t = afTx[0];
+        add(`lease|een|${l.key}`, l.key, naam, `Contract van ${looptijd} maanden, 1 betaling (${fmtD(t.date)}, € ${Math.abs(t.amount).toLocaleString("nl-NL", { minimumFractionDigits: 2 })}). Aanbetaling of factuur van een ander contract?`);
+      }
+      // aanbetaling: staat er rond de startdatum een betaling van ongeveer dat bedrag, buiten deze lease?
+      const aanb = Number(sg.aanbetaling) || 0;
+      if (aanb > 0 && sg.startdatum) {
+        const start = new Date(sg.startdatum).getTime();
+        const binnen = (t) => Math.abs(t.date - start) <= 45 * 86400000 && Math.abs(-t.amount - aanb) <= aanb * 0.05;
+        if (!txs.some(binnen)) {
+          const kand = classified.find((t) => !t.isMirror && t.amount < 0 && !txs.includes(t) && t.accountType === "Zakelijk" && binnen(t))
+            || classified.find((t) => !t.isMirror && t.amount < 0 && leaseTxIds.has(t.id) && !txs.includes(t) && binnen(t));
+          if (kand) add(`lease|aanbetaling|${l.key}`, l.key, naam, `Aanbetaling € ${aanb.toLocaleString("nl-NL")} in het contract; op ${fmtD(kand.date)} is € ${Math.abs(kand.amount).toLocaleString("nl-NL", { minimumFractionDigits: 2 })} betaald aan ${kand.counterparty || "onbekend"} (nu: ${kand.category}).`, { txIds: [kand.id] });
+        }
+      }
+    }
+    // lijkt verzekering of inkoop, geen lease
+    const af = txs.filter((t) => t.amount < 0);
+    const heeftContract = segs.some((sg) => Number(sg.koopprijs) || Number(sg.maandbedrag) || Number(sg.looptijd));
+    if (!heeftContract && af.length && (af.some((t) => VERZEKERING_RE.test(`${t.counterparty || ""} ${tekstVan(t)}`)))) {
+      add(`lease|verzekering|${l.key}`, l.key, naam, "Lijkt een verzekering (premie/polis/assuradeur), geen lease.", { txIds: txs.map((t) => t.id), voorstel: "Verzekering: Zakelijk" });
+    } else if (!heeftContract && af.length === 1) {
+      add(`lease|los|${l.key}`, l.key, naam, "Eén losse betaling zonder contract: lijkt inkoop of een factuur, geen lease.", { txIds: txs.map((t) => t.id) });
+    }
+  }
+  // "btw voor auto" bij de autokosten: hoort bij de aanschaf (voorbelasting), geen kosten
+  for (const t of classified) {
+    if (t.isMirror || !(t.amount < 0) || t.accountType !== "Zakelijk" || fiscalTreatmentOf(t.category) !== "kosten" || !BTW_AUTO_RE.test(tekstVan(t))) continue;
+    add(`lease|btwauto|${t.id}`, null, t.counterparty || "onbekend", `Betaling "${kortVan(t).slice(0, 60)}" (${fmtD(t.date)}, € ${Math.abs(t.amount).toLocaleString("nl-NL", { minimumFractionDigits: 2 })}) staat op ${t.category}.`, { txIds: [t.id] });
+  }
+  return uit;
+}

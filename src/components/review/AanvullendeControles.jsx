@@ -145,13 +145,110 @@ function FactuurjaarBlok({ overzicht, uit, onFactuurjaar, onFactuurjaarBoeking }
   );
 }
 
-export default function AanvullendeControles({ data, onBevestig, onBevestigAlles, onToepassenTerugkerend, onToepassenTerugkerendAlle, onVerplaatsBijschrijvingen, onFactuurjaar, onFactuurjaarBoeking, onKostenVorigJaar }) {
+
+// nieuw-V11R0 — regressietest 5-12 (akkoord Boska "Alle"): uitgaven als omzet, dubbele betalingen, btw-schuld, lease en auto.
+function VerplaatsKeuze({ ids, onVerplaats, naam }) {
+  const [keuze, setKeuze] = useState("");
+  if (!onVerplaats) return null;
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <CategorieSelect value={keuze || null} onChange={setKeuze} placeholder="kies categorie…" className="rounded-full border border-slate-300 bg-white px-2 py-1 text-xs max-w-[14rem]" />
+      {keuze && <Knop primair onClick={() => { onVerplaats(ids, keuze, naam); setKeuze(""); }}>Toepassen</Knop>}
+    </span>
+  );
+}
+function DubbelItem({ d, onBevestig, onVerwijderDubbel }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="rounded-lg bg-white border border-slate-100 p-3 mb-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex-1 min-w-[16rem] text-left inline-flex items-start gap-1 hover:underline">
+          {open ? <ChevronDown className="w-4 h-4 shrink-0 mt-0.5" /> : <ChevronRight className="w-4 h-4 shrink-0 mt-0.5" />}
+          <span>{dat(d.date)} · <strong>{d.naam}</strong> · {d.aantal}× {eur(d.bedrag)} · {d.categorie}{d.zelfdeSaldo ? <span className="text-amber-800"> · zelfde saldo na boeking: dubbel ingelezen</span> : d.boekingen.every((b) => b.saldo != null) ? <span className="text-slate-500"> · saldo verschilt: {d.aantal}× afgeschreven door de bank</span> : null}</span>
+        </button>
+        <Knop onClick={() => onBevestig(d.key)}>OK, {d.aantal}× betaald</Knop>
+        {onVerwijderDubbel && new Set(d.boekingen.filter((b) => b.saldo != null).map((b) => b.saldo)).size <= 1 && <Knop primair onClick={() => onVerwijderDubbel(d.extraIds)}>Dubbel: {d.aantal - 1} verwijderen</Knop>}
+      </div>
+      {open && (
+        <table className="mt-2 w-full text-xs">
+          <thead><tr className="text-slate-500"><th className="text-left">Datum</th><th className="text-right">Bedrag</th><th className="text-right">Saldo na boeking</th><th className="text-left pl-3">Bestand</th><th className="text-left">Omschrijving</th></tr></thead>
+          <tbody>{d.boekingen.map((b) => (
+            <tr key={b.id} className="align-top"><td>{dat(b.date)}</td><td className="text-right">{eur(b.bedrag)}</td><td className="text-right">{b.saldo == null ? "—" : eur(b.saldo)}</td><td className="pl-3 break-all">{b.bestand}</td><td className="break-words">{b.omschrijving}</td></tr>
+          ))}</tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+function ExtraControles({ data, onBevestig, onVerplaats, onOpenLease, onVerwijderDubbel }) {
+  const uitOmzet = data.uitgavenAlsOmzet || [], dubbel = data.dubbeleBetalingen || [], lease = data.leaseSignalen || [], btw = data.btwSchuld;
+  if (!uitOmzet.length && !dubbel.length && !lease.length && !btw) return null;
+  return (
+    <>
+      {uitOmzet.length > 0 && (
+        <div>
+          <h4 className="font-semibold text-slate-800 mb-1.5">Uitgaven geboekt als omzet</h4>
+          {uitOmzet.map((u) => (
+            <div key={u.key} className="rounded-lg bg-white border border-slate-100 p-3 mb-2">
+              <p><strong>{u.naam}</strong>: {u.aantal}× betaald, samen <strong>{eur(u.bedrag)}</strong> ({u.jaren.join(", ")}), nu op {u.categorie}.</p>
+              {u.voorbeeld && <p className="text-slate-500">Bijvoorbeeld: {u.voorbeeld}</p>}
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <span className="text-slate-500">Zet op:</span>
+                <VerplaatsKeuze ids={u.ids} onVerplaats={onVerplaats} naam={u.naam} />
+                <Knop onClick={() => onBevestig(u.key)}>Klopt, creditnota of terugbetaling</Knop>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {dubbel.length > 0 && (
+        <div>
+          <h4 className="font-semibold text-slate-800 mb-1.5">Dubbele betalingen</h4>
+          {dubbel.map((d) => <DubbelItem key={d.key} d={d} onBevestig={onBevestig} onVerwijderDubbel={onVerwijderDubbel} />)}
+          <p className="text-xs text-slate-400">Zelfde dag, bedrag, tegenpartij en omschrijving.</p>
+        </div>
+      )}
+      {btw && (
+        <div>
+          <h4 className="font-semibold text-slate-800 mb-1.5">Btw-schuld loopt op</h4>
+          <div className="rounded-lg bg-white border border-slate-100 p-3 mb-2">
+            <table className="w-full max-w-xl">
+              <thead><tr className="text-slate-500"><th className="text-left">Jaar</th><th className="text-right">Btw volgens de app</th><th className="text-right">Betaald</th><th className="text-right">Schuld eind jaar</th>{btw.heeftOverig && <th className="text-right">Op Belastingen: overig</th>}</tr></thead>
+              <tbody>{btw.rijen.map((r) => <tr key={r.jaar}><td>{r.jaar}</td><td className="text-right">{eur(r.verschuldigd)}</td><td className="text-right">{eur(r.betaald)}</td><td className="text-right font-semibold">{eur(r.schuld)}</td>{btw.heeftOverig && <td className="text-right">{eur(r.overig)}</td>}</tr>)}</tbody>
+            </table>
+            <p className="mt-1.5 text-slate-600">{btw.heeftOverig ? "Btw-betalingen horen op Belastingen: OB. Staan ze op Belastingen: overig, of staat omzet of voorbelasting verkeerd?" : "Ontbreken btw-betalingen (categorie Belastingen: OB), of staat omzet of voorbelasting verkeerd?"}</p>
+            <div className="mt-2"><Knop onClick={() => onBevestig(btw.key)}>Klopt zo</Knop></div>
+          </div>
+        </div>
+      )}
+      {lease.length > 0 && (
+        <div>
+          <h4 className="font-semibold text-slate-800 mb-1.5">Lease en auto nakijken</h4>
+          {lease.map((l) => (
+            <div key={l.key} className="rounded-lg bg-white border border-slate-100 p-3 mb-2">
+              <p><strong>{l.naam}</strong>: {l.tekst}</p>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {l.leaseKey && onOpenLease && <Knop primair onClick={() => onOpenLease(l.leaseKey)}>Lease openen</Knop>}
+                {l.voorstel && onVerplaats && <Knop primair onClick={() => onVerplaats(l.txIds, l.voorstel, l.naam)}>Zet op {l.voorstel}</Knop>}
+                {l.txIds && !l.voorstel && <><span className="text-slate-500">Zet op:</span><VerplaatsKeuze ids={l.txIds} onVerplaats={onVerplaats} naam={l.naam} /></>}
+                <Knop onClick={() => onBevestig(l.key)}>Klopt zo</Knop>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+export default function AanvullendeControles({ data, onBevestig, onBevestigAlles, onToepassenTerugkerend, onToepassenTerugkerendAlle, onVerplaatsBijschrijvingen, onFactuurjaar, onFactuurjaarBoeking, onKostenVorigJaar, onOpenLease, onVerwijderDubbel }) {
   const [openOverride, setOpenOverride] = useState(null);
   if (!data) return null;
   const { dekking, terugkerend, sprongen } = data;
   const kostenIn = data.kostenIn || [];
   // 15V7: jaarverschillen (sprongen) zijn "inzicht" en tellen niet mee als punt om te bekijken.
-  const totaal = (dekking.aantalVerdacht > 0 ? 1 : 0) + terugkerend.length + kostenIn.length + (data.grooteTeruggaven || []).length;
+  const totaal = (dekking.aantalVerdacht > 0 ? 1 : 0) + terugkerend.length + kostenIn.length + (data.grooteTeruggaven || []).length
+    + (data.uitgavenAlsOmzet || []).length + (data.dubbeleBetalingen || []).length + (data.leaseSignalen || []).length + (data.btwSchuld ? 1 : 0);
   const gatenAlleen = !!data.gatenAlleen;
   const open = openOverride === null ? totaal > 0 : openOverride;
   const inzichtTekst = sprongen.length > 0 ? ` · inzicht: ${sprongen.length}` : "";
@@ -203,6 +300,8 @@ export default function AanvullendeControles({ data, onBevestig, onBevestigAlles
             )}
             <p className="text-xs text-slate-400">Groen = transacties · grijs = geen mutaties (saldo klopt) · amber = controleren · licht = buiten de geladen periode</p>
           </div>
+
+          <ExtraControles data={data} onBevestig={onBevestig} onVerplaats={onVerplaatsBijschrijvingen} onOpenLease={onOpenLease} onVerwijderDubbel={onVerwijderDubbel} />
 
           <FactuurjaarBlok overzicht={data.factuurjaar} uit={data.factuurjaarUit} onFactuurjaar={onFactuurjaar} onFactuurjaarBoeking={onFactuurjaarBoeking} />
 

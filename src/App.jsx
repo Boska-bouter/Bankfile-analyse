@@ -39,7 +39,7 @@ import { zetDossierTerug } from "./dossier/dossierVelden.js";
 import { useTodoItems } from "./dossier/useTodoItems.jsx";
 import ConfirmDialog from "./components/shared/ConfirmDialog.jsx";
 import UndoToast from "./components/shared/UndoToast.jsx";
-import { berekenDekking, vindTerugkerendeInconsistenties, vindJaarSprongen, vindInkomstenInKosten } from "./tax/controleSuggesties.js";
+import { berekenDekking, vindTerugkerendeInconsistenties, vindJaarSprongen, vindInkomstenInKosten, vindUitgavenAlsOmzet, vindDubbeleBetalingen, vindGroeiendeBtwSchuld, vindLeaseSignalen } from "./tax/controleSuggesties.js";
 import { berekenJaarPeriodes } from "./utils/periode.js";
 import ZoekAllesModal from "./components/shared/ZoekAllesModal.jsx";
 import BegrippenModal from "./components/shared/BegrippenModal.jsx";
@@ -950,6 +950,12 @@ export default function App() {
     const fps = group.slice(1).map((t) => t.fingerprint);
     setExcludedDuplicateFingerprints((prev) => [...new Set([...prev, ...fps])]);
   };
+  // nieuw-V11R0 — wens Boska 5-12: dubbele boeking (dubbel ingelezen) bekijken en 1 verwijderen, of OK.
+  const verwijderDubbel = (ids) => {
+    snapshotBeforeAction("Dubbele boeking verwijderd");
+    const fps = ids.map((id) => fingerprintByTxId[id]).filter(Boolean);
+    setExcludedDuplicateFingerprints((prev) => [...new Set([...prev, ...fps])]);
+  };
   const restoreDuplicateGroup = (group) => {
     snapshotBeforeAction("Duplicaat hersteld");
     const fpSet = new Set(group.slice(1).map((t) => t.fingerprint));
@@ -1509,6 +1515,11 @@ export default function App() {
       terugkerend: vindTerugkerendeInconsistenties({ classified, overridesByRow, bevestigd: bevestigdeControles }),
       sprongen: vindJaarSprongen({ classified, bevestigd: bevestigdeControles, gatenAlleen: rechtsvorm !== "bv" }),
       kostenIn: vindInkomstenInKosten({ classified, bevestigd: bevestigdeControles }),
+      // nieuw-V11R0 — regressietest 5-12
+      uitgavenAlsOmzet: modus?.berekening === "prive" ? [] : vindUitgavenAlsOmzet({ classified, bevestigd: bevestigdeControles }),
+      dubbeleBetalingen: vindDubbeleBetalingen({ classified, bevestigd: bevestigdeControles }),
+      btwSchuld: vindGroeiendeBtwSchuld({ yearlyOpenOB, classified, bevestigd: bevestigdeControles, korRegeling }),
+      leaseSignalen: vindLeaseSignalen({ leaseSummary, leaseDetails, classified, bevestigd: bevestigdeControles }),
       gatenAlleen: rechtsvorm !== "bv",
       eenzijdig: gezamenlijkePeriode(periodePerSoort.Zakelijk, periodePerSoort.Prive)?.eenzijdig || [],
       factuurjaar: factuurjaarOverzicht(classified),
@@ -1524,7 +1535,7 @@ export default function App() {
       })(),
       jaren: [...new Set(allTransactions.map((t) => t.year))],
     };
-  }, [allTransactions, importDiagnostics, fileContinuity, accountTypeByFile, ownAccountByFile, classified, overridesByRow, bevestigdeControles, rechtsvorm, periodePerSoort]);
+  }, [allTransactions, importDiagnostics, fileContinuity, accountTypeByFile, ownAccountByFile, classified, overridesByRow, bevestigdeControles, rechtsvorm, modus, periodePerSoort, yearlyOpenOB, korRegeling, leaseSummary, leaseDetails]);
   // beide-V11R7 — omzet in het factuurjaar aan/uit, of één boeking toch in het jaar van ontvangst (classification/factuurjaar.js).
   const zetFactuurjaar = (uit) => setBevestigdeControles((prev) => ({ ...(prev || {}), factuurjaar: { ...(prev?.factuurjaar || {}), uit } }));
   const zetFactuurjaarBoeking = (id, niet) => setBevestigdeControles((prev) => {
@@ -1549,7 +1560,7 @@ export default function App() {
   };
   // release33V7 — bijschrijvingen van één tegenpartij in een kostencategorie naar een andere categorie (bijv. omzet).
   const verplaatsBijschrijvingen = (ids, categorie, naam) => {
-    snapshotBeforeAction(`Bijschrijvingen ${naam} → ${categorie}`);
+    snapshotBeforeAction(`Boekingen ${naam} → ${categorie}`);
     const type = mainCategoryOf(categorie) === "Privé" ? "Prive" : "Zakelijk"; // beide-V10R9 — privékeuze is geen zakelijke boeking
     setOverridesByRow((prev) => { const next = { ...prev }; for (const id of ids) next[id] = { ...(prev[id] || {}), category: categorie, type }; return next; });
   };
@@ -1697,7 +1708,7 @@ export default function App() {
     pendingPersonReview, personBulkAction, personReviewSectionRef, personSearch, personSummary,
     reviewedOverigKeys, reviewedPersonKeys,
     priGroupForYear, priGroupShown, privateLoanSummary, priveOnlyDossier, priveRekeningGeladen,
-    removeDuplicateGroup, removeDuplicates, removeFile, requestSetCategoryZakelijkPercentage, requestSetRekeningPercentage, restoreDuplicateGroup,
+    removeDuplicateGroup, removeDuplicates, removeFile, requestSetCategoryZakelijkPercentage, requestSetRekeningPercentage, restoreDuplicateGroup, verwijderDubbel,
     setActivaDetailsModalKey, setAutoStatus, setDismissedDuplicateNotice, setDuplicateDetailGroup, setEnergieZakelijkPercentageStatus,
     setGemeentelijkeKostenZakelijkPercentageStatus, setHelpPopupChapter, setHuurZakelijkPercentageStatus, setIncomeSearch, setKmVergoedingField,
     setLeaseDetailsModalKey, openLeaseWizard, addManualLease, removeManualLease, koppelBetalingen, wijsKandidatenAf, behandelAlsLease, wijsZoekAf, verwachteLeaseOverig, setLoanDetailsModalKey, setOpenConfidenceLevel, setOverigSearch, setPersonSearch,

@@ -290,6 +290,8 @@ export function looksLikeForeignCardPayment(tx) {
 // Alleen voor geld dat binnenkomt: uitgaand naar de eigen naam kiezen ondernemers verschillend (bij een BV vaak loon, test RG).
 // huishoudboekje-V6R4 — betaaldiensten en kasstortingen: nooit een opdrachtgever of leverancier (ook gebruikt door utils/wizardSuggesties.js).
 export const GEEN_PARTIJ = /betaalverzoek|tikkie|geldmaat|geldautomaat|online payment|\bmollie\b|\badyen\b|buckaroo|pay\.nl|multisafepay|derdengelden|\bpaypal\b|\bklarna\b|\bsumup\b|\bccv\b/i;
+// nieuw-V11R0 — woorden waarmee een uitgaande betaling aan een opdrachtgever toch omzet (creditnota/terugbetaling) is.
+const CREDIT_WOORDEN = /\b(creditnota|credit nota|creditfactu|terugbetaling|restitutie|retour|terugstorting|correctie|teveel ontvangen|te veel ontvangen)\w*/i;
 // huishoudboekje-V7R2 — "ij" en "y" als dezelfde letter (Reijnhout/Reynhout, Bijl/Byl).
 export const ijY = (t) => String(t || "").replace(/ij/g, "y");
 export const LENING_EXPLICIET = /\blening|\bgeleend|\buitgeleend|\bleen\b|\blenen\b/i;
@@ -440,7 +442,11 @@ export function autoClassify(tx, rules, businessKeywords, businessExpenseKeyword
   // huishoudboekje-V6R4 — een betaaldienst als opdrachtgever (Tikkie, "Rabo Betaalverzoek") telt alleen voor geld dat binnenkomt (Koenders 6-11:
   // honderden betaalverzoeken die híj betaalde telden als omzet; in Houtman zijn binnenkomende Tikkies wél omzet). Een betaling áán een echte
   // opdrachtgever blijft omzet (creditnota/terugbetaling, zo gekozen in JvS en Houtman).
-  const isBiz = businessKeywords.some((kw) => (isIncome || !GEEN_PARTIJ.test(kw)) && textHasKeyword(text, kw));
+  // nieuw-V11R0 — fout 2 regressietest 5-12 (Boska "Alle"): een UITGAANDE betaling aan een opdrachtgever is alleen nog omzet (negatief) als
+  // de omschrijving zegt dat het een creditnota/terugbetaling is. Anders (bijv. "Fac. Nr." van een opdrachtgever die ook levert) volgt de
+  // gewone uitgavenindeling; Koenders: 35 inkoopfacturen (€ 16.124) telden als negatieve omzet.
+  const isBiz = businessKeywords.some((kw) => (isIncome || !GEEN_PARTIJ.test(kw)) && textHasKeyword(text, kw))
+    && (isIncome || CREDIT_WOORDEN.test(text));
   if (isBiz) {
     // nieuw-V3R2 — advies ChatGPT 11-11 (Boska "Ja"): ook bij een bevestigde opdrachtgever gaan borg, schade-uitkering en een lening die
     // met zoveel woorden in de omschrijving staat vóór. Een creditnota/terugbetaling van een opdrachtgever blijft omzet (JvS, Houtman).

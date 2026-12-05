@@ -60,6 +60,12 @@ export function getGiften(year) {
   const v = Number(_giften?.[year]);
   return Number.isFinite(v) && v > 0 ? v : 0;
 }
+// nieuw-V11R0 — persoonsgebonden aftrek per jaar (regressietest 5-12, Meijer 2024: studiekosten € 1.303 bij de Belastingdienst).
+// Het aftrekbare bedrag (na drempels) dat de gebruiker opgeeft in tariefOverrides[jaar].persoonsgebondenAftrek. Telt niet voor de Zvw.
+export function getPersoonsgebondenAftrek(year) {
+  const v = Number(_overrides?.[year]?.persoonsgebondenAftrek);
+  return Number.isFinite(v) && v > 0 ? v : 0;
+}
 export function getOverigInkomenBox1(year) {
   const v = Number(_overigInkomen?.[year]);
   return Number.isFinite(v) && v > 0 ? v : 0;
@@ -139,14 +145,16 @@ function berekenIbMetToevoegingen(belastbaar, year, aftrekposten) {
   const b = Math.max(0, belastbaar || 0);
   const giften = getGiften(year);
   const giftenAftrekBedrag = giften > 0 ? giftenAftrek(giften, b + overig, year) : 0;
-  const basis = Math.max(0, belastingOverSchijvenVoor(Math.max(0, b + overig - giftenAftrekBedrag), t) - belastingOverSchijvenVoor(overig, t));
+  // alleen het deel dat tegen de winst wegvalt (de rest gaat tegen het overig inkomen, buiten deze berekening)
+  const pga = Math.min(getPersoonsgebondenAftrek(year), Math.max(0, b - giftenAftrekBedrag));
+  const basis = Math.max(0, belastingOverSchijvenVoor(Math.max(0, b + overig - giftenAftrekBedrag - pga), t) - belastingOverSchijvenVoor(overig, t));
   const topGrens = t.brackets.length > 1 ? t.brackets[t.brackets.length - 2].tot : 0;
   const toptarief = t.brackets[t.brackets.length - 1].tarief;
   const verschil = Math.max(0, toptarief - (t.aftrekBeperkingPct || 0) / 100);
   const inkomenZonderAftrek = (belastbaar || 0) + (aftrekposten || 0) + overig;
-  const deelInTopschijf = Math.max(0, Math.min((aftrekposten || 0) + giftenAftrekBedrag, inkomenZonderAftrek - topGrens));
+  const deelInTopschijf = Math.max(0, Math.min((aftrekposten || 0) + giftenAftrekBedrag + pga, inkomenZonderAftrek - topGrens));
   const beperking = t.aftrekBeperkingPct ? deelInTopschijf * verschil : 0;
-  return { belasting: basis + beperking, belastingVoorBeperking: basis, beperkingAftrek: beperking, overigInkomen: overig, giften, giftenAftrek: giftenAftrekBedrag, tariefStatus: status };
+  return { belasting: basis + beperking, belastingVoorBeperking: basis, beperkingAftrek: beperking, overigInkomen: overig, giften, giftenAftrek: giftenAftrekBedrag, persoonsgebondenAftrek: pga, tariefStatus: status };
 }
 
 export function estimateIncomeTax(winst, year, zelfstandigenaftrekToegepast = true) {
@@ -366,7 +374,11 @@ function heffingskortingenVoor(winst, belastbaarInkomen, year) {
     const { waarde: t } = resolveTariefGroep("ib", year);
     gebruiktOpOverig = Math.min(computeAlgemeneHeffingskorting(overig, year) + computeArbeidskorting(overig, year), belastingOverSchijvenVoor(overig, t));
   } else {
-    algemeneHeffingskorting = computeAlgemeneHeffingskorting(bi, year);
+    // nieuw-V11R0 — de algemene heffingskorting gaat uit van het inkomen NA persoonsgebonden aftrek (giften en opgegeven aftrek).
+    const giften = getGiften(year);
+    const gAftrek = giften > 0 ? giftenAftrek(giften, bi + overig, year) : 0;
+    const biNa = Math.max(0, bi - gAftrek - getPersoonsgebondenAftrek(year));
+    algemeneHeffingskorting = computeAlgemeneHeffingskorting(biNa, year);
     arbeidskorting = computeArbeidskorting(winst, year);
   }
   const werkelijk = Number(_overrides?.[year]?.werkelijkeHeffingskorting);
@@ -557,4 +569,20 @@ export function computeMogelijkeKia(totaalInvestering, year) {
   if (totaalInvestering <= s.vastTot) return s.vastBedrag;
   if (totaalInvestering <= s.nul) return Math.max(0, s.vastBedrag - (totaalInvestering - s.vastTot) * (s.afbouwPct / 100));
   return 0;
+}
+
+// nieuw-V11R0 — IB na heffingskortingen als er `verrekend` aan verlies uit een ander jaar van de belastbare winst af gaat
+// (verliesverrekening box 1, tax/verliesverrekening.js). De Zvw verandert niet door verliesverrekening.
+export function ibNaVerliesverrekening(winst, year, ondernemersaftrekBedrag, staatNegatiefToe, verrekend) {
+  const u = computeBelastbareWinstUitsplitsing(winst, year, ondernemersaftrekBedrag, staatNegatiefToe);
+  const toegepast = (winst || 0) - u.naOndernemersaftrek;
+  const b = Math.max(0, u.belastbaar - (verrekend || 0));
+  const r = berekenIbMetToevoegingen(b, year, toegepast + u.mkbVrijstellingBedrag);
+  const hk = heffingskortingenVoor(winst, b, year);
+  return Math.max(0, (r.belasting || 0) - (hk.totaal || 0));
+}
+// nieuw-V11R0 — opgegeven antwoorden over verliesverrekening (tariefOverrides[jaar].verlies), zie tax/verliesverrekening.js.
+export function getVerliesKeuze(year) {
+  const v = _overrides?.[year]?.verlies;
+  return v && typeof v === "object" ? v : {};
 }

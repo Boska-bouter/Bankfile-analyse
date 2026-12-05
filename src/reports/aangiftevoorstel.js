@@ -6,8 +6,9 @@ import {
   estimateIncomeTax, estimateZvw, estimateHeffingskortingen, computeMogelijkeKia,
   getIbParams, computeOndernemersaftrekMetReserve, estimateIncomeTaxMetOndernemersaftrek,
   estimateZvwMetOndernemersaftrek, estimateHeffingskortingenMetOndernemersaftrek, startersaftrekBedrag,
-  resolveZelfstandigenaftrekStatusForYear, computeBelastbareWinstUitsplitsing,
+  resolveZelfstandigenaftrekStatusForYear, computeBelastbareWinstUitsplitsing, getOverigInkomenBox1, ibNaVerliesverrekening, getVerliesKeuze,
 } from "../tax/incomeTax.js";
+import { verrekenVolgensKeuze } from "../tax/verliesverrekening.js";
 import { computeIbBoxMapping, zakItemsVoorIb } from "../tax/boxMapping.js";
 import { werkruimteRegelHtml } from "./werkruimteBlok.js";
 import { computeChecklistLikeDataForYear } from "../tax/checklist.js";
@@ -76,18 +77,34 @@ export function banksaldiVoorJaar(classified, year, accountTypeByFile = null, be
       gevonden = true;
       continue;
     }
+    // nieuw-V11R0 — fout 1 regressietest 5-12 (Koenders): per REKENING één tijdlijn i.p.v. per bestand optellen.
+    // Overlappende bankbestanden (bijv. 2021-bestand met ook de boekingen van 1-1-2022) telden anders dubbel mee.
     const perBron = new Map();
     for (const t of rek) { if (!perBron.has(t.source)) perBron.set(t.source, []); perBron.get(t.source).push(t); }
-    for (const lijst of perBron.values()) {
+    const bronnen = [...perBron.values()].map((lijst) => {
       const opId = [...lijst].sort((a, b) => a.id - b.id);
-      const chrono = opId.length > 1 && opId[0].date > opId[opId.length - 1].date ? opId.reverse() : opId;
-      // nieuw-V8R7 — op kalenderjaar van de boekingsdatum (niet het toegerekende jaar): het banksaldo op 31-12 is wat de bank dan liet zien.
-      const voor = chrono.filter((t) => jrVan(t) < year), dit = chrono.filter((t) => jrVan(t) === year);
-      if (!dit.length && !voor.length) continue;
-      if (dit.length) { begin += dit[0].balance - dit[0].amount; eind += dit[dit.length - 1].balance; }
-      else { const l = voor[voor.length - 1]; if (chrono.some((t) => jrVan(t) > year)) { begin += l.balance; eind += l.balance; } else continue; }
-      gevonden = true;
+      return opId.length > 1 && opId[0].date > opId[opId.length - 1].date ? opId.reverse() : opId;
+    }).sort((a, b) => a[0].date - b[0].date);
+    // alleen ontdubbelen tegen boekingen uit een EERDER bestand (binnen één bestand kan dezelfde combinatie echt twee keer voorkomen)
+    const gezien = new Set(), chrono = [];
+    for (const lijst of bronnen) {
+      const ditBestand = [];
+      for (const t of lijst) {
+        const sleutel = `${new Date(t.date).toISOString().slice(0, 10)}|${Math.round((t.amount || 0) * 100)}|${Math.round((t.balance || 0) * 100)}`;
+        ditBestand.push(sleutel);
+        if (gezien.has(sleutel)) continue;
+        chrono.push(t);
+      }
+      for (const k of ditBestand) gezien.add(k);
     }
+    // stabiel sorteren op datum: binnen één dag blijft de volgorde van het bankbestand staan
+    chrono.sort((a, b) => a.date - b.date);
+    // nieuw-V8R7 — op kalenderjaar van de boekingsdatum (niet het toegerekende jaar): het banksaldo op 31-12 is wat de bank dan liet zien.
+    const voor = chrono.filter((t) => jrVan(t) < year), dit = chrono.filter((t) => jrVan(t) === year);
+    if (!dit.length && !voor.length) continue;
+    if (dit.length) { begin += dit[0].balance - dit[0].amount; eind += dit[dit.length - 1].balance; }
+    else { const l = voor[voor.length - 1]; if (chrono.some((t) => jrVan(t) > year)) { begin += l.balance; eind += l.balance; } else continue; }
+    gevonden = true;
   }
   return gevonden ? { begin: Math.round(begin * 100) / 100, eind: Math.round(eind * 100) / 100 } : null;
 }
@@ -535,6 +552,7 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
       <div><span>MKB-winstvrijstelling (${winstUitsplitsing.mkbPct}%)</span><span>- ${eur(winstUitsplitsing.mkbVrijstellingBedrag)}</span></div>
       <div class="tussentotaal"><span>Indicatieve belastbare winst</span><span>${eur(winstUitsplitsing.belastbaar)}</span></div>
       ${(ibEstimate.giftenAftrek || 0) > 0 ? `<div><span>Aftrek giften (betaald ${eur(ibEstimate.giften)}, na drempel)</span><span>- ${eur(ibEstimate.giftenAftrek)}</span></div>` : ""}
+      ${(ibEstimate.persoonsgebondenAftrek || 0) > 0 ? `<div><span>Persoonsgebonden aftrek (opgegeven)</span><span>- ${eur(ibEstimate.persoonsgebondenAftrek)}</span></div>` : ""}
     </div>
     ${(ibEstimate.overigInkomen || 0) > 0 ? `<div class="kerncijfers-stappen">
       <div><span>Overig inkomen box 1 (loon/uitkering, bruto per jaar, opgegeven)</span><span>${eur(ibEstimate.overigInkomen)}</span></div>
@@ -590,7 +608,8 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
   } else {
     const i = ibNa(ibEstimate, heffingskortingen);
     const t = i + zvwEstimate.bijdrage;
-    JAAR_TOTALEN.push({ year, totaal: t, winst: summary.winst, ib: i, zvw: zvwEstimate.bijdrage, btw: korRegeling ? null : btwJaarSaldo });
+    JAAR_TOTALEN.push({ year, totaal: t, winst: summary.winst, ib: i, zvw: zvwEstimate.bijdrage, btw: korRegeling ? null : btwJaarSaldo,
+      belastbaar: winstUitsplitsing.belastbaar, mkbPct: winstUitsplitsing.mkbPct, oa: ondernemersaftrekBedrag, staatNegatiefToe: ondernemersaftrekVoorJaar ? startersaftrekToegepast : false });
     // nieuw-V4R4 — IB vóór korting, heffingskortingen en het effect van overig inkomen zichtbaar (Boska 13-11:
     // "de te betalen belasting verandert, maar het is niet te zien waardoor").
     const overigInk = ibEstimate.overigInkomen || 0;
@@ -944,6 +963,7 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
     ${rij(`Mkb-winstvrijstelling ${String(winstUitsplitsing.mkbPct).replace(".", ",")}%`, af(winstUitsplitsing.mkbVrijstellingBedrag))}
     ${rij("Belastbare winst", eh(winstUitsplitsing.belastbaar), "tot")}
     ${(ibEstimate.giftenAftrek || 0) > 0 ? rij(`Aftrek giften (betaald ${eh(ibEstimate.giften)}, na drempel)`, af(ibEstimate.giftenAftrek)) : ""}
+    ${(ibEstimate.persoonsgebondenAftrek || 0) > 0 ? rij("Persoonsgebonden aftrek (opgegeven)", af(ibEstimate.persoonsgebondenAftrek)) : ""}
     ${overigInk > 0 ? rij("Overig inkomen box 1 (loon/uitkering, bruto)", eh(overigInk)) : ""}
     ${scherm("Belasting en premies")}
     ${rij("Inkomstenbelasting vóór heffingskortingen", eh(ibEstimate.belasting || 0))}
@@ -1240,6 +1260,43 @@ export function buildAangiftevoorstelHtml(yearsToInclude, classified, categoryBt
   const restTekst = (r) => Math.abs(r) < 0.5 ? "€ 0" : `${eur(Math.abs(r))} ${r < 0 ? "terug" : "bij"}`;
   const vlCellen = (j) => { if (!heeftVl) return ""; const v = vlVan(j.year); return v ? `<td class="num">${eur(v.totaal)}</td><td class="num"><strong>${restTekst(j.totaal - v.totaal)}</strong></td>` : `<td class="num">—</td><td class="num"><strong>${restTekst(j.totaal)}</strong></td>`; };
   const vlTotaal = bepaald.reduce((a, j) => a + (vlVan(j.year)?.totaal || 0), 0);
+  // nieuw-V11R0 — verliesverrekening box 1: alleen zoals opgegeven bij Aannames (vastgesteld, al gebruikt, jaar van verwerking; Boska 5-12).
+  const verliesBox1Html = () => {
+    // verlies uit werk en woning = negatief resultaat na verrekening met overig inkomen box 1 van hetzelfde jaar
+    const grondslag = (j) => {
+      const g = j.onbekend ? (j.winst || 0) : (j.belastbaar < 0 ? j.belastbaar : j.winst < 0 ? j.winst * (1 - (j.mkbPct || 0) / 100) : (j.belastbaar || 0));
+      return g < 0 ? Math.min(0, g + getOverigInkomenBox1(j.year)) : g;
+    };
+    const vv = verrekenVolgensKeuze(JAAR_TOTALEN.map((j) => ({ year: j.year, grondslag: grondslag(j), onbekend: !!j.onbekend })), getVerliesKeuze, false);
+    if (!vv.heeftVerlies) return "";
+    const vvRegel = (y, p) => {
+      const basis = `Verlies ${y} ${eur(p.verlies)}`;
+      if (p.status === "verrekend") return `${basis}: ${eur(p.verrekend)} verrekend met ${p.verrekenJaar}${p.alVerrekend ? ` (eerder al ${eur(p.alVerrekend)})` : ""}${p.rest > 0.5 ? `; nog te verrekenen ${eur(p.rest)}` : ""}.${p.eerder ? ` Let op: wettelijk komt ${p.eerder} eerst (heeft winst).` : ""}`;
+      if (p.status === "al verrekend") return `${basis}: al verrekend.`;
+      if (p.status === "niet vastgesteld") return `${basis}: nog niet vastgesteld, niet verrekend.`;
+      if (p.status === "jaar niet gekozen") return `${basis}: vastgesteld, jaar van verwerking nog niet gekozen.`;
+      if (p.status === "jaar niet in rapport") return `${basis}: te verwerken in ${p.verrekenJaar}, niet in dit rapport.`;
+      if (p.status === "jaar niet toegestaan") return `${basis}: ${p.verrekenJaar} valt buiten de verrekentermijn.`;
+      if (p.status === "geen winst in doeljaar") return `${basis}: ${p.verrekenJaar} heeft geen winst, niet verrekend.`;
+      if (p.status === "doeljaar onbekend") return `${basis}: in ${p.verrekenJaar} is het urencriterium onbekend, niet verrekend.`;
+      return `${basis}: niet verrekend. Vraag open bij Aannames: vastgesteld en al gebruikt?`;
+    };
+    const regels = Object.entries(vv.perVerlies).map(([y, p]) => `<div>${vvRegel(y, p)}</div>`).join("");
+    if (!bepaald.some((j) => vv.perJaar[j.year]?.verrekend > 0)) return `<h3>Verliesverrekening box 1</h3><div class="kerncijfers-voetnoot">${regels}</div>`;
+    let totVoor = 0, totNa = 0;
+    const rijen = bepaald.map((j) => {
+      const p = vv.perJaar[j.year];
+      const naIb = p.verrekend > 0 ? ibNaVerliesverrekening(j.winst, j.year, j.oa, j.staatNegatiefToe, p.verrekend) : j.ib;
+      const na = naIb + j.zvw;
+      totVoor += j.totaal; totNa += na;
+      return `<tr><td><strong>${j.year}</strong></td><td class="num">${p.verlies ? eur(p.verlies) : "—"}</td><td class="num">${p.verrekend ? `- ${eur(p.verrekend)}` : "—"}</td><td class="num">${eur(j.totaal)}</td><td class="num"><strong>${eur(na)}</strong></td></tr>`;
+    }).join("");
+    return `<h3>Verliesverrekening box 1</h3>
+  <div class="totaal-kaart"><table class="samenvatting-scenarios overzicht-jaren"><thead><tr><th>Jaar</th><th>Verlies</th><th>Verrekend met dit jaar</th><th>IB + Zvw</th><th>IB + Zvw na verliesverrekening</th></tr></thead><tbody>
+    ${rijen}
+    <tr class="totaal"><td>Totaal</td><td></td><td></td><td class="num">${eur(totVoor)}</td><td class="num">${eur(totNa)}</td></tr>
+  </tbody></table><div class="kerncijfers-voetnoot">${regels}<div>Zoals opgegeven bij Aannames. Alleen met de winst, niet met overig inkomen. Zvw ongewijzigd.</div></div></div>`;
+  };
   const overzichtJarenHtml = yearsToInclude.length > 1 && JAAR_TOTALEN.length > 0
     ? `<h2>Overzicht ${Math.min(...yearsToInclude)} – ${Math.max(...yearsToInclude)}</h2>
   <div class="totaal-kaart"><table class="samenvatting-scenarios overzicht-jaren"><thead><tr><th>Jaar</th><th>Winst uit onderneming</th><th>IB ná heffingskorting</th><th>Zvw-bijdrage</th><th>IB + Zvw</th>${heeftVl ? "<th>Voorlopige aanslag</th><th>Na voorlopige aanslag</th>" : ""}${heeftBtw ? "<th>BTW-saldo jaar</th>" : ""}</tr></thead><tbody>
@@ -1247,7 +1304,7 @@ export function buildAangiftevoorstelHtml(yearsToInclude, classified, categoryBt
       ? `<tr><td><strong>${j.year}</strong></td><td class="num">${eur(j.winst)}</td><td class="num" colspan="${heeftVl ? 5 : 3}">urencriterium onbekend — zie de twee scenario's in dat jaar</td>${heeftBtw ? `<td class="num btw">${btwTekst(j.btw)}</td>` : ""}</tr>`
       : `<tr><td><strong>${j.year}</strong></td><td class="num">${eur(j.winst)}</td><td class="num">${eur(j.ib)}</td><td class="num">${eur(j.zvw)}</td><td class="num"><strong>${eur(j.totaal)}</strong></td>${vlCellen(j)}${heeftBtw ? `<td class="num btw">${btwTekst(j.btw)}</td>` : ""}</tr>`).join("")}
     <tr class="totaal"><td>Totaal${onbekendeJaren.length ? ` (zonder ${onbekendeJaren.join(", ")})` : ""}</td><td class="num">${eur(somVan("winst"))}</td><td class="num">${eur(somVan("ib"))}</td><td class="num">${eur(somVan("zvw"))}</td><td class="num">${eur(grandTotaal)}</td>${heeftVl ? `<td class="num">${eur(vlTotaal)}</td><td class="num">${restTekst(grandTotaal - vlTotaal)}</td>` : ""}${heeftBtw ? `<td class="num btw">${btwTekst(bepaald.reduce((a, j) => a + (j.btw || 0), 0))}</td>` : ""}</tr>
-  </tbody></table><p class="kerncijfers-voetnoot">Indicatief, op basis van de bankgegevens. De IB is berekend na aftrek van de ondernemersaftrek (zoals de zelfstandigenaftrek) en de MKB-winstvrijstelling, voor zover die van toepassing zijn.${heeftVl ? " Voorlopige aanslag = de opgegeven voorlopige aanslag IB en Zvw; Na voorlopige aanslag = wat bij de definitieve aanslag nog bij moet of terugkomt. Of de voorlopige aanslag al is betaald, staat per jaar hieronder." : " Zonder verrekening van voorschotten, voorlopige aanslagen of wat al is betaald."}${heeftBtw ? " De BTW wordt per kwartaal aangegeven en staat daarom apart, niet in het totaal IB + Zvw." : ""} Per jaar volgt hieronder de volledige berekening.</p></div>`
+  </tbody></table><p class="kerncijfers-voetnoot">Indicatief, op basis van de bankgegevens. De IB is berekend na aftrek van de ondernemersaftrek (zoals de zelfstandigenaftrek) en de MKB-winstvrijstelling, voor zover die van toepassing zijn.${heeftVl ? " Voorlopige aanslag = de opgegeven voorlopige aanslag IB en Zvw; Na voorlopige aanslag = wat bij de definitieve aanslag nog bij moet of terugkomt. Of de voorlopige aanslag al is betaald, staat per jaar hieronder." : " Zonder verrekening van voorschotten, voorlopige aanslagen of wat al is betaald."}${heeftBtw ? " De BTW wordt per kwartaal aangegeven en staat daarom apart, niet in het totaal IB + Zvw." : ""} Per jaar volgt hieronder de volledige berekening.</p></div>${verliesBox1Html()}`
     : "";
 
   return `<!DOCTYPE html>
