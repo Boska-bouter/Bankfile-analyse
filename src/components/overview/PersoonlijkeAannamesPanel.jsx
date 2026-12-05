@@ -1,3 +1,4 @@
+import VerliesVragen, { verliesKeuze } from "./VerliesVragen.jsx";
 import { kmBekend, kmMaxVoorJaar } from "../../tax/kmVergoeding.js";
 import { useState, useEffect } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
@@ -91,8 +92,9 @@ export default function PersoonlijkeAannamesPanel({
     (gedeeldeHuur && huurZakelijkPercentageStatus?.[activeYear] == null) ||
     (gedeeldeEnergie && energieZakelijkPercentageStatus?.[activeYear] == null) ||
     (gedeeldeGemeentelijkeKosten && gemeentelijkeKostenZakelijkPercentageStatus?.[activeYear] == null);
-  const [open, setOpen] = useState(!!percentageOpen);
-  useEffect(() => { if (percentageOpen) setOpen(true); }, [percentageOpen, activeYear]);
+  const verliesOpen = winst < 0 && !verliesKeuze(tariefOverrides, activeYear).vastgesteld;
+  const [open, setOpen] = useState(!!percentageOpen || verliesOpen);
+  useEffect(() => { if (percentageOpen || verliesOpen) setOpen(true); }, [percentageOpen, verliesOpen, activeYear]);
   // Dit paneel blijft altijd zichtbaar zodra er een actief jaar is — de auto-status-vraag hieronder
   // is relevant voor vrijwel elk dossier (bijna iedere zzp'er/BV heeft een auto), ongeacht of er dit
   // jaar winst is.
@@ -158,6 +160,7 @@ export default function PersoonlijkeAannamesPanel({
       </div>
       {open && (
         <div className="px-5 pb-5 space-y-4">
+          <VerliesVragen activeYear={activeYear} winst={winst} isBv={isBv} tariefOverrides={tariefOverrides} onSetTariefOverrides={onSetTariefOverrides} />
           {!isBv && (<>
           <div>
             <label className="text-sm font-medium text-slate-700 block mb-1">
@@ -254,6 +257,30 @@ export default function PersoonlijkeAannamesPanel({
                 </div>
               );
             })()}
+          </div>
+
+          {/* nieuw-V11R0 — persoonsgebonden aftrek per jaar (regressietest 5-12, akkoord Boska) */}
+          <div className="pt-2 border-t border-slate-200">
+            <label className="text-sm font-medium text-slate-700 block mb-1">
+              Persoonsgebonden aftrek in {activeYear} (aftrekbaar bedrag na drempel)
+            </label>
+            <input
+              key={`pga-${activeYear}`}
+              type="number" min="0" step="10" inputMode="decimal" placeholder="€ 0"
+              value={tariefOverrides?.[activeYear]?.persoonsgebondenAftrek || ""}
+              onChange={(e) => {
+                const v = parseFloat(e.target.value);
+                const next = { ...(tariefOverrides || {}) };
+                const rest = { ...(next[activeYear] || {}) };
+                if (Number.isFinite(v) && v > 0) rest.persoonsgebondenAftrek = v; else delete rest.persoonsgebondenAftrek;
+                if (Object.keys(rest).length) next[activeYear] = rest; else delete next[activeYear];
+                onSetTariefOverrides(next);
+              }}
+              className="w-44 rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
+            />
+            <p className="mt-1.5 text-xs text-slate-400">
+              Bijvoorbeeld specifieke zorgkosten of alimentatie. Giften aan een ANBI telt de app al uit de bank.
+            </p>
           </div>
 
           <TarievenJaarEditor activeYear={activeYear} years={years} tariefOverrides={tariefOverrides} onSetTariefOverrides={onSetTariefOverrides} />

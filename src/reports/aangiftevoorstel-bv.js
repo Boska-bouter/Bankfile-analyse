@@ -5,6 +5,8 @@
 // rechtsvorm-onafhankelijk (Route B: gebaseerd op fiscalTreatmentOf(categorie), niet op wie de
 // ondernemer is) — en voegt daar de BV-specifieke belastinglaag (Vpb/box 2) en balansmutaties
 // (rekening-courant, kapitaalstorting, dividend) overheen.
+import { verrekenVolgensKeuze } from "../tax/verliesverrekening.js";
+import { getVerliesKeuze } from "../tax/incomeTax.js";
 import { factuurjaarRegel } from "../classification/factuurjaar.js";
 import { CATEGORY_ORDER, fiscalTreatmentOf } from "../classification/categories.js";
 import { computeBtw, computeQuarterlyBtwForYear } from "../tax/btw.js";
@@ -669,12 +671,43 @@ export function buildAangiftevoorstelBvHtml(yearsToInclude, classified, category
   const grandTotaalBv = JAAR_TOTALEN_BV.reduce((a, j) => a + j.totaal, 0);
   // release33V5 — bij meerdere jaren bovenaan een overzicht per jaar met totaal (vervangt het losse totaalblok onderaan).
   const btwT = (v) => v == null ? "—" : `${eur(Math.abs(v))} ${v < 0 ? "terug" : "te betalen"}`;
+  // nieuw-V11R0 — verliesverrekening Vpb: alleen zoals opgegeven bij Aannames (Boska 5-12).
+  const verliesVpbHtml = () => {
+    const vv = verrekenVolgensKeuze(JAAR_TOTALEN_BV.map((j) => ({ year: j.year, grondslag: j.winst || 0 })), getVerliesKeuze, true);
+    if (!vv.heeftVerlies) return "";
+    const vvRegel = (y, p) => {
+      const basis = `Verlies ${y} ${eur(p.verlies)}`;
+      if (p.status === "verrekend") return `${basis}: ${eur(p.verrekend)} verrekend met ${p.verrekenJaar}${p.alVerrekend ? ` (eerder al ${eur(p.alVerrekend)})` : ""}${p.rest > 0.5 ? `; nog te verrekenen ${eur(p.rest)}` : ""}.${p.eerder ? ` Let op: wettelijk komt ${p.eerder} eerst (heeft winst).` : ""}`;
+      if (p.status === "al verrekend") return `${basis}: al verrekend.`;
+      if (p.status === "niet vastgesteld") return `${basis}: nog niet vastgesteld, niet verrekend.`;
+      if (p.status === "jaar niet gekozen") return `${basis}: vastgesteld, jaar van verwerking nog niet gekozen.`;
+      if (p.status === "jaar niet in rapport") return `${basis}: te verwerken in ${p.verrekenJaar}, niet in dit rapport.`;
+      if (p.status === "jaar niet toegestaan") return `${basis}: ${p.verrekenJaar} valt buiten de verrekentermijn.`;
+      if (p.status === "geen winst in doeljaar") return `${basis}: ${p.verrekenJaar} heeft geen winst, niet verrekend.`;
+      if (p.status === "doeljaar onbekend") return `${basis}: in ${p.verrekenJaar} is het urencriterium onbekend, niet verrekend.`;
+      return `${basis}: niet verrekend. Vraag open bij Aannames: vastgesteld en al gebruikt?`;
+    };
+    const regels = Object.entries(vv.perVerlies).map(([y, p]) => `<div>${vvRegel(y, p)}</div>`).join("");
+    if (!JAAR_TOTALEN_BV.some((j) => vv.perJaar[j.year].verrekend > 0)) return `<h3>Verliesverrekening Vpb</h3><div class="kerncijfers-voetnoot">${regels}</div>`;
+    let totVoor = 0, totNa = 0;
+    const rijen = JAAR_TOTALEN_BV.map((j) => {
+      const p = vv.perJaar[j.year];
+      const na = p.verrekend > 0 ? estimateVpb(p.naVerrekening, j.year).belasting : j.totaal;
+      totVoor += j.totaal; totNa += na;
+      return `<tr><td><strong>${j.year}</strong></td><td class="num">${p.verlies ? eur(p.verlies) : "—"}</td><td class="num">${p.verrekend ? `- ${eur(p.verrekend)}` : "—"}</td><td class="num">${eur(j.totaal)}</td><td class="num"><strong>${eur(na)}</strong></td></tr>`;
+    }).join("");
+    return `<h3>Verliesverrekening Vpb</h3>
+  <div class="totaal-kaart"><table class="samenvatting-scenarios overzicht-jaren"><thead><tr><th>Jaar</th><th>Verlies</th><th>Verrekend met dit jaar</th><th>Geschatte Vpb</th><th>Vpb na verliesverrekening</th></tr></thead><tbody>
+    ${rijen}
+    <tr class="totaal"><td>Totaal</td><td></td><td></td><td class="num">${eur(totVoor)}</td><td class="num">${eur(totNa)}</td></tr>
+  </tbody></table><div class="kerncijfers-voetnoot">${regels}<div>Zoals opgegeven bij Aannames.</div></div></div>`;
+  };
   const overzichtJarenHtml = JAAR_TOTALEN_BV.length > 1
     ? `<h2>Overzicht ${JAAR_TOTALEN_BV[0].year} – ${JAAR_TOTALEN_BV[JAAR_TOTALEN_BV.length - 1].year}</h2>
   <div class="totaal-kaart"><table class="samenvatting-scenarios overzicht-jaren"><thead><tr><th>Jaar</th><th>Resultaat vóór belasting</th><th>Geschatte Vpb</th><th>BTW-saldo jaar</th></tr></thead><tbody>
     ${JAAR_TOTALEN_BV.map((j) => `<tr><td><strong>${j.year}</strong></td><td class="num">${eur(j.winst)}</td><td class="num"><strong>${eur(j.totaal)}</strong></td><td class="num btw">${btwT(j.btw)}</td></tr>`).join("")}
     <tr class="totaal"><td>Totaal</td><td class="num">${eur(JAAR_TOTALEN_BV.reduce((a, j) => a + (j.winst || 0), 0))}</td><td class="num">${eur(grandTotaalBv)}</td><td class="num btw">${btwT(JAAR_TOTALEN_BV.reduce((a, j) => a + (j.btw || 0), 0))}</td></tr>
-  </tbody></table><p class="kerncijfers-voetnoot">Indicatief, zonder verrekening van voorschotten of voorlopige aanslagen. De BTW wordt per kwartaal aangegeven en staat daarom apart. Per jaar volgt hieronder de volledige berekening.</p></div>`
+  </tbody></table><p class="kerncijfers-voetnoot">Indicatief, zonder verrekening van voorschotten of voorlopige aanslagen. De BTW wordt per kwartaal aangegeven en staat daarom apart. Per jaar volgt hieronder de volledige berekening.</p></div>${verliesVpbHtml()}`
     : "";
 
   return `<!DOCTYPE html>
