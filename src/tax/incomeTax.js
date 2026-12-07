@@ -71,7 +71,13 @@ export function getPersoonsgebondenAftrek(year) {
 export const STAKINGSAFTREK_MAX = 3630;
 export const VERKOOP_ONDERNEMING = "Verkoop onderneming (goodwill)";
 let _stakingswinst = {};
-export function registerStakingswinst(perJaar) { _stakingswinst = perJaar && typeof perJaar === "object" ? perJaar : {}; }
+let _stakingBetaaldJaren = [];
+export function registerStakingswinst(perJaar, betaaldJaren = []) {
+  _stakingswinst = perJaar && typeof perJaar === "object" ? perJaar : {};
+  _stakingBetaaldJaren = Array.isArray(betaaldJaren) ? betaaldJaren.map(Number) : [];
+}
+// V1R2 — jaren waarin de koper volgens de bank betaalde (ook als de betalingen naar het verkoopjaar zijn verschoven).
+export function getStakingBetaaldJaren() { return _stakingBetaaldJaren; }
 export function getStakingswinst(year) {
   const v = Number(_stakingswinst?.[year]);
   return Number.isFinite(v) && v > 0 ? v : 0;

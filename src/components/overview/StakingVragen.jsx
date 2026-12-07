@@ -1,5 +1,5 @@
 import { eur } from "../../utils/amounts.js";
-import { getStakingswinst, stakingsaftrekVoor, STAKINGSAFTREK_MAX } from "../../tax/incomeTax.js";
+import { getStakingswinst, getStakingBetaaldJaren, stakingsaftrekVoor, STAKINGSAFTREK_MAX } from "../../tax/incomeTax.js";
 
 // V1R1 — wens Boska 7-12: verkoop onderneming (goodwill) met stakingsaftrek. Opgeslagen in tariefOverrides[jaar].staking =
 // { gestaakt: "ja" | "nee", eerderGebruikt: "ja" | "nee", eerderBedrag }.
@@ -9,7 +9,27 @@ export function stakingVraagOpen(tariefOverrides, jaar) {
 
 export default function StakingVragen({ activeYear, years = [], verkoopJaar, onSetVerkoopJaar, tariefOverrides, onSetTariefOverrides }) {
   const stakingswinst = getStakingswinst(activeYear);
-  if (!(stakingswinst > 0)) return null;
+  const veldStijl = "rounded-veld border border-slate-300 bg-white px-2.5 py-1.5 text-sm";
+  const jaarKeuze = onSetVerkoopJaar && (
+    <div>
+      <label className="text-sm font-medium text-slate-700 block mb-1">In welk jaar is de onderneming verkocht?</label>
+      <select value={verkoopJaar || ""} onChange={(e) => onSetVerkoopJaar(e.target.value ? Number(e.target.value) : null)} className={veldStijl}>
+        <option value="">Jaar van de betaling</option>
+        {[...years].map(Number).sort((a, b) => a - b).map((y) => <option key={y} value={y}>{y}</option>)}
+      </select>
+      {verkoopJaar && <p className="mt-1 text-xs text-slate-600">Alle betalingen voor de verkoop tellen in {verkoopJaar}.</p>}
+    </div>
+  );
+  // V1R2 — melding Boska 7-12: ook in een betaaljaar waaruit de betalingen naar het verkoopjaar zijn verschoven blijft het blok staan.
+  if (!(stakingswinst > 0)) {
+    if (!getStakingBetaaldJaren().includes(Number(activeYear))) return null;
+    return (
+      <div className="rounded-lg border border-lime-300 bg-lime-50 p-3 space-y-3">
+        <p className="text-sm font-semibold text-lime-900">Verkoop onderneming: betalingen {activeYear} tellen in {verkoopJaar}</p>
+        {jaarKeuze}
+      </div>
+    );
+  }
   const k = tariefOverrides?.[activeYear]?.staking || {};
   const uit = stakingsaftrekVoor(activeYear, k, stakingswinst);
   const zet = (veld, waarde) => {
@@ -25,16 +45,7 @@ export default function StakingVragen({ activeYear, years = [], verkoopJaar, onS
   return (
     <div className="rounded-lg border border-lime-300 bg-lime-50 p-3 space-y-3">
       <p className="text-sm font-semibold text-lime-900">Verkoop onderneming {activeYear}: {eur(stakingswinst)}</p>
-      {onSetVerkoopJaar && (
-        <div>
-          <label className="text-sm font-medium text-slate-700 block mb-1">In welk jaar is de onderneming verkocht?</label>
-          <select value={verkoopJaar || ""} onChange={(e) => onSetVerkoopJaar(e.target.value ? Number(e.target.value) : null)} className={veld}>
-            <option value="">Jaar van de betaling</option>
-            {[...years].map(Number).sort((a, b) => a - b).map((y) => <option key={y} value={y}>{y}</option>)}
-          </select>
-          {verkoopJaar && <p className="mt-1 text-xs text-slate-600">Alle betalingen voor de verkoop tellen in {verkoopJaar}.</p>}
-        </div>
-      )}
+      {jaarKeuze}
       {uit.status !== "jaar van verkoop open" && <div>
         <label className="text-sm font-medium text-slate-700 block mb-1">Is de onderneming in {activeYear} helemaal gestaakt of verkocht?</label>
         <select value={k.gestaakt || ""} onChange={(e) => zet("gestaakt", e.target.value)} className={veld}>

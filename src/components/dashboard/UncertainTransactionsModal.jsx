@@ -372,6 +372,13 @@ export default function UncertainTransactionsModal({
             </button>
           )}
         </div>
+        {/* V1R2 — melding Boska 7-12: alles gecontroleerd, dan een duidelijke afsluiter. */}
+        {!aiAan && groepen.length > 0 && openGroepenAantal === 0 && (
+          <div className="flex items-center justify-between gap-3 px-4 py-3 border-t border-emerald-200 bg-emerald-50 shrink-0">
+            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-800"><Check className="h-4 w-4" /> Alles gecontroleerd</span>
+            <button onClick={onClose} className="rounded-lg bg-emerald-700 text-white px-4 py-2 text-sm font-semibold hover:bg-emerald-800">Sluiten</button>
+          </div>
+        )}
       </div>
     </div>
   );
