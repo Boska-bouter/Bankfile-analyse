@@ -7,7 +7,7 @@ import {
   getIbParams, computeOndernemersaftrekMetReserve, estimateIncomeTaxMetOndernemersaftrek,
   estimateZvwMetOndernemersaftrek, estimateHeffingskortingenMetOndernemersaftrek, startersaftrekBedrag,
   resolveZelfstandigenaftrekStatusForYear, computeBelastbareWinstUitsplitsing, getOverigInkomenBox1, ibNaVerliesverrekening, getVerliesKeuze,
-  ondernemersaftrekTotaal, stakingsaftrekVoor, getPersoonsgebondenAftrek,
+  ondernemersaftrekTotaal, stakingsaftrekVoor, getStakingBoekwaarde, getPersoonsgebondenAftrek,
 } from "../tax/incomeTax.js";
 import { verrekenVolgensKeuze } from "../tax/verliesverrekening.js";
 import { computeIbBoxMapping, zakItemsVoorIb } from "../tax/boxMapping.js";
@@ -656,7 +656,8 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
     const label = st.status === "toegepast" ? `Stakingsaftrek (max. € 3.630${st.eerder > 0 ? `, eerder gebruikt ${eh(st.eerder)}` : ""})`
       : st.status === "niet gestaakt" ? "Stakingsaftrek: onderneming niet helemaal gestaakt"
       : st.status === "jaar van verkoop open" ? "Stakingsaftrek: jaar van verkoop nog niet gekozen" : "Stakingsaftrek: vraag open bij Persoonlijke aannames";
-    return rij(`Stakingswinst (verkoop onderneming)`, eh(st.stakingswinst)) + rij(label, reden);
+    const boek = st.boekwaarde > 0 ? rij("Verkoopprijs onderneming", eh(st.verkoopprijs)) + rij("Boekwaarde overgedragen bedrijfsmiddelen en voorraad", af(st.boekwaarde)) : "";
+    return boek + rij(`Stakingswinst (verkoop onderneming)`, eh(st.stakingswinst)) + rij(label, reden);
   };
   // nieuw-V10R6 — Boska 24-11: onder een kostenregel kort wat erin zit (categorieën met bedrag, grootste eerst).
   const watErinZit = (perCategorie, totaal = null) => {
@@ -708,6 +709,7 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
     ${rij("Inkoopkosten, uitbesteed werk en andere externe kosten", eh(inkoopGroep))}
     ${andereExterneKostenBedrag >= 0.5 ? "" : watErinZit(ib.inkoopkosten.perCategorie, inkoopGroep)}
     ${machineAfschr >= 0.5 ? rij("Afschrijvingen (apparatuur en machines)", eh(machineAfschr)) : ""}
+    ${getStakingBoekwaarde(year) >= 0.5 ? rij("waarvan boekwaarde overgedragen bij verkoop onderneming", eh(getStakingBoekwaarde(year)), "sub") : ""}
     ${rij("Overige bedrijfskosten", `${overigeGroep < 0 ? "− " : ""}${eh(overigeGroep)}`)}
     ${overigeRubrieken.map((r) => rij(esc(r.naam), `${r.totaal < 0 ? "− " : ""}${eh(Math.abs(r.totaal))}`, "sub") + watErinZit(r.perCategorie, r.totaal)).join("")}
     ${heeftAuto || leaseRente >= 0.5 ? rij(`Auto- en transportkosten${autoOnttrekking > 0 ? " (totale autokosten)" : ""}`, eh(autoTotaal), "sub") : ""}

@@ -1,3 +1,4 @@
+import { getStakingBoekwaarde } from "./incomeTax.js";
 // Activaregister — houdt per bedrijfsmiddel (machine, gereedschap, inventaris) de gegevens bij
 // die de Belastingdienst nodig heeft om de jaarlijkse afschrijving te berekenen: aanschafwaarde,
 // aanschafdatum, afschrijvingstermijn (in jaren) en restwaarde. Rekent lineair af (het gangbare,
@@ -114,7 +115,10 @@ export function computeActivaAfschrijvingForYear(activaSummary, activaDetails, y
     const r = computeAfschrijvingPerJaar(details, year);
     if (r) totaalAfschrijving += r.afschrijving;
   }
-  return { totaalAfschrijving, onvolledig };
+  // V1R3 — boekwaarde overgedragen bij verkoop onderneming (zie getStakingBoekwaarde).
+  const boekwaardeVerkoop = getStakingBoekwaarde(year);
+  totaalAfschrijving += boekwaardeVerkoop;
+  return { totaalAfschrijving, onvolledig, boekwaardeVerkoop };
 }
 
 // Som van de aanschafwaarde van bedrijfsmiddelen die dit specifieke jaar zijn aangeschaft — de

@@ -5,17 +5,21 @@ import { computeAfschrijvingPerJaar, computeActivaSummary } from "../tax/activa.
 import { buildLeaseActivumFromSegment, groupSegmentenOpKenteken } from "../tax/autoBijtelling.js";
 import { buildKoopActivum } from "../tax/autoActiva.js";
 import { computeFinancialLeaseAmortizationMultiSegment } from "../tax/loanAmortization.js";
+import { getStakingOverdrachtJaar } from "../tax/incomeTax.js";
 import { computeOnbetaaldGedeelteKoop, computeFinancialLeaseRate, getLeaseSegments } from "../tax/financialLease.js";
 
 // Boekwaarde aan het eind van jaar j; 0 vóór aanschaf en vanaf het jaar van verkoop/beëindiging.
-function boekwaardeEindVan(activum, j) {
+function boekwaardeEindVan(activum, j, eigendom = false) {
   if (!activum?.aanschafdatum) return 0;
   if (j < new Date(activum.aanschafdatum).getFullYear()) return 0;
   if (activum.einddatum && j >= new Date(activum.einddatum).getFullYear()) return 0;
+  // V1R3 — verkoop onderneming met opgegeven boekwaarde: activa overgedragen in dat jaar.
+  const overdracht = eigendom ? getStakingOverdrachtJaar() : null;
+  if (eigendom && overdracht != null && j >= overdracht) return 0;
   const r = computeAfschrijvingPerJaar(activum, j);
   return r ? r.boekwaardeEindJaar : 0;
 }
-const beginEind = (activum, year) => ({ begin: boekwaardeEindVan(activum, year - 1), eind: boekwaardeEindVan(activum, year) });
+const beginEind = (activum, year, eigendom = false) => ({ begin: boekwaardeEindVan(activum, year - 1, eigendom), eind: boekwaardeEindVan(activum, year, eigendom) });
 
 export function balansPostenVoorJaar({ classified, year, accountTypeByFile, leaseSummary, leaseDetails, activaDetails, autoActivaDetails, autoWizardStatus, beginsaldo = null }) {
   let leaseElders = 0;
@@ -74,11 +78,11 @@ export function balansPostenVoorJaar({ classified, year, accountTypeByFile, leas
   for (const a of computeActivaSummary(classified || [], activaDetails || {})) {
     const d = activaDetails?.[a.key];
     if (!d || d.onbekend || !d.aanschafwaarde || !d.aanschafdatum || !d.afschrijvingstermijnJaren) continue;
-    tel(overig, beginEind(d, year), d);
+    tel(overig, beginEind(d, year, true), d);
   }
   if (autoWizardStatus?.soort === "koop" && autoActivaDetails) {
     const activum = buildKoopActivum(autoActivaDetails);
-    if (activum) tel(auto, beginEind(activum, year), activum);
+    if (activum) tel(auto, beginEind(activum, year, true), activum);
   }
   // Zakelijke spaarrekening die niet als bestand is geladen: saldo = som van de overboekingen ernaartoe.
   // nieuw-V9R9 — Boska 23-11: ook "Interne overboeking" vanaf de zakelijke rekening (naar een andere, niet geladen

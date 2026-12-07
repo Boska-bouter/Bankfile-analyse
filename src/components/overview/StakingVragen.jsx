@@ -1,4 +1,5 @@
 import { eur } from "../../utils/amounts.js";
+import { computeAfschrijvingPerJaar } from "../../tax/activa.js";
 import { getStakingswinst, getStakingBetaaldJaren, stakingsaftrekVoor, STAKINGSAFTREK_MAX } from "../../tax/incomeTax.js";
 
 // V1R1 — wens Boska 7-12: verkoop onderneming (goodwill) met stakingsaftrek. Opgeslagen in tariefOverrides[jaar].staking =
@@ -7,7 +8,7 @@ export function stakingVraagOpen(tariefOverrides, jaar) {
   return getStakingswinst(jaar) > 0 && /open/.test(stakingsaftrekVoor(jaar, tariefOverrides?.[jaar]?.staking || {}).status);
 }
 
-export default function StakingVragen({ activeYear, years = [], verkoopJaar, onSetVerkoopJaar, tariefOverrides, onSetTariefOverrides }) {
+export default function StakingVragen({ activeYear, years = [], activaSummary = [], activaDetails = {}, verkoopJaar, onSetVerkoopJaar, tariefOverrides, onSetTariefOverrides }) {
   const stakingswinst = getStakingswinst(activeYear);
   const veldStijl = "rounded-veld border border-slate-300 bg-white px-2.5 py-1.5 text-sm";
   const jaarKeuze = onSetVerkoopJaar && (
@@ -42,10 +43,37 @@ export default function StakingVragen({ activeYear, years = [], verkoopJaar, onS
     onSetTariefOverrides(next);
   };
   const veld = "rounded-veld border border-slate-300 bg-white px-2.5 py-1.5 text-sm";
+  // V1R3 — boekwaarde eind {jaar} van de activa in de app (zonder eerdere einddatum) als voorstel.
+  const activaBoekwaarde = (activaSummary || []).reduce((som, a) => {
+    const d = activaDetails?.[a.key];
+    if (!d || d.onbekend || !d.aanschafwaarde || !d.aanschafdatum || !d.afschrijvingstermijnJaren) return som;
+    if (new Date(d.aanschafdatum).getFullYear() > activeYear) return som;
+    if (d.einddatum && new Date(d.einddatum).getFullYear() < activeYear) return som;
+    const r = computeAfschrijvingPerJaar(d, activeYear);
+    return som + (r ? r.boekwaardeEindJaar : 0);
+  }, 0);
+  const boekwaardeVraag = uit.status !== "jaar van verkoop open" && (
+    <div>
+      <label className="text-sm font-medium text-slate-700 block mb-1">Boekwaarde overgedragen bedrijfsmiddelen en voorraad</label>
+      <input type="number" min="0" step="1" inputMode="decimal" value={k.boekwaarde ?? ""} placeholder="€ 0"
+        onChange={(e) => { const v = parseFloat(e.target.value); zet("boekwaarde", Number.isFinite(v) && v >= 0 ? v : null); }}
+        className="w-44 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm" />
+      {activaBoekwaarde >= 0.5 && Math.abs(activaBoekwaarde - Number(k.boekwaarde ?? NaN)) >= 0.5 && (
+        <button type="button" onClick={() => zet("boekwaarde", Math.round(activaBoekwaarde))}
+          className="ml-2 rounded-lg border border-lime-400 bg-white px-2.5 py-1.5 text-sm text-lime-900 hover:bg-lime-100">
+          Overnemen uit activa: {eur(activaBoekwaarde)}
+        </button>
+      )}
+      {k.boekwaarde != null && k.boekwaarde !== "" && (
+        <p className="mt-1 text-xs text-slate-600">Stakingswinst {activeYear}: {eur(uit.verkoopprijs)} − {eur(uit.boekwaarde)} = {eur(uit.stakingswinst)}</p>
+      )}
+    </div>
+  );
   return (
     <div className="rounded-lg border border-lime-300 bg-lime-50 p-3 space-y-3">
       <p className="text-sm font-semibold text-lime-900">Verkoop onderneming {activeYear}: {eur(stakingswinst)}</p>
       {jaarKeuze}
+      {boekwaardeVraag}
       {uit.status !== "jaar van verkoop open" && <div>
         <label className="text-sm font-medium text-slate-700 block mb-1">Is de onderneming in {activeYear} helemaal gestaakt of verkocht?</label>
         <select value={k.gestaakt || ""} onChange={(e) => zet("gestaakt", e.target.value)} className={veld}>
