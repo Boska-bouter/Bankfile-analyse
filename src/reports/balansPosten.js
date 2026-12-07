@@ -5,7 +5,7 @@ import { computeAfschrijvingPerJaar, computeActivaSummary } from "../tax/activa.
 import { buildLeaseActivumFromSegment, groupSegmentenOpKenteken } from "../tax/autoBijtelling.js";
 import { buildKoopActivum } from "../tax/autoActiva.js";
 import { computeFinancialLeaseAmortizationMultiSegment } from "../tax/loanAmortization.js";
-import { getStakingOverdrachtJaar } from "../tax/incomeTax.js";
+import { getStakingOverdrachtJaar, getStakingBoekwaarde } from "../tax/incomeTax.js";
 import { computeOnbetaaldGedeelteKoop, computeFinancialLeaseRate, getLeaseSegments } from "../tax/financialLease.js";
 
 // Boekwaarde aan het eind van jaar j; 0 vóór aanschaf en vanaf het jaar van verkoop/beëindiging.
@@ -75,15 +75,23 @@ export function balansPostenVoorJaar({ classified, year, accountTypeByFile, leas
     leaseschuld.begin += saldoVoor(new Date(year, 0, 1));
     leaseschuld.eind += saldoVoor(new Date(year + 1, 0, 1));
   }
+  // V1R5 — boekwaarde bij verkoop onderneming die niet uit activa in de app komt (Boska 7-12: verschil € 10.000 in de
+  // Balanscheck): die activa stonden op 1-1 van het verkoopjaar op de balans en zijn in dat jaar overgedragen.
+  const overdrachtJaar = getStakingOverdrachtJaar();
+  let inApp = 0;
+  const telInApp = (activum) => { if (overdrachtJaar === year) inApp += boekwaardeEindVan(activum, year); };
   for (const a of computeActivaSummary(classified || [], activaDetails || {})) {
     const d = activaDetails?.[a.key];
     if (!d || d.onbekend || !d.aanschafwaarde || !d.aanschafdatum || !d.afschrijvingstermijnJaren) continue;
     tel(overig, beginEind(d, year, true), d);
+    telInApp(d);
   }
   if (autoWizardStatus?.soort === "koop" && autoActivaDetails) {
     const activum = buildKoopActivum(autoActivaDetails);
-    if (activum) tel(auto, beginEind(activum, year, true), activum);
+    if (activum) { tel(auto, beginEind(activum, year, true), activum); telInApp(activum); }
   }
+  const activaBuitenApp = overdrachtJaar === year ? Math.max(0, getStakingBoekwaarde(year) - inApp) : 0;
+  overig.begin += activaBuitenApp;
   // Zakelijke spaarrekening die niet als bestand is geladen: saldo = som van de overboekingen ernaartoe.
   // nieuw-V9R9 — Boska 23-11: ook "Interne overboeking" vanaf de zakelijke rekening (naar een andere, niet geladen
   // zakelijke rekening, bijv. de spaarrekening uit de wizard) hoort op de balans; anders bleef het als verschil hangen.
@@ -108,7 +116,7 @@ export function balansPostenVoorJaar({ classified, year, accountTypeByFile, leas
     borg.begin += r.minStart + r.tot(new Date(year, 0, 1)); borg.eind += r.minStart + r.tot(new Date(year + 1, 0, 1));
     borg.berekendBegin += r.minStart;
   }
-  return { auto, overig, overigMut, leaseschuld, autoItems, sparen, sparenRek, borg, leaseElders };
+  return { auto, overig, overigMut, activaBuitenApp, leaseschuld, autoItems, sparen, sparenRek, borg, leaseElders };
 }
 
 // nieuw-V9R9 — boekingen op de zakelijke rekening per tegenrekening (of alles samen): saldo aan "de andere kant"

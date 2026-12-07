@@ -233,12 +233,15 @@ export function vindUitgavenAlsOmzet({ classified = [], bevestigd = {}, minBedra
   for (const t of classified) {
     if (t.isMirror || t.transferLocked || !(t.amount < 0)) continue;
     if (fiscalTreatmentOf(t.category) !== "omzet") continue;
+    // V1R5 — Boska 7-12: zelf ingedeeld (deze boeking of de tegenpartij) = al bekeken, niet opnieuw melden.
+    if (t.confidence?.level === "override") continue;
     const naam = t.counterparty || t.description || "onbekend";
     const key = `uitOmzet|${t.counterpartyIban ? String(t.counterpartyIban).replace(/\s/g, "").toUpperCase() : counterpartyKey(naam, 1)}`;
     if (bevestigd[key]) continue;
-    if (!per.has(key)) per.set(key, { key, naam, bedrag: 0, ids: [], jaren: new Set(), voorbeeld: kortVan(t).slice(0, 80), categorie: t.category });
+    if (!per.has(key)) per.set(key, { key, naam, bedrag: 0, ids: [], jaren: new Set(), voorbeeld: kortVan(t).slice(0, 80), categorie: t.category, boekingen: [] });
     const g = per.get(key);
     g.bedrag += -t.amount; g.ids.push(t.id); g.jaren.add(t.year);
+    g.boekingen.push({ id: t.id, date: t.date, bedrag: t.amount, omschrijving: String(t.fullDescription || t.description || "").replace(/\s+/g, " ").trim() });
   }
   return [...per.values()].filter((g) => g.bedrag >= minBedrag)
     .map((g) => ({ ...g, bedrag: r2(g.bedrag), aantal: g.ids.length, jaren: [...g.jaren].sort() }))

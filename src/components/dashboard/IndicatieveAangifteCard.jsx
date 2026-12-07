@@ -1,4 +1,5 @@
 import { eur } from "../../utils/amounts.js";
+import { stakingsaftrekVoor } from "../../tax/incomeTax.js";
 
 // Fase 1, dashboard-restyling (Stijl F) — de "Indicatieve aangifte {jaar}"-kaart in de
 // "Jaaroverzicht"-sub-tab van DetailsPanel.jsx, exact zoals in het mockup-canvas. Gebruikt dezelfde
@@ -17,6 +18,11 @@ export default function IndicatieveAangifteCard({ year, winst, indicatie, breakd
   const hkRest = heffingskortingTotaal - hkToegepast;
   const ibNaHeffingskorting = Math.max(0, ibVoor - heffingskortingTotaal);
   const totaal = ibNaHeffingskorting + (indicatie.zvw?.bijdrage || 0);
+  // V1R4 — Boska 7-12: verkoop onderneming zichtbaar in de kaart (stakingswinst en stakingsaftrek, ook als die € 0 is).
+  const st = stakingsaftrekVoor(year);
+  const stakingLabel = st.status === "toegepast" ? "Stakingsaftrek"
+    : st.status === "niet gestaakt" ? "Stakingsaftrek (niet helemaal gestaakt)"
+    : st.status === "jaar van verkoop open" ? "Stakingsaftrek (jaar van verkoop niet gekozen)" : "Stakingsaftrek (vraag open)";
   const pct = showTrend && prevWinst != null && prevWinst !== 0 ? Math.round(((winst - prevWinst) / Math.abs(prevWinst)) * 100) : null;
 
   return (
@@ -33,6 +39,12 @@ export default function IndicatieveAangifteCard({ year, winst, indicatie, breakd
             <span>Omzet netto (excl. BTW)</span>
             <span className="font-semibold text-slate-800">{eur(breakdown.omzetExclBtw)}</span>
           </div>
+          {st.status !== "geen" && (
+            <div className="flex items-center justify-between pl-3 text-xs">
+              <span>waarvan verkoop onderneming</span>
+              <span className="font-semibold text-slate-700">{eur(st.verkoopprijs)}</span>
+            </div>
+          )}
           <div className="flex items-center justify-between">
             <span>Zakelijke kosten (netto)</span>
             <span className="font-semibold text-slate-800">− {eur(breakdown.zakelijkeKosten)}</span>
@@ -52,13 +64,19 @@ export default function IndicatieveAangifteCard({ year, winst, indicatie, breakd
             {pct >= 0 ? "↑" : "↓"} {Math.abs(pct)}% t.o.v. vorig jaar
           </p>
         )}
+        {st.status !== "geen" && (
+          <div className="flex items-baseline justify-between gap-3 text-xs text-slate-500">
+            <span>waarvan stakingswinst{st.boekwaarde > 0 ? ` (${eur(st.verkoopprijs)} − boekwaarde ${eur(st.boekwaarde)})` : ""}</span>
+            <span className="font-semibold text-slate-700">{eur(st.stakingswinst)}</span>
+          </div>
+        )}
       </div>
 
       <div className="flex flex-col gap-3 text-label">
         <div className="flex flex-col gap-1.5">
           <Regel label="Zelfstandigenaftrek" waarde={`− ${eur(indicatie.zelfstandigenaftrekBedrag)}`} />
           {indicatie.startersaftrekBedrag > 0 && <Regel label="Startersaftrek" waarde={`− ${eur(indicatie.startersaftrekBedrag)}`} />}
-          {indicatie.stakingsaftrekBedrag > 0 && <Regel label="Stakingsaftrek" waarde={`− ${eur(indicatie.stakingsaftrekBedrag)}`} />}
+          {st.status !== "geen" && <Regel label={stakingLabel} waarde={`− ${eur(indicatie.stakingsaftrekBedrag || 0)}`} />}
           <Regel label="MKB-winstvrijstelling" waarde={`− ${eur(indicatie.mkbVrijstellingBedrag)}`} />
           <Regel label="Belastbare winst" waarde={eur(indicatie.belastbareWinst)} sterk />
           {/* nieuw-V7R7 — giften boven de drempel (categorie Giften & donaties) */}

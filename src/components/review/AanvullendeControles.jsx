@@ -147,6 +147,33 @@ function FactuurjaarBlok({ overzicht, uit, onFactuurjaar, onFactuurjaarBoeking }
 
 
 // nieuw-V11R0 — regressietest 5-12 (akkoord Boska "Alle"): uitgaven als omzet, dubbele betalingen, btw-schuld, lease en auto.
+// V1R5 — Boska 7-12: de boekingen zelf bekijken (datum, bedrag, omschrijving), per jaar op volgorde.
+function BoekingenLijst({ boekingen = [] }) {
+  const [open, setOpen] = useState(false);
+  if (!boekingen.length) return null;
+  const lijst = [...boekingen].sort((a, b) => new Date(a.date) - new Date(b.date));
+  return (
+    <div className="mt-1">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="inline-flex items-center gap-1 text-slate-600 hover:underline">
+        {open ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+        {open ? "Boekingen verbergen" : `Boekingen bekijken (${lijst.length})`}
+      </button>
+      {open && (
+        <table className="mt-1 w-full text-xs">
+          <tbody>
+            {lijst.map((b) => (
+              <tr key={b.id} className="border-t border-slate-100 align-top">
+                <td className="py-1 pr-2 whitespace-nowrap">{new Date(b.date).toLocaleDateString("nl-NL")}</td>
+                <td className="py-1 pr-2 text-right whitespace-nowrap font-mono">{eur(b.bedrag)}</td>
+                <td className="py-1 text-slate-600 break-words">{b.omschrijving}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
 function VerplaatsKeuze({ ids, onVerplaats, naam }) {
   const [keuze, setKeuze] = useState("");
   if (!onVerplaats) return null;
@@ -191,7 +218,7 @@ function ExtraControles({ data, onBevestig, onVerplaats, onOpenLease, onVerwijde
           {uitOmzet.map((u) => (
             <div key={u.key} className="rounded-lg bg-white border border-slate-100 p-3 mb-2">
               <p><strong>{u.naam}</strong>: {u.aantal}× betaald, samen <strong>{eur(u.bedrag)}</strong> ({u.jaren.join(", ")}), nu op {u.categorie}.</p>
-              {u.voorbeeld && <p className="text-slate-500">Bijvoorbeeld: {u.voorbeeld}</p>}
+              <BoekingenLijst boekingen={u.boekingen} />
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <span className="text-slate-500">Zet op:</span>
                 <VerplaatsKeuze ids={u.ids} onVerplaats={onVerplaats} naam={u.naam} />

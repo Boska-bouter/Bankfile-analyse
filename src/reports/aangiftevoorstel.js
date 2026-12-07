@@ -880,7 +880,7 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
     ${bp.autoItems.map((a) => `${rij(`Aanschafwaarde${a.aanschafdatum ? ` (${new Date(a.aanschafdatum).toLocaleDateString("nl-NL")})` : ""}`, eh(a.aanschafwaarde), "sub")}${rij(`Afschrijving ${year}`, af(a.afschrijving), "sub")}`).join("")}
     ${heeft(overig) ? rij("Overige bedrijfsmiddelen, boekwaarde (materiële vaste activa)", be(overig), "in") : ""}
     ${heeft(overig) ? (() => { const m = bp.overigMut || { aanschaf: 0, afschrijving: 0 }; const aan = R(m.aanschaf), afs = R(m.afschrijving), weg = R(overig.begin + aan - afs - overig.eind);
-      return `${aan >= 1 ? rij(`Aanschaf ${year}`, `+ ${eh(aan)}`, "sub") : ""}${afs >= 1 ? rij(`Afschrijving ${year}`, af(afs), "sub") : ""}${weg >= 1 ? rij(`Verkocht of afgeboekt in ${year}`, af(weg), "sub") : ""}`; })() : ""}
+      return `${aan >= 1 ? rij(`Aanschaf ${year}`, `+ ${eh(aan)}`, "sub") : ""}${afs >= 1 ? rij(`Afschrijving ${year}`, af(afs), "sub") : ""}${weg >= 1 ? rij(`Verkocht of afgeboekt in ${year}`, af(weg), "sub") : ""}${(bp.activaBuitenApp || 0) >= 1 ? rij("waarvan bedrijfsmiddelen en voorraad buiten de activalijst (boekwaarde bij verkoop)", eh(bp.activaBuitenApp), "sub") : ""}`; })() : ""}
     ${heeft(btwVord) ? rij("Vordering omzetbelasting (btw nog terug te krijgen)", be(btwVord), "in") : ""}
     ${heeft(ovlVord) ? rij("Overige vorderingen (nog te ontvangen, hoort bij dit jaar)", be(ovlVord), "in") : ""}
     ${rij("Liquide middelen (banksaldo zakelijke rekening)", be(liquide), "in")}
