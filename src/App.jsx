@@ -116,6 +116,7 @@ import { useLeaseWizardOpening } from "./hooks/useLeaseWizardOpening.jsx";
 import FinancialLeaseDetailsModal from "./components/loans/FinancialLeaseDetailsModal.jsx";
 import AutoOpDeZaakDetailsModal from "./components/loans/AutoOpDeZaakDetailsModal.jsx";
 import EigenRekeningenPanel from "./components/settings/EigenRekeningenPanel.jsx";
+import { waarheenSleutel } from "./reports/balansPosten.js";
 import { abonnementRegels, aflopendeAbonnementen } from "./content/abonnement.js";
 import HandleidingVraag from "./components/shared/HandleidingVraag.jsx";
 import { useRapporten } from "./reports/useRapporten.jsx";
@@ -1696,6 +1697,15 @@ export default function App() {
       onOmzet: (iban) => bevestigControle(`omzetrek|${iban}`),
       omzetRekeningen, onOmzetTerug: (iban) => herroepControle(`omzetrek|${iban}`),
       onBestandToevoegen: () => startBankbestandToevoegen(),
+      // V1R6 — Boska 7-12: "Waar is dit geld gebleven?" (opgeslagen bij beginsaldoZakelijk["waarheen:IBAN:jaar"]).
+      onWaarheen: (iban, jaar, antwoord) => { snapshotBeforeAction(`Geld naar ${iban} in ${jaar}`); setBeginsaldoZakelijk((prev) => ({ ...(prev || {}), [waarheenSleutel(iban, jaar)]: antwoord })); },
+      onWaarheenTerug: (iban, jaar) => { snapshotBeforeAction(`Geld naar ${iban} in ${jaar} terug`); setBeginsaldoZakelijk((prev) => { const { [waarheenSleutel(iban, jaar)]: _weg, ...rest } = prev || {}; return rest; }); },
+      onWaarheenKosten: (iban, jaar, categorie) => {
+        const norm = (x) => String(x || "").replace(/\s+/g, "").toUpperCase();
+        const ids = classified.filter((tx) => !tx.isMirror && tx.amount < 0 && tx.date && new Date(tx.date).getFullYear() === jaar && norm(tx.counterpartyIban) === iban && tx.category === "Interne overboeking").map((tx) => tx.id);
+        if (ids.length) verplaatsBijschrijvingen(ids, categorie, iban);
+      },
+      waarheenAntwoorden: Object.entries(beginsaldoZakelijk || {}).filter(([k, v]) => k.startsWith("waarheen:") && v && Number(k.split(":")[2]) === Number(activeYear)).map(([k, v]) => ({ iban: k.split(":")[1], jaar: Number(k.split(":")[2]), ...v })),
       andereJaren: Object.keys(balansOpen).filter((j) => balansOpen[j] > 0 && Number(j) !== Number(activeYear)).sort(),
       // nieuw-V10R2 — Boska 23-11 ("ik kan ze niet zien"): open punten van de andere jaren ook tonen.
       andereLijsten: Object.fromEntries(Object.keys(balansOpen).filter((j) => balansOpen[j] > 0 && Number(j) !== Number(activeYear)).map((j) => [j, balansOpenVan(j)])),

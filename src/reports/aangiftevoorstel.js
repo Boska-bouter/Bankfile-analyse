@@ -837,7 +837,7 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
     const schulden = p2((k) => lease[k] + btwSchuld[k] + ovlSchuld[k] + borgSchuld[k] + rcSchuld[k]);
     const vermogen = p2((k) => activa[k] - schulden[k]);
     const lR = R(bp.leaseElders || 0);
-    const wR = R(summary.winst), oR = R(opnames + priveUitZak + gemengdPrive), bR = R(autoOnttrekking), sR = R(stortTot + priveInZak + kmStorting + btwPriveStorting) + lR;
+    const wR = R(summary.winst), oR = R(opnames + priveUitZak + gemengdPrive + (bp.naarRekPrive || 0)), bR = R(autoOnttrekking), sR = R(stortTot + priveInZak + kmStorting + btwPriveStorting) + lR;
     const verschil = wR - (vermogen.eind - vermogen.begin + oR + bR - sR);
     if (balans === "met") {
       const q3q4 = btwVerschuldigd(kwartalen.filter((q) => q.kwartaal >= 3));
@@ -860,6 +860,11 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
         if (r.spaar) continue;
         if (r.eersteJaar === year && !classified.some((tx) => (tx.omzetViaRekening || (tx.amount > 0 && String(tx.category || "").startsWith("Zakelijke inkomsten"))) && String(tx.counterpartyIban || "").replace(/\s+/g, "").toUpperCase() === r.iban)) meld(`spaarsaldo:${r.iban || "onbekend"}:${year}:${Math.round(r.start)}`, `${r.iban ? `Rekening ${esc(r.weergave || r.iban.replace(/(.{4})/g, "$1 ").trim())}` : "Eigen rekening"}${r.naam ? ` (${esc(r.naam)})` : ""} is een eigen zakelijke rekening zonder bankbestand.${r.berekend && r.start >= 1 ? ` Van die rekening kwam ${eh(r.start)} meer binnen dan erheen ging.` : ""} Komt er op die rekening omzet binnen (bijvoorbeeld pin of contant) of worden er kosten van betaald? Dan ontbreekt die in de winst: voeg het bankbestand toe.`);
       }
+      // V1R6 — Boska 7-12: niet aannemen dat geld naar een eigen zakelijke rekening zonder bankbestand daar blijft staan.
+      for (const r of bp.sparenRek || []) {
+        if (r.spaar || !r.iban || r.antwoord || !(r.uitDitJaar >= 1)) continue;
+        meld(`waarheen:${r.iban}:${year}:${Math.round(r.uitDitJaar)}`, `${eh(r.uitDitJaar)} naar ${esc(r.weergave || r.iban.replace(/(.{4})/g, "$1 ").trim())}${r.naam ? ` (${esc(r.naam)})` : ""} in ${year}. Waar is dit geld gebleven?`);
+      }
       // nieuw-V9R8 — bevestigde Overig-boekingen tellen niet in winst of privé, dus komen in dit verschil terecht.
       // nieuw-V10R2 — Boska 23-11: alleen het feit, geen gissing naar de oorzaak (loonheffing telt nu als loonkosten).
       if (Math.abs(verschil) >= 250) meld(`verschil:${Math.round(verschil)}`, `Er blijft een verschil van ${eh(Math.abs(verschil))}: er is ${verschil > 0 ? "minder" : "meer"} geld dan de winst, de privéboekingen en de balans verklaren.`);
@@ -880,7 +885,7 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
     ${bp.autoItems.map((a) => `${rij(`Aanschafwaarde${a.aanschafdatum ? ` (${new Date(a.aanschafdatum).toLocaleDateString("nl-NL")})` : ""}`, eh(a.aanschafwaarde), "sub")}${rij(`Afschrijving ${year}`, af(a.afschrijving), "sub")}`).join("")}
     ${heeft(overig) ? rij("Overige bedrijfsmiddelen, boekwaarde (materiële vaste activa)", be(overig), "in") : ""}
     ${heeft(overig) ? (() => { const m = bp.overigMut || { aanschaf: 0, afschrijving: 0 }; const aan = R(m.aanschaf), afs = R(m.afschrijving), weg = R(overig.begin + aan - afs - overig.eind);
-      return `${aan >= 1 ? rij(`Aanschaf ${year}`, `+ ${eh(aan)}`, "sub") : ""}${afs >= 1 ? rij(`Afschrijving ${year}`, af(afs), "sub") : ""}${weg >= 1 ? rij(`Verkocht of afgeboekt in ${year}`, af(weg), "sub") : ""}${(bp.activaBuitenApp || 0) >= 1 ? rij("waarvan bedrijfsmiddelen en voorraad buiten de activalijst (boekwaarde bij verkoop)", eh(bp.activaBuitenApp), "sub") : ""}`; })() : ""}
+      return `${aan >= 1 ? rij(`Aanschaf ${year}`, `+ ${eh(aan)}`, "sub") : ""}${afs >= 1 ? rij(`Afschrijving ${year}`, af(afs), "sub") : ""}${weg >= 1 ? rij(`Verkocht of afgeboekt in ${year}`, af(weg), "sub") : ""}${(bp.activaBuitenApp || 0) >= 1 && weg >= 1 ? rij("waarvan bedrijfsmiddelen en voorraad buiten de activalijst (boekwaarde bij verkoop)", eh(bp.activaBuitenApp), "sub") : ""}`; })() : ""}
     ${heeft(btwVord) ? rij("Vordering omzetbelasting (btw nog terug te krijgen)", be(btwVord), "in") : ""}
     ${heeft(ovlVord) ? rij("Overige vorderingen (nog te ontvangen, hoort bij dit jaar)", be(ovlVord), "in") : ""}
     ${rij("Liquide middelen (banksaldo zakelijke rekening)", be(liquide), "in")}
@@ -914,6 +919,7 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
     <div class="ak-sub2">Toelichting op de bedragen die je invult<span class="bron-knop"> (klik op een regel voor de boekingen)</span></div>
     ${rijBron("Overige privéonttrekkingen: opnames van de bank", eh(R(opnames)), txOpnames)}
     ${priveUitZak >= 0.5 ? rijBron("Overige privéonttrekkingen: privé-uitgaven betaald vanaf de zakelijke rekening", eh(R(priveUitZak)), privePosten.filter((tx) => tx.amount < 0)) : ""}
+    ${(bp.sparenRek || []).filter((r) => r.afDitJaar >= 0.5).map((r) => rij(`Overige privéonttrekkingen: geld naar ${esc(r.weergave || r.iban.replace(/(.{4})/g, "$1 ").trim())} dat daar niet meer staat`, eh(R(r.afDitJaar)), "sub")).join("")}
     ${gemengdPrive >= 0.5 ? rijBron("Overige privéonttrekkingen: privé-deel van kosten betaald vanaf de zakelijke rekening (bijv. huur, energie, auto)", eh(R(gemengdPrive)), txGemengd, "Alle kosten die vanaf de zakelijke rekening zijn betaald (incl. btw). Alleen het privé-deel (wat niet in de winst telt, na het zakelijke percentage) is hierboven als onttrekking meegenomen.") : ""}
     ${verschil > 0 ? rij("Overige privéonttrekkingen: verschil (controleren)", eh(verschil), "sub") : ""}
     ${stortGeld >= 0.5 ? rijBron("Overige privéstortingen: teruggestort van privé naar zakelijk", eh(stortGeld), txStort) : ""}

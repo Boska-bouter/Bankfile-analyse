@@ -8,6 +8,11 @@ import { computeFinancialLeaseAmortizationMultiSegment } from "../tax/loanAmorti
 import { getStakingOverdrachtJaar, getStakingBoekwaarde } from "../tax/incomeTax.js";
 import { computeOnbetaaldGedeelteKoop, computeFinancialLeaseRate, getLeaseSegments } from "../tax/financialLease.js";
 
+export const waarheenSleutel = (iban, jaar) => `waarheen:${iban}:${jaar}`;
+export function waarheenAntwoord(beginsaldo, iban, jaar) {
+  const a = beginsaldo?.[waarheenSleutel(iban, jaar)];
+  return a && (a.keuze === "prive" || a.keuze === "saldo") ? a : null;
+}
 // Boekwaarde aan het eind van jaar j; 0 vóór aanschaf en vanaf het jaar van verkoop/beëindiging.
 function boekwaardeEindVan(activum, j, eigendom = false) {
   if (!activum?.aanschafdatum) return 0;
@@ -79,7 +84,7 @@ export function balansPostenVoorJaar({ classified, year, accountTypeByFile, leas
   // Balanscheck): die activa stonden op 1-1 van het verkoopjaar op de balans en zijn in dat jaar overgedragen.
   const overdrachtJaar = getStakingOverdrachtJaar();
   let inApp = 0;
-  const telInApp = (activum) => { if (overdrachtJaar === year) inApp += boekwaardeEindVan(activum, year); };
+  const telInApp = (activum) => { if (overdrachtJaar != null && year <= overdrachtJaar) inApp += boekwaardeEindVan(activum, overdrachtJaar); };
   for (const a of computeActivaSummary(classified || [], activaDetails || {})) {
     const d = activaDetails?.[a.key];
     if (!d || d.onbekend || !d.aanschafwaarde || !d.aanschafdatum || !d.afschrijvingstermijnJaren) continue;
@@ -90,8 +95,10 @@ export function balansPostenVoorJaar({ classified, year, accountTypeByFile, leas
     const activum = buildKoopActivum(autoActivaDetails);
     if (activum) { tel(auto, beginEind(activum, year, true), activum); telInApp(activum); }
   }
-  const activaBuitenApp = overdrachtJaar === year ? Math.max(0, getStakingBoekwaarde(year) - inApp) : 0;
+  // V1R6 — ook in de jaren vóór de verkoop (begin en eind), anders sprong het vermogen op 1-1 van het verkoopjaar.
+  const activaBuitenApp = overdrachtJaar != null && year <= overdrachtJaar ? Math.max(0, getStakingBoekwaarde(overdrachtJaar) - inApp) : 0;
   overig.begin += activaBuitenApp;
+  if (year < overdrachtJaar) overig.eind += activaBuitenApp;
   // Zakelijke spaarrekening die niet als bestand is geladen: saldo = som van de overboekingen ernaartoe.
   // nieuw-V9R9 — Boska 23-11: ook "Interne overboeking" vanaf de zakelijke rekening (naar een andere, niet geladen
   // zakelijke rekening, bijv. de spaarrekening uit de wizard) hoort op de balans; anders bleef het als verschil hangen.
@@ -100,13 +107,26 @@ export function balansPostenVoorJaar({ classified, year, accountTypeByFile, leas
   const rekeningen = perTegenrekening(classified, accountTypeByFile, (tx) => tx.category === "Interne overboeking: zakelijk sparen" || tx.category === "Interne overboeking");
   const sparen = { begin: 0, eind: 0 };
   const sparenRek = [];
+  let naarRekPrive = 0;
   for (const r of rekeningen) {
     const ing = beginsaldo?.[`rek:${r.iban}`];
     const ingevuld = ing && Number.isFinite(Number(ing.bedrag)) ? Number(ing.bedrag) : null;
     const start = ingevuld ?? r.minStart;
-    const begin = start + r.tot(new Date(year, 0, 1)), eind = start + r.tot(new Date(year + 1, 0, 1));
+    // V1R6 — Boska 7-12: "Waar is dit geld gebleven?" per jaar (beginsaldo["waarheen:IBAN:jaar"] = { keuze: "prive" } of
+    // { keuze: "saldo", saldo }). Wat niet meer op de rekening staat, is een privéonttrekking in dat jaar.
+    let afTot = 0, afDitJaar = 0;
+    for (let y = r.eersteJaar; y <= year; y++) {
+      const a = r.spaar ? null : waarheenAntwoord(beginsaldo, r.iban, y);
+      let af = 0;
+      if (a?.keuze === "prive") af = r.uitJaar(y);
+      else if (a?.keuze === "saldo") af = Math.max(0, start + r.tot(new Date(y + 1, 0, 1)) - afTot - Math.max(0, Number(a.saldo) || 0));
+      if (y < year) afTot += af; else afDitJaar = af;
+    }
+    const begin = start + r.tot(new Date(year, 0, 1)) - afTot, eind = start + r.tot(new Date(year + 1, 0, 1)) - afTot - afDitJaar;
     sparen.begin += begin; sparen.eind += eind;
-    sparenRek.push({ iban: r.iban, naam: r.naam, weergave: r.weergave, spaar: r.spaar, eersteJaar: r.eersteJaar, start, berekend: ingevuld == null, begin, eind });
+    naarRekPrive += afDitJaar;
+    sparenRek.push({ iban: r.iban, naam: r.naam, weergave: r.weergave, spaar: r.spaar, eersteJaar: r.eersteJaar, start, berekend: ingevuld == null, begin, eind,
+      uitDitJaar: r.uitJaar(year), afDitJaar, antwoord: r.spaar ? null : waarheenAntwoord(beginsaldo, r.iban, year), idsDitJaar: r.idsUitJaar(year) });
   }
   // nieuw-V9R9 — Boska 23-11 ("borg moet gewoon mee op de balans"): betaalde borg = vordering; borg die terugkomt zonder
   // dat de betaling in de bankbestanden staat, is al eerder betaald en stond op 1-1 van het eerste jaar al als vordering.
@@ -116,7 +136,7 @@ export function balansPostenVoorJaar({ classified, year, accountTypeByFile, leas
     borg.begin += r.minStart + r.tot(new Date(year, 0, 1)); borg.eind += r.minStart + r.tot(new Date(year + 1, 0, 1));
     borg.berekendBegin += r.minStart;
   }
-  return { auto, overig, overigMut, activaBuitenApp, leaseschuld, autoItems, sparen, sparenRek, borg, leaseElders };
+  return { auto, overig, overigMut, activaBuitenApp, naarRekPrive, leaseschuld, autoItems, sparen, sparenRek, borg, leaseElders };
 }
 
 // nieuw-V9R9 — boekingen op de zakelijke rekening per tegenrekening (of alles samen): saldo aan "de andere kant"
@@ -142,6 +162,8 @@ function perTegenrekening(classified, accountTypeByFile, filter, samen = false) 
     return {
       iban: r.iban, naam: r.naam, weergave: r.weergave, spaar: txs.every((tx) => tx.category === "Interne overboeking: zakelijk sparen"), eersteJaar: new Date(txs[0].date).getFullYear(), minStart: -laagste,
       tot: (d) => -txs.filter((tx) => new Date(tx.date) < d).reduce((a, tx) => a + tx.amount, 0),
+      uitJaar: (y) => -txs.filter((tx) => tx.amount < 0 && new Date(tx.date).getFullYear() === y).reduce((a, tx) => a + tx.amount, 0),
+      idsUitJaar: (y) => txs.filter((tx) => tx.amount < 0 && new Date(tx.date).getFullYear() === y).map((tx) => tx.id),
     };
   });
 }

@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { AlertCircle, Check, ChevronDown, ChevronRight } from "lucide-react";
+import CategorieSelect from "../shared/CategorieSelect.jsx";
 // nieuw-V9R8 — Boska 23-11: de signalen voor de balans per jaar in Controleren. Elk punt kan worden afgevinkt
 // ("Gezien, klopt"); een punt dat niet is afgevinkt telt als open punt. Verandert het bedrag, dan komt het terug.
 // lijst: [{ k, tekst (HTML, al ge-escaped), bevestigd }]
-export default function BalansCheck({ jaar, lijst = [], onBevestig, onHerroep, onBestandToevoegen, onOmzet, omzetRekeningen = [], onOmzetTerug, andereJaren = [], andereLijsten = {} }) {
+export default function BalansCheck({ jaar, lijst = [], onBevestig, onHerroep, onBestandToevoegen, onOmzet, omzetRekeningen = [], onOmzetTerug, andereJaren = [], andereLijsten = {}, onWaarheen, onWaarheenKosten, waarheenAntwoorden = [], onWaarheenTerug }) {
   const [keuze, setOpen] = useState(null);
   const [toonAfgevinkt, setToonAfgevinkt] = useState(false);
   if (!jaar) return null;
@@ -13,7 +14,7 @@ export default function BalansCheck({ jaar, lijst = [], onBevestig, onHerroep, o
   const nAnder = Object.values(andereLijsten).reduce((a, l) => a + l.length, 0);
   const open = keuze ?? (n + nAnder) > 0;
   const knop = "min-h-[44px] rounded-full border px-4 text-sm font-semibold";
-  const punt = (m, j) => (
+  const punt = (m, j) => m.k.startsWith("waarheen:") && onWaarheen ? <WaarheenPunt key={`${j}-${m.k}`} m={m} j={j} knop={knop} onWaarheen={onWaarheen} onWaarheenKosten={onWaarheenKosten} onBestandToevoegen={onBestandToevoegen} /> : (
     <div key={`${j}-${m.k}`} className="rounded-lg border border-amber-200 bg-white p-3">
       <p className="max-w-4xl text-sm text-slate-800" dangerouslySetInnerHTML={{ __html: m.tekst }} />
       <div className="mt-2 flex flex-wrap gap-2">
@@ -68,6 +69,16 @@ export default function BalansCheck({ jaar, lijst = [], onBevestig, onHerroep, o
           ))}
         </div>
       )}
+      {waarheenAntwoorden.length > 0 && (
+        <div className="space-y-1 px-4 pb-3">
+          {waarheenAntwoorden.map((a) => (
+            <div key={`${a.iban}-${a.jaar}`} className="flex flex-wrap items-center gap-2 text-sm text-slate-700">
+              <span>Rekening {a.iban.replace(/(.{4})/g, "$1 ").trim()} {a.jaar}: {a.keuze === "prive" ? "privé opgenomen" : `saldo 31-12 € ${Number(a.saldo || 0).toLocaleString("nl-NL")}, de rest privé opgenomen`}.</span>
+              {onWaarheenTerug && <button type="button" onClick={() => onWaarheenTerug(a.iban, a.jaar)} className={`${knop} border-slate-300 bg-white text-slate-700 hover:bg-slate-50`}>Ongedaan maken</button>}
+            </div>
+          ))}
+        </div>
+      )}
       {omzetRekeningen.length > 0 && (
         <div className="space-y-1 px-4 pb-3">
           {omzetRekeningen.map((iban) => (
@@ -79,6 +90,44 @@ export default function BalansCheck({ jaar, lijst = [], onBevestig, onHerroep, o
         </div>
       )}
     </section>
+  );
+}
+
+// V1R6 — Boska 7-12: "Waar is dit geld gebleven?" bij geld naar een eigen zakelijke rekening zonder bankbestand.
+function WaarheenPunt({ m, j, knop, onWaarheen, onWaarheenKosten, onBestandToevoegen }) {
+  const iban = m.k.split(":")[1];
+  const [stand, setStand] = useState(null);
+  const [saldo, setSaldo] = useState("");
+  const [cat, setCat] = useState("");
+  const wit = `${knop} border-slate-300 bg-white text-slate-700 hover:bg-slate-50`;
+  const veld = "min-h-[44px] rounded-full border border-slate-300 bg-white px-3 text-sm";
+  const bedrag = leesBedrag(saldo);
+  return (
+    <div className="rounded-lg border border-amber-200 bg-white p-3">
+      <p className="max-w-4xl text-sm text-slate-800" dangerouslySetInnerHTML={{ __html: m.tekst }} />
+      <div className="mt-2 flex flex-wrap gap-2">
+        {onBestandToevoegen && <button type="button" onClick={onBestandToevoegen} className={`${knop} border-teal-700 bg-teal-700 text-white hover:bg-teal-800`}>Bankbestand toevoegen</button>}
+        <button type="button" onClick={() => setStand(stand === "saldo" ? null : "saldo")} className={wit}>Staat er nog</button>
+        <button type="button" onClick={() => onWaarheen(iban, Number(j), { keuze: "prive" })} className={wit}>Privé opgenomen</button>
+        {onWaarheenKosten && <button type="button" onClick={() => setStand(stand === "kosten" ? null : "kosten")} className={wit}>Betaald voor kosten</button>}
+      </div>
+      {stand === "saldo" && (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <label className="text-sm text-slate-700">Saldo op 31-12-{j}</label>
+          <input type="text" inputMode="decimal" value={saldo} onChange={(e) => setSaldo(e.target.value)} placeholder="€ 0" className={`${veld} w-36`} />
+          <button type="button" disabled={bedrag == null || bedrag < 0} onClick={() => onWaarheen(iban, Number(j), { keuze: "saldo", saldo: bedrag })}
+            className={`${knop} border-teal-700 bg-teal-700 text-white hover:bg-teal-800 disabled:opacity-40`}>Opslaan</button>
+          <span className="basis-full text-xs text-slate-500">Wat er meer naartoe ging dan dit saldo telt als privé opgenomen.</span>
+        </div>
+      )}
+      {stand === "kosten" && (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <CategorieSelect value={cat || null} onChange={setCat} placeholder="kies kostencategorie…" className={`${veld} max-w-[18rem]`} />
+          {cat && <button type="button" onClick={() => onWaarheenKosten(iban, Number(j), cat)} className={`${knop} border-teal-700 bg-teal-700 text-white hover:bg-teal-800`}>Toepassen</button>}
+          <span className="basis-full text-xs text-slate-500">De boekingen naar deze rekening in {j} krijgen deze categorie.</span>
+        </div>
+      )}
+    </div>
   );
 }
 
