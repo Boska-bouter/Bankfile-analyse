@@ -1,0 +1,72 @@
+import { eur } from "../../utils/amounts.js";
+import { getStakingswinst, stakingsaftrekVoor, STAKINGSAFTREK_MAX } from "../../tax/incomeTax.js";
+
+// V1R1 — wens Boska 7-12: verkoop onderneming (goodwill) met stakingsaftrek. Opgeslagen in tariefOverrides[jaar].staking =
+// { gestaakt: "ja" | "nee", eerderGebruikt: "ja" | "nee", eerderBedrag }.
+export function stakingVraagOpen(tariefOverrides, jaar) {
+  return getStakingswinst(jaar) > 0 && /open/.test(stakingsaftrekVoor(jaar, tariefOverrides?.[jaar]?.staking || {}).status);
+}
+
+export default function StakingVragen({ activeYear, years = [], verkoopJaar, onSetVerkoopJaar, tariefOverrides, onSetTariefOverrides }) {
+  const stakingswinst = getStakingswinst(activeYear);
+  if (!(stakingswinst > 0)) return null;
+  const k = tariefOverrides?.[activeYear]?.staking || {};
+  const uit = stakingsaftrekVoor(activeYear, k, stakingswinst);
+  const zet = (veld, waarde) => {
+    const next = { ...(tariefOverrides || {}) };
+    const rest = { ...(next[activeYear] || {}) };
+    const v = { ...(rest.staking || {}) };
+    if (waarde === "" || waarde == null) delete v[veld]; else v[veld] = waarde;
+    if (Object.keys(v).length) rest.staking = v; else delete rest.staking;
+    if (Object.keys(rest).length) next[activeYear] = rest; else delete next[activeYear];
+    onSetTariefOverrides(next);
+  };
+  const veld = "rounded-veld border border-slate-300 bg-white px-2.5 py-1.5 text-sm";
+  return (
+    <div className="rounded-lg border border-lime-300 bg-lime-50 p-3 space-y-3">
+      <p className="text-sm font-semibold text-lime-900">Verkoop onderneming {activeYear}: {eur(stakingswinst)}</p>
+      {onSetVerkoopJaar && (
+        <div>
+          <label className="text-sm font-medium text-slate-700 block mb-1">In welk jaar is de onderneming verkocht?</label>
+          <select value={verkoopJaar || ""} onChange={(e) => onSetVerkoopJaar(e.target.value ? Number(e.target.value) : null)} className={veld}>
+            <option value="">Jaar van de betaling</option>
+            {[...years].map(Number).sort((a, b) => a - b).map((y) => <option key={y} value={y}>{y}</option>)}
+          </select>
+          {verkoopJaar && <p className="mt-1 text-xs text-slate-600">Alle betalingen voor de verkoop tellen in {verkoopJaar}.</p>}
+        </div>
+      )}
+      {uit.status !== "jaar van verkoop open" && <div>
+        <label className="text-sm font-medium text-slate-700 block mb-1">Is de onderneming in {activeYear} helemaal gestaakt of verkocht?</label>
+        <select value={k.gestaakt || ""} onChange={(e) => zet("gestaakt", e.target.value)} className={veld}>
+          <option value="">Niet beantwoord</option>
+          <option value="ja">Ja, helemaal</option>
+          <option value="nee">Nee, gedeeltelijk</option>
+        </select>
+      </div>}
+      {k.gestaakt === "ja" && uit.status !== "jaar van verkoop open" && (
+        <div>
+          <label className="text-sm font-medium text-slate-700 block mb-1">Is de stakingsaftrek eerder gebruikt?</label>
+          <select value={k.eerderGebruikt || ""} onChange={(e) => zet("eerderGebruikt", e.target.value)} className={veld}>
+            <option value="">Niet beantwoord</option>
+            <option value="nee">Nee</option>
+            <option value="ja">Ja</option>
+          </select>
+          {k.eerderGebruikt === "ja" && (
+            <div className="mt-2">
+              <label className="text-xs text-slate-600 block mb-1">Eerder gebruikt bedrag</label>
+              <input type="number" min="0" step="1" inputMode="decimal" value={k.eerderBedrag ?? ""} placeholder="€ 0"
+                onChange={(e) => { const v = parseFloat(e.target.value); zet("eerderBedrag", Number.isFinite(v) && v > 0 ? v : null); }}
+                className="w-44 rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm" />
+            </div>
+          )}
+        </div>
+      )}
+      <p className="text-xs text-slate-600">
+        {uit.status === "toegepast" ? `Stakingsaftrek ${activeYear}: ${eur(uit.bedrag)} (maximaal ${eur(STAKINGSAFTREK_MAX)} per leven).`
+          : uit.status === "niet gestaakt" ? "Geen stakingsaftrek. De verkoopprijs telt als winst."
+          : uit.status === "jaar van verkoop open" ? "Betalingen in meer jaren: kies eerst het jaar van verkoop."
+          : `Stakingsaftrek maximaal ${eur(STAKINGSAFTREK_MAX)} per leven.`}
+      </p>
+    </div>
+  );
+}

@@ -1,4 +1,5 @@
 import VerliesVragen, { verliesKeuze } from "./VerliesVragen.jsx";
+import StakingVragen, { stakingVraagOpen } from "./StakingVragen.jsx";
 import { kmBekend, kmMaxVoorJaar } from "../../tax/kmVergoeding.js";
 import { useState, useEffect } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
@@ -71,7 +72,7 @@ function GedeeldeHuisvestingBlock({ label, helpChapter, gedeelde, percentageRaw,
 // KIA die daarvan (en van eigen bedrijfsmiddel-investeringen) afhangen. Dit is bewust een apart,
 // expliciet paneel — de app mag hier niets stilzwijgend aannemen (zie ook het aangiftevoorstel).
 export default function PersoonlijkeAannamesPanel({
-  rechtsvorm, activeYear, winst, zelfstandigenaftrekStatus, onSetZelfstandigenaftrekStatus, zaLegacyJaDefault,
+  rechtsvorm, activeYear, winst, verkoopJaar, onSetVerkoopJaar, zelfstandigenaftrekStatus, onSetZelfstandigenaftrekStatus, zaLegacyJaDefault,
   startersaftrekStatus, onSetStartersaftrekStatus,
   years, tariefOverrides, onSetTariefOverrides, overigInkomenBox1, onSetOverigInkomenBox1,
   autoStatus, onSetAutoStatus,
@@ -92,7 +93,7 @@ export default function PersoonlijkeAannamesPanel({
     (gedeeldeHuur && huurZakelijkPercentageStatus?.[activeYear] == null) ||
     (gedeeldeEnergie && energieZakelijkPercentageStatus?.[activeYear] == null) ||
     (gedeeldeGemeentelijkeKosten && gemeentelijkeKostenZakelijkPercentageStatus?.[activeYear] == null);
-  const verliesOpen = winst < 0 && !verliesKeuze(tariefOverrides, activeYear).vastgesteld;
+  const verliesOpen = (winst < 0 && !verliesKeuze(tariefOverrides, activeYear).vastgesteld) || (rechtsvorm !== "bv" && stakingVraagOpen(tariefOverrides, activeYear));
   const [open, setOpen] = useState(!!percentageOpen || verliesOpen);
   useEffect(() => { if (percentageOpen || verliesOpen) setOpen(true); }, [percentageOpen, verliesOpen, activeYear]);
   // Dit paneel blijft altijd zichtbaar zodra er een actief jaar is — de auto-status-vraag hieronder
@@ -161,6 +162,7 @@ export default function PersoonlijkeAannamesPanel({
       {open && (
         <div className="px-5 pb-5 space-y-4">
           <VerliesVragen activeYear={activeYear} winst={winst} isBv={isBv} tariefOverrides={tariefOverrides} onSetTariefOverrides={onSetTariefOverrides} />
+          {!isBv && <StakingVragen activeYear={activeYear} years={years} verkoopJaar={verkoopJaar} onSetVerkoopJaar={onSetVerkoopJaar} tariefOverrides={tariefOverrides} onSetTariefOverrides={onSetTariefOverrides} />}
           {!isBv && (<>
           <div>
             <label className="text-sm font-medium text-slate-700 block mb-1">

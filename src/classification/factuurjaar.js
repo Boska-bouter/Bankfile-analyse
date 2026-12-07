@@ -20,7 +20,7 @@ export function factuurjarenInTekst(tekst) {
 }
 
 export function factuurjaarVan(tx) {
-  if (tx.isMirror || !(tx.amount > 0) || fiscalTreatmentOf(tx.category) !== "omzet") return null;
+  if (tx.isMirror || !(tx.amount > 0) || fiscalTreatmentOf(tx.category) !== "omzet" || tx.category === "Verkoop onderneming (goodwill)") return null;
   const maand = Number(String(tx.month || "").split("-")[1]);
   if (!(maand >= 1 && maand <= 6)) return null;
   const jaren = factuurjarenInTekst(`${tx.description || ""} ${tx.fullDescription || ""}`);
@@ -72,6 +72,16 @@ export function verschuifKostenNaarVorigJaar(lijst, ids = null, niet = null) {
     const vj = t.year - 1;
     return { ...t, year: vj, month: `${vj}-12`, betaaldJaar: t.year, kostenjaarVerschoven: true, ...(vanzelf && !kies.has(t.id) ? { kostenjaarUitOmschrijving: true } : {}) };
   });
+}
+
+// V1R1 — verkoop onderneming (Boska 7-12): de stakingswinst hoort bij het jaar van verkoop, ook als de koper in termijnen betaalt.
+// bevestigdeControles.verkoopJaar = jaar; alleen als dat jaar geladen is.
+export function verschuifNaarVerkoopjaar(lijst, vj) {
+  if (!vj) return lijst;
+  const jaren = new Set(lijst.filter((t) => !t.isMirror).map((t) => t.year));
+  if (!jaren.has(vj)) return lijst;
+  return lijst.map((t) => (!t.isMirror && t.category === "Verkoop onderneming (goodwill)" && t.year !== vj)
+    ? { ...t, year: vj, month: `${vj}-${t.year > vj ? "12" : "01"}`, betaaldJaar: t.year, verkoopjaarVerschoven: true } : t);
 }
 
 // Overzicht voor het scherm en het rapport: per factuurjaar wat er uit het volgende jaar bij is gekomen.

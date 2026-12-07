@@ -270,7 +270,7 @@ export const PRIVE_INKOMEN_VOLGORDE = Object.freeze([
 // privécategorie. Wat hier niet staat en ook geen privécategorie is: zie herkenning.js (vangnet).
 export const ZAKELIJK_NAAR_PRIVE = Object.freeze({
   "Zakelijke inkomsten": "Inkomsten", "Zakelijke inkomsten 0%": "Inkomsten", "Zakelijke inkomsten 9%": "Inkomsten",
-  "Zakelijke inkomsten 21%": "Inkomsten", "Verkoop activa": "Inkomsten",
+  "Zakelijke inkomsten 21%": "Inkomsten", "Verkoop activa": "Inkomsten", "Verkoop onderneming (goodwill)": "Inkomsten",
   "Ontvangen van zakelijk": "Interne overboeking",
   "Terugboeking van privé": "Interne overboeking", "Interne overboeking: zakelijk sparen": "Interne overboeking: privé sparen",
   "Privé opnames": "Contant geld",

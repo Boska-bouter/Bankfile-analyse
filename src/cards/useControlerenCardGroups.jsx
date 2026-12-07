@@ -18,7 +18,7 @@ import PersoonlijkeAannamesPanel from "../components/overview/PersoonlijkeAannam
 export function useControlerenCardGroups(p) {
   const {
     confidenceOpenJaren = [], setActiveYear,
-    overlapKoppeling, aanvullendeControles, bevestigControle, bevestigControles, herroepControle, bevestigdeControles, toepassenTerugkerend, toepassenTerugkerendAlle, verplaatsBijschrijvingen, zetFactuurjaar, zetFactuurjaarBoeking, zetKostenVorigJaar,
+    overlapKoppeling, aanvullendeControles, bevestigControle, bevestigControles, herroepControle, bevestigdeControles, toepassenTerugkerend, toepassenTerugkerendAlle, verplaatsBijschrijvingen, zetFactuurjaar, zetFactuurjaarBoeking, zetKostenVorigJaar, zetVerkoopJaar,
     PRIVE_ONLY_HUISVESTING_STANDAARD_NUL, aannamesSectionRef, aansluitControleInfo, accountTypeByFile, activaDetails,
     activaSectionRef, activaSummary, activeYear, autoStatus, autoWizardStatus,
     btwVerlegd, bulkMarkOverigAsPriveOpname, bulkMarkOverigAsWinkelsDivers, categorieTotalenActiveYear, categoryPercentageSectionRef,
@@ -295,6 +295,8 @@ export function useControlerenCardGroups(p) {
               rechtsvorm={rechtsvorm}
               activeYear={activeYear}
               winst={yearlySummary?.winst}
+              verkoopJaar={Number(bevestigdeControles?.verkoopJaar) || null}
+              onSetVerkoopJaar={zetVerkoopJaar}
               zelfstandigenaftrekStatus={zelfstandigenaftrekStatus}
               onSetZelfstandigenaftrekStatus={setZelfstandigenaftrekStatus}
               zaLegacyJaDefault={zaLegacyJaDefault}

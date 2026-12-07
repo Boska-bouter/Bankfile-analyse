@@ -66,6 +66,27 @@ export function getPersoonsgebondenAftrek(year) {
   const v = Number(_overrides?.[year]?.persoonsgebondenAftrek);
   return Number.isFinite(v) && v > 0 ? v : 0;
 }
+// V1R1 — stakingsaftrek (Boska 7-12): categorie "Verkoop onderneming (goodwill)" is stakingswinst. App.jsx zet het bedrag per jaar.
+// Keuze in tariefOverrides[jaar].staking = { gestaakt: "ja"|"nee", eerderGebruikt: "ja"|"nee", eerderBedrag }. Zonder antwoord geen aftrek.
+export const STAKINGSAFTREK_MAX = 3630;
+export const VERKOOP_ONDERNEMING = "Verkoop onderneming (goodwill)";
+let _stakingswinst = {};
+export function registerStakingswinst(perJaar) { _stakingswinst = perJaar && typeof perJaar === "object" ? perJaar : {}; }
+export function getStakingswinst(year) {
+  const v = Number(_stakingswinst?.[year]);
+  return Number.isFinite(v) && v > 0 ? v : 0;
+}
+export function getStakingKeuze(year) { return _overrides?.[year]?.staking || {}; }
+export function stakingsaftrekVoor(year, keuze = getStakingKeuze(year), stakingswinst = getStakingswinst(year)) {
+  if (!(stakingswinst > 0)) return { status: "geen", bedrag: 0, stakingswinst: 0 };
+  // Review V1R1: betalingen in meer dan één jaar → eerst het jaar van verkoop kiezen (stakingsaftrek één keer).
+  if (Object.values(_stakingswinst || {}).filter((v) => Number(v) > 0).length > 1) return { status: "jaar van verkoop open", bedrag: 0, stakingswinst };
+  if (!keuze.gestaakt) return { status: "vraag open", bedrag: 0, stakingswinst };
+  if (keuze.gestaakt === "nee") return { status: "niet gestaakt", bedrag: 0, stakingswinst };
+  if (!keuze.eerderGebruikt || (keuze.eerderGebruikt === "ja" && !(Number(keuze.eerderBedrag) > 0))) return { status: "vraag open", bedrag: 0, stakingswinst };
+  const eerder = keuze.eerderGebruikt === "ja" ? Math.max(0, Number(keuze.eerderBedrag) || 0) : 0;
+  return { status: "toegepast", bedrag: Math.min(stakingswinst, Math.max(0, STAKINGSAFTREK_MAX - eerder)), stakingswinst, eerder };
+}
 export function getOverigInkomenBox1(year) {
   const v = Number(_overigInkomen?.[year]);
   return Number.isFinite(v) && v > 0 ? v : 0;
@@ -270,6 +291,7 @@ export function computeOndernemersaftrekMetReserve(jarenData) {
       resultaat[year] = {
         zelfstandigenaftrekBedrag: 0,
         startersaftrekBedrag: 0,
+        stakingsaftrekBedrag: stakingsaftrekVoor(year).bedrag,
         verrekendUitReserve: 0,
         nietGerealiseerdNieuw: 0,
         reserveresterend: reserves.reduce((a, r) => a + r.bedrag, 0),
@@ -305,6 +327,7 @@ export function computeOndernemersaftrekMetReserve(jarenData) {
     resultaat[year] = {
       zelfstandigenaftrekBedrag: gerealiseerdBasis + verrekendUitReserve,
       startersaftrekBedrag: startersaftrekToegepast ? startersaftrekBedrag(year) : 0,
+      stakingsaftrekBedrag: stakingsaftrekVoor(year).bedrag,
       verrekendUitReserve,
       nietGerealiseerdNieuw,
       reserveresterend: reserves.reduce((a, r) => a + r.bedrag, 0),
@@ -325,6 +348,10 @@ function computeBelastbaarInkomenGeneriek(winst, year, ondernemersaftrekBedrag, 
 // herbruikbare stappen (i.p.v. alleen het eindresultaat, zoals computeBelastbaarInkomenGeneriek
 // hierboven al doet) — voor het compacte dashboard bovenaan de Indicatieve aangifteberekening, dat
 // elke stap los toont.
+// Totale ondernemersaftrek uit een regel van computeOndernemersaftrekMetReserve.
+export function ondernemersaftrekTotaal(a) {
+  return a ? (a.zelfstandigenaftrekBedrag || 0) + (a.startersaftrekBedrag || 0) + (a.stakingsaftrekBedrag || 0) : 0;
+}
 export function computeBelastbareWinstUitsplitsing(winst, year, ondernemersaftrekBedrag, staatNegatiefToe) {
   const mkbPct = getIbParams(year).mkbPct;
   let naOndernemersaftrek = (winst || 0) - (ondernemersaftrekBedrag || 0);
@@ -379,7 +406,8 @@ function heffingskortingenVoor(winst, belastbaarInkomen, year) {
     const gAftrek = giften > 0 ? giftenAftrek(giften, bi + overig, year) : 0;
     const biNa = Math.max(0, bi - gAftrek - getPersoonsgebondenAftrek(year));
     algemeneHeffingskorting = computeAlgemeneHeffingskorting(biNa, year);
-    arbeidskorting = computeArbeidskorting(winst, year);
+    // V1R1 — stakingswinst telt niet als arbeidsinkomen (art. 8.11 Wet IB 2001).
+    arbeidskorting = computeArbeidskorting(Math.max(0, winst - getStakingswinst(year)), year);
   }
   const werkelijk = Number(_overrides?.[year]?.werkelijkeHeffingskorting);
   const heeftWerkelijk = _overrides?.[year]?.werkelijkeHeffingskorting != null && _overrides?.[year]?.werkelijkeHeffingskorting !== "" && Number.isFinite(werkelijk) && werkelijk >= 0;

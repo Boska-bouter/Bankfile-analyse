@@ -7,6 +7,7 @@ import {
   getIbParams, computeOndernemersaftrekMetReserve, estimateIncomeTaxMetOndernemersaftrek,
   estimateZvwMetOndernemersaftrek, estimateHeffingskortingenMetOndernemersaftrek, startersaftrekBedrag,
   resolveZelfstandigenaftrekStatusForYear, computeBelastbareWinstUitsplitsing, getOverigInkomenBox1, ibNaVerliesverrekening, getVerliesKeuze,
+  ondernemersaftrekTotaal, stakingsaftrekVoor, getPersoonsgebondenAftrek,
 } from "../tax/incomeTax.js";
 import { verrekenVolgensKeuze } from "../tax/verliesverrekening.js";
 import { computeIbBoxMapping, zakItemsVoorIb } from "../tax/boxMapping.js";
@@ -268,7 +269,7 @@ function computeWinstVoorJaar(year, classified, categoryBtwRates, btwVerlegd, lo
 function buildOnbekendScenario(winst, year, metZelfstandigenaftrek, startersaftrekToegepast) {
   const basisBedrag = getIbParams(year).zelfstandigenaftrek;
   const staToegepast = metZelfstandigenaftrek && startersaftrekToegepast;
-  const ondernemersaftrekBedrag = metZelfstandigenaftrek ? basisBedrag + (staToegepast ? startersaftrekBedrag(year) : 0) : 0;
+  const ondernemersaftrekBedrag = (metZelfstandigenaftrek ? basisBedrag + (staToegepast ? startersaftrekBedrag(year) : 0) : 0) + stakingsaftrekVoor(year).bedrag;
   return {
     startersaftrekToegepast: staToegepast,
     ondernemersaftrekBedrag,
@@ -328,7 +329,7 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
   // rapport, en met startersaftrek. Voor "onbekend"-jaren wordt dit bewust niet gebruikt (zie
   // hieronder bij zaScenarios) — die jaren doen niet mee in de reserveketen.
   const ondernemersaftrekBedrag = ondernemersaftrekVoorJaar
-    ? ondernemersaftrekVoorJaar.zelfstandigenaftrekBedrag + ondernemersaftrekVoorJaar.startersaftrekBedrag
+    ? ondernemersaftrekTotaal(ondernemersaftrekVoorJaar)
     : (zelfstandigenaftrekToegepast ? getIbParams(year).zelfstandigenaftrek : 0);
   const ibEstimate = ondernemersaftrekVoorJaar
     ? estimateIncomeTaxMetOndernemersaftrek(summary.winst, year, ondernemersaftrekBedrag, startersaftrekToegepast)
@@ -339,6 +340,8 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
   const heffingskortingen = ondernemersaftrekVoorJaar
     ? estimateHeffingskortingenMetOndernemersaftrek(summary.winst, year, ondernemersaftrekBedrag, startersaftrekToegepast)
     : estimateHeffingskortingen(summary.winst, year, zelfstandigenaftrekToegepast);
+  // V1R1 — wens Boska 7-12: verzamelinkomen (alleen box 1: belastbare winst + overig inkomen − giften − persoonsgebonden aftrek).
+  const verzamelBox1 = () => Math.max(0, winstUitsplitsing.belastbaar + (ibEstimate.overigInkomen || 0) - (ibEstimate.giftenAftrek || 0) - getPersoonsgebondenAftrek(year));
   // Uitsplitsing winst → ondernemersaftrek → MKB-winstvrijstelling → belastbare winst voor het
   // compacte dashboard bovenaan (samenvattingHtml hieronder). staatNegatiefToe volgt exact
   // dezelfde regel als hierboven bij ibEstimate: alleen relevant (en dus "aan") in het
@@ -547,7 +550,8 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
       ${(() => {
         // beide-V9R3 — zelfde woorden als op het scherm (kaart Indicatieve aangifte): zelfstandigenaftrek en startersaftrek apart.
         const sta = ondernemersaftrekVoorJaar ? ondernemersaftrekVoorJaar.startersaftrekBedrag : 0;
-        return `<div><span>Zelfstandigenaftrek</span><span>- ${eur(ondernemersaftrekBedrag - sta)}</span></div>${sta > 0 ? `<div><span>Startersaftrek</span><span>- ${eur(sta)}</span></div>` : ""}`;
+        const stk = ondernemersaftrekVoorJaar?.stakingsaftrekBedrag || 0;
+        return `<div><span>Zelfstandigenaftrek</span><span>- ${eur(ondernemersaftrekBedrag - sta - stk)}</span></div>${sta > 0 ? `<div><span>Startersaftrek</span><span>- ${eur(sta)}</span></div>` : ""}${stk > 0 ? `<div><span>Stakingsaftrek</span><span>- ${eur(stk)}</span></div>` : ""}`;
       })()}
       <div><span>MKB-winstvrijstelling (${winstUitsplitsing.mkbPct}%)</span><span>- ${eur(winstUitsplitsing.mkbVrijstellingBedrag)}</span></div>
       <div class="tussentotaal"><span>Indicatieve belastbare winst</span><span>${eur(winstUitsplitsing.belastbaar)}</span></div>
@@ -558,6 +562,7 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
       <div><span>Overig inkomen box 1 (loon/uitkering, bruto per jaar, opgegeven)</span><span>${eur(ibEstimate.overigInkomen)}</span></div>
       <p class="kerncijfers-voetnoot">Niet bij de winst opgeteld: hierover is al loonheffing ingehouden. Heffingskorting toegepast op: ${heffingskortingen.kortingOp === "overig" ? "dit overig inkomen" : "de winst"} (zie de totaalkaart).</p>
     </div>` : ""}
+    ${zaScenarios ? "" : `<div class="kerncijfers-stappen"><div class="tussentotaal"><span>Verzamelinkomen (box 1; box 2 en 3: € 0)</span><span>${eur(verzamelBox1())}</span></div></div>`}
     <div class="kerncijfers-resultaat">
       <div><span class="label">Indicatieve IB*</span><span class="bedrag-groot">${eur(ibEstimate.belasting)}</span></div>
       <div><span class="label">Indicatieve Zvw</span><span class="bedrag-groot">${eur(zvwEstimate.bijdrage)}</span></div>
@@ -608,7 +613,7 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
   } else {
     const i = ibNa(ibEstimate, heffingskortingen);
     const t = i + zvwEstimate.bijdrage;
-    JAAR_TOTALEN.push({ year, totaal: t, winst: summary.winst, ib: i, zvw: zvwEstimate.bijdrage, btw: korRegeling ? null : btwJaarSaldo,
+    JAAR_TOTALEN.push({ year, totaal: t, winst: summary.winst, ib: i, zvw: zvwEstimate.bijdrage, btw: korRegeling ? null : btwJaarSaldo, verzamel: verzamelBox1(),
       belastbaar: winstUitsplitsing.belastbaar, mkbPct: winstUitsplitsing.mkbPct, oa: ondernemersaftrekBedrag, staatNegatiefToe: ondernemersaftrekVoorJaar ? startersaftrekToegepast : false });
     // nieuw-V4R4 — IB vóór korting, heffingskortingen en het effect van overig inkomen zichtbaar (Boska 13-11:
     // "de te betalen belasting verandert, maar het is niet te zien waardoor").
@@ -643,6 +648,16 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
   const voorlopigNoot = (v) => { const r = voorlopigRegels(0, v); return r?.noot ? `<p class="ak-noot">${r.noot}</p>` : ""; };
   const af = (n) => (Math.round(n) === 0 ? eh(0) : `− ${eh(n)}`);
   const rij = (label, bedrag, cls = "") => `<div class="ak-r${cls ? " " + cls : ""}"><span>${label}</span><span class="num">${bedrag}</span></div>`;
+  // V1R1 — stakingsaftrek (Boska 7-12): alleen bij verkoop onderneming (goodwill), zoals opgegeven bij Persoonlijke aannames.
+  const stakingHtml = (y, stk) => {
+    const st = stakingsaftrekVoor(y);
+    if (st.status === "geen") return "";
+    const reden = st.status === "toegepast" ? af(stk) : eh(0);
+    const label = st.status === "toegepast" ? `Stakingsaftrek (max. € 3.630${st.eerder > 0 ? `, eerder gebruikt ${eh(st.eerder)}` : ""})`
+      : st.status === "niet gestaakt" ? "Stakingsaftrek: onderneming niet helemaal gestaakt"
+      : st.status === "jaar van verkoop open" ? "Stakingsaftrek: jaar van verkoop nog niet gekozen" : "Stakingsaftrek: vraag open bij Persoonlijke aannames";
+    return rij(`Stakingswinst (verkoop onderneming)`, eh(st.stakingswinst)) + rij(label, reden);
+  };
   // nieuw-V10R6 — Boska 24-11: onder een kostenregel kort wat erin zit (categorieën met bedrag, grootste eerst).
   const watErinZit = (perCategorie, totaal = null) => {
     // getekend: kosten positief, een teruggave (bijv. schade-uitkering) negatief, zodat de regels optellen tot het totaal.
@@ -717,7 +732,7 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
   // nieuw-V8R7 — Boska 18-11 ("€ 4.898 snap ik niet"): privé-uitgaven die vanaf de zakelijke rekening zijn betaald
   // (boodschappen, privélening, sport …) zijn ook privéonttrekkingen; privé-ontvangsten daarop zijn privéstortingen.
   // Niet als privé: posten die op de balans horen (btw, loonheffing, sparen zakelijk, borg) of nog onduidelijk zijn (Overig).
-  const NIET_PRIVE = new Set(["Privé opnames", "Ontvangen van zakelijk", "Terugboeking van privé", "Terugboeking naar zakelijk", "Inkomsten", "Inkomsten/betalingen niet dit jaar", "Verkoop activa",
+  const NIET_PRIVE = new Set(["Privé opnames", "Ontvangen van zakelijk", "Terugboeking van privé", "Terugboeking naar zakelijk", "Inkomsten", "Inkomsten/betalingen niet dit jaar", "Verkoop activa", "Verkoop onderneming (goodwill)",
     "Interne overboeking: zakelijk sparen", "Interne overboeking", "Overig", "Belastingen: Naheffingen OB voorgaande jaren", "Belastingen: Naheffingen LH voorgaande jaren", "Belastingen: LH", "Belastingen: OB",
     "Borg (waarborgsom)", "Dividenduitkering", "Rekening-courant DGA", "Kapitaalstorting"]);
   // nieuw-V9R9 — Boska 23-11: boekingen die bij Opschonen bewust in "Overig" zijn gelaten ("Categorie klopt"/klein bedrag) zijn
@@ -954,17 +969,20 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
     ${voorlopig ? voorlopigNoot(voorlopig) : ""}`;
   } else {
     const sta = ondernemersaftrekVoorJaar ? ondernemersaftrekVoorJaar.startersaftrekBedrag : 0;
+    const stk = ondernemersaftrekVoorJaar?.stakingsaftrekBedrag || 0;
     const i = ibNa(ibEstimate, heffingskortingen);
     const hkD = heffingskortingen;
     const overigInk = ibEstimate.overigInkomen || 0;
     aftrekEnBelastingHtml = `${scherm("Ondernemersaftrek")}
-    ${rij(`Zelfstandigenaftrek (urencriterium: ${zaStatus === "ja" ? "ja" : "nee"})`, af(ondernemersaftrekBedrag - sta))}
+    ${rij(`Zelfstandigenaftrek (urencriterium: ${zaStatus === "ja" ? "ja" : "nee"})`, af(ondernemersaftrekBedrag - sta - stk))}
     ${sta > 0 ? rij("Startersaftrek", af(sta)) : ""}
+    ${stakingHtml(year, stk)}
     ${rij(`Mkb-winstvrijstelling ${String(winstUitsplitsing.mkbPct).replace(".", ",")}%`, af(winstUitsplitsing.mkbVrijstellingBedrag))}
     ${rij("Belastbare winst", eh(winstUitsplitsing.belastbaar), "tot")}
     ${(ibEstimate.giftenAftrek || 0) > 0 ? rij(`Aftrek giften (betaald ${eh(ibEstimate.giften)}, na drempel)`, af(ibEstimate.giftenAftrek)) : ""}
     ${(ibEstimate.persoonsgebondenAftrek || 0) > 0 ? rij("Persoonsgebonden aftrek (opgegeven)", af(ibEstimate.persoonsgebondenAftrek)) : ""}
     ${overigInk > 0 ? rij("Overig inkomen box 1 (loon/uitkering, bruto)", eh(overigInk)) : ""}
+    ${rij("Verzamelinkomen (box 1; box 2 en 3: € 0)", eh(verzamelBox1()), "tot")}
     ${scherm("Belasting en premies")}
     ${rij("Inkomstenbelasting vóór heffingskortingen", eh(ibEstimate.belasting || 0))}
     ${rij(`Heffingskortingen${!hkD.werkelijkIngevuld && hkD.algemeneHeffingskorting != null && hkD.arbeidskorting != null ? ` (algemeen ${eh(hkD.algemeneHeffingskorting)}, arbeidskorting ${eh(hkD.arbeidskorting)})` : ""}${overigInk > 0 && hkD.kortingOp === "overig" ? " (toegepast op het overig inkomen)" : ""}`, af(hkD.totaal || 0))}
@@ -1299,11 +1317,11 @@ export function buildAangiftevoorstelHtml(yearsToInclude, classified, categoryBt
   };
   const overzichtJarenHtml = yearsToInclude.length > 1 && JAAR_TOTALEN.length > 0
     ? `<h2>Overzicht ${Math.min(...yearsToInclude)} – ${Math.max(...yearsToInclude)}</h2>
-  <div class="totaal-kaart"><table class="samenvatting-scenarios overzicht-jaren"><thead><tr><th>Jaar</th><th>Winst uit onderneming</th><th>IB ná heffingskorting</th><th>Zvw-bijdrage</th><th>IB + Zvw</th>${heeftVl ? "<th>Voorlopige aanslag</th><th>Na voorlopige aanslag</th>" : ""}${heeftBtw ? "<th>BTW-saldo jaar</th>" : ""}</tr></thead><tbody>
+  <div class="totaal-kaart"><table class="samenvatting-scenarios overzicht-jaren"><thead><tr><th>Jaar</th><th>Winst uit onderneming</th><th>Verzamel&shy;inkomen (box 1)</th><th>IB ná heffingskorting</th><th>Zvw-bijdrage</th><th>IB + Zvw</th>${heeftVl ? "<th>Voorlopige aanslag</th><th>Na voorlopige aanslag</th>" : ""}${heeftBtw ? "<th>BTW-saldo jaar</th>" : ""}</tr></thead><tbody>
     ${JAAR_TOTALEN.map((j) => j.onbekend
-      ? `<tr><td><strong>${j.year}</strong></td><td class="num">${eur(j.winst)}</td><td class="num" colspan="${heeftVl ? 5 : 3}">urencriterium onbekend — zie de twee scenario's in dat jaar</td>${heeftBtw ? `<td class="num btw">${btwTekst(j.btw)}</td>` : ""}</tr>`
-      : `<tr><td><strong>${j.year}</strong></td><td class="num">${eur(j.winst)}</td><td class="num">${eur(j.ib)}</td><td class="num">${eur(j.zvw)}</td><td class="num"><strong>${eur(j.totaal)}</strong></td>${vlCellen(j)}${heeftBtw ? `<td class="num btw">${btwTekst(j.btw)}</td>` : ""}</tr>`).join("")}
-    <tr class="totaal"><td>Totaal${onbekendeJaren.length ? ` (zonder ${onbekendeJaren.join(", ")})` : ""}</td><td class="num">${eur(somVan("winst"))}</td><td class="num">${eur(somVan("ib"))}</td><td class="num">${eur(somVan("zvw"))}</td><td class="num">${eur(grandTotaal)}</td>${heeftVl ? `<td class="num">${eur(vlTotaal)}</td><td class="num">${restTekst(grandTotaal - vlTotaal)}</td>` : ""}${heeftBtw ? `<td class="num btw">${btwTekst(bepaald.reduce((a, j) => a + (j.btw || 0), 0))}</td>` : ""}</tr>
+      ? `<tr><td><strong>${j.year}</strong></td><td class="num">${eur(j.winst)}</td><td class="num" colspan="${heeftVl ? 6 : 4}">urencriterium onbekend — zie de twee scenario's in dat jaar</td>${heeftBtw ? `<td class="num btw">${btwTekst(j.btw)}</td>` : ""}</tr>`
+      : `<tr><td><strong>${j.year}</strong></td><td class="num">${eur(j.winst)}</td><td class="num">${eur(j.verzamel)}</td><td class="num">${eur(j.ib)}</td><td class="num">${eur(j.zvw)}</td><td class="num"><strong>${eur(j.totaal)}</strong></td>${vlCellen(j)}${heeftBtw ? `<td class="num btw">${btwTekst(j.btw)}</td>` : ""}</tr>`).join("")}
+    <tr class="totaal"><td>Totaal${onbekendeJaren.length ? ` (zonder ${onbekendeJaren.join(", ")})` : ""}</td><td class="num">${eur(somVan("winst"))}</td><td></td><td class="num">${eur(somVan("ib"))}</td><td class="num">${eur(somVan("zvw"))}</td><td class="num">${eur(grandTotaal)}</td>${heeftVl ? `<td class="num">${eur(vlTotaal)}</td><td class="num">${restTekst(grandTotaal - vlTotaal)}</td>` : ""}${heeftBtw ? `<td class="num btw">${btwTekst(bepaald.reduce((a, j) => a + (j.btw || 0), 0))}</td>` : ""}</tr>
   </tbody></table><p class="kerncijfers-voetnoot">Indicatief, op basis van de bankgegevens. De IB is berekend na aftrek van de ondernemersaftrek (zoals de zelfstandigenaftrek) en de MKB-winstvrijstelling, voor zover die van toepassing zijn.${heeftVl ? " Voorlopige aanslag = de opgegeven voorlopige aanslag IB en Zvw; Na voorlopige aanslag = wat bij de definitieve aanslag nog bij moet of terugkomt. Of de voorlopige aanslag al is betaald, staat per jaar hieronder." : " Zonder verrekening van voorschotten, voorlopige aanslagen of wat al is betaald."}${heeftBtw ? " De BTW wordt per kwartaal aangegeven en staat daarom apart, niet in het totaal IB + Zvw." : ""} Per jaar volgt hieronder de volledige berekening.</p></div>${verliesBox1Html()}`
     : "";
 

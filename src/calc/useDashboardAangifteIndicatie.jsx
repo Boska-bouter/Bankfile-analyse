@@ -1,6 +1,6 @@
 // Uit App.jsx gehaald (opsplitsing). Zelfde berekening, alle invoer komt binnen via `p`.
 import { useMemo } from "react";
-import { computeBelastbareWinstUitsplitsing, estimateHeffingskortingenMetOndernemersaftrek, estimateIncomeTaxMetOndernemersaftrek, estimateZvwMetOndernemersaftrek } from "../tax/incomeTax.js";
+import { ondernemersaftrekTotaal, computeBelastbareWinstUitsplitsing, estimateHeffingskortingenMetOndernemersaftrek, estimateIncomeTaxMetOndernemersaftrek, estimateZvwMetOndernemersaftrek } from "../tax/incomeTax.js";
 
 export function useDashboardAangifteIndicatie(p) {
   const {
@@ -11,7 +11,7 @@ export function useDashboardAangifteIndicatie(p) {
     if (rechtsvorm === "bv" || !activeYear || !yearlySummary) return null;
     const aftrek = ondernemersaftrekPerJaar[activeYear];
     const startersaftrekToegepastDitJaar = startersaftrekStatus?.[activeYear] === "ja";
-    const ondernemersaftrekBedrag = aftrek ? aftrek.zelfstandigenaftrekBedrag + aftrek.startersaftrekBedrag : 0;
+    const ondernemersaftrekBedrag = ondernemersaftrekTotaal(aftrek);
     const winstUitsplitsing = computeBelastbareWinstUitsplitsing(yearlySummary.winst, activeYear, ondernemersaftrekBedrag, startersaftrekToegepastDitJaar);
     return {
       ib: estimateIncomeTaxMetOndernemersaftrek(yearlySummary.winst, activeYear, ondernemersaftrekBedrag, startersaftrekToegepastDitJaar),
@@ -22,6 +22,7 @@ export function useDashboardAangifteIndicatie(p) {
       heffingskortingen: estimateHeffingskortingenMetOndernemersaftrek(yearlySummary.winst, activeYear, ondernemersaftrekBedrag, startersaftrekToegepastDitJaar),
       zelfstandigenaftrekBedrag: aftrek?.zelfstandigenaftrekBedrag || 0,
       startersaftrekBedrag: aftrek?.startersaftrekBedrag || 0,
+      stakingsaftrekBedrag: aftrek?.stakingsaftrekBedrag || 0,
       mkbVrijstellingBedrag: winstUitsplitsing.mkbVrijstellingBedrag,
       // Toegevoegd voor de "Indicatieve aangifte"-kaart in DetailsPanel.jsx (Overzicht-tabblad,
       // sub-tab Jaaroverzicht) — dezelfde belastbare winst als in winstUitsplitsing, alleen nog niet

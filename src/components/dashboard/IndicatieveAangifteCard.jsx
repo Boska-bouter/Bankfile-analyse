@@ -58,6 +58,7 @@ export default function IndicatieveAangifteCard({ year, winst, indicatie, breakd
         <div className="flex flex-col gap-1.5">
           <Regel label="Zelfstandigenaftrek" waarde={`− ${eur(indicatie.zelfstandigenaftrekBedrag)}`} />
           {indicatie.startersaftrekBedrag > 0 && <Regel label="Startersaftrek" waarde={`− ${eur(indicatie.startersaftrekBedrag)}`} />}
+          {indicatie.stakingsaftrekBedrag > 0 && <Regel label="Stakingsaftrek" waarde={`− ${eur(indicatie.stakingsaftrekBedrag)}`} />}
           <Regel label="MKB-winstvrijstelling" waarde={`− ${eur(indicatie.mkbVrijstellingBedrag)}`} />
           <Regel label="Belastbare winst" waarde={eur(indicatie.belastbareWinst)} sterk />
           {/* nieuw-V7R7 — giften boven de drempel (categorie Giften & donaties) */}

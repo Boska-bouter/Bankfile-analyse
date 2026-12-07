@@ -8,7 +8,7 @@ import KlantJaarKeuzeModal from "../components/modals/KlantJaarKeuzeModal.jsx";
 import { jarenBereik } from "../dossier/dossierProfiel.js";
 import { computeQuarterlyBtwForYear } from "../tax/btw.js";
 import { computeBtwPrivegebruikAuto } from "../tax/btwPrivegebruikAuto.js";
-import { computeBelastbareWinstUitsplitsing, estimateHeffingskortingenMetOndernemersaftrek, estimateIncomeTaxMetOndernemersaftrek, estimateZvwMetOndernemersaftrek } from "../tax/incomeTax.js";
+import { ondernemersaftrekTotaal, computeBelastbareWinstUitsplitsing, estimateHeffingskortingenMetOndernemersaftrek, estimateIncomeTaxMetOndernemersaftrek, estimateZvwMetOndernemersaftrek } from "../tax/incomeTax.js";
 import { estimateVpb } from "../tax/vpb.js";
 import { eur } from "../utils/amounts.js";
 import { aandachtspuntenHtml, bepaalAandachtspunten } from "./aandachtspunten.js";
@@ -100,7 +100,7 @@ export function useRapporten({
     } else {
       const aftrek = ondernemersaftrekPerJaar[y];
       const starters = startersaftrekEff?.[y] === "ja";
-      const bedragAftrek = aftrek ? aftrek.zelfstandigenaftrekBedrag + aftrek.startersaftrekBedrag : 0;
+      const bedragAftrek = ondernemersaftrekTotaal(aftrek);
       const ib = estimateIncomeTaxMetOndernemersaftrek(s.winst, y, bedragAftrek, starters);
       const hk = estimateHeffingskortingenMetOndernemersaftrek(s.winst, y, bedragAftrek, starters)?.totaal || 0;
       const zvw = estimateZvwMetOndernemersaftrek(s.winst, y, bedragAftrek, starters);
@@ -116,6 +116,7 @@ export function useRapporten({
       aftrekken = [
         { label: "Zelfstandigenaftrek", bedrag: aftrek?.zelfstandigenaftrekBedrag || 0 },
         ...(aftrek?.startersaftrekBedrag > 0 ? [{ label: "Startersaftrek", bedrag: aftrek.startersaftrekBedrag }] : []),
+        ...(aftrek?.stakingsaftrekBedrag > 0 ? [{ label: "Stakingsaftrek", bedrag: aftrek.stakingsaftrekBedrag }] : []),
         { label: "MKB-winstvrijstelling", bedrag: u.mkbVrijstellingBedrag },
       ];
       belastbaar = u.belastbaar;

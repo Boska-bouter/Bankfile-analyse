@@ -3,7 +3,7 @@ import { INCOME_TRANSFER_CATEGORIES } from "../classification/categories.js";
 import { computeQuarterlyBtwForYear } from "../tax/btw.js";
 import { computeYearlySummary, computeYearlyOpenOB } from "../tax/yearlySummary.js";
 import { computeGedeeldeHuurVoorJaar, computeGedeeldeEnergieVoorJaar, computeGedeeldeGemeentelijkeKostenVoorJaar } from "../tax/gedeeldeHuur.js";
-import { estimateIncomeTax, estimateZvw, estimateIncomeTaxMetOndernemersaftrek, estimateZvwMetOndernemersaftrek, estimateHeffingskortingenMetOndernemersaftrek } from "../tax/incomeTax.js";
+import { ondernemersaftrekTotaal, estimateIncomeTax, estimateZvw, estimateIncomeTaxMetOndernemersaftrek, estimateZvwMetOndernemersaftrek, estimateHeffingskortingenMetOndernemersaftrek } from "../tax/incomeTax.js";
 import { useYearlySummaries } from "./useYearlySummaries.jsx";
 import { useDashboardAangifteIndicatie } from "./useDashboardAangifteIndicatie.jsx";
 import { useKostenTotaalByYear } from "./useKostenTotaalByYear.jsx";
@@ -159,7 +159,7 @@ export function useJaarBerekening(p) {
     if (rechtsvorm !== "bv" && ys) {
       const aftrek = ondernemersaftrekPerJaar[y];
       const starters = startersaftrekEff?.[y] === "ja";
-      const bedrag = aftrek ? aftrek.zelfstandigenaftrekBedrag + aftrek.startersaftrekBedrag : 0;
+      const bedrag = ondernemersaftrekTotaal(aftrek);
       // Zelfde rekenwijze als de kaart "Totaal belasting en premies": IB ná heffingskorting + Zvw-bijdrage.
       const ib = estimateIncomeTaxMetOndernemersaftrek(ys.winst, y, bedrag, starters);
       const hk = estimateHeffingskortingenMetOndernemersaftrek(ys.winst, y, bedrag, starters);
