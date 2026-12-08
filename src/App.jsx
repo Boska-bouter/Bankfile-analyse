@@ -1698,11 +1698,14 @@ export default function App() {
       omzetRekeningen, onOmzetTerug: (iban) => herroepControle(`omzetrek|${iban}`),
       onBestandToevoegen: () => startBankbestandToevoegen(),
       // V1R6 — Boska 7-12: "Waar is dit geld gebleven?" (opgeslagen bij beginsaldoZakelijk["waarheen:IBAN:jaar"]).
-      onWaarheen: (iban, jaar, antwoord) => { snapshotBeforeAction(`Geld naar ${iban} in ${jaar}`); setBeginsaldoZakelijk((prev) => ({ ...(prev || {}), [waarheenSleutel(iban, jaar)]: antwoord })); },
+      // V1R7 — jaar mag ook een lijst jaren zijn (één vraag voor alle jaren); antwoord dan ook per jaar als lijst.
+      onWaarheen: (iban, jaar, antwoord) => { const jaren = [].concat(jaar); snapshotBeforeAction(`Geld naar ${iban} in ${jaren.join(", ")}`); setBeginsaldoZakelijk((prev) => ({ ...(prev || {}), ...Object.fromEntries(jaren.map((j, i) => [waarheenSleutel(iban, j), Array.isArray(antwoord) ? antwoord[i] : antwoord])) })); },
+      // V1R8 — boekwaarde bij verkoop overnemen uit de activalijst.
+      onStakingBoekwaarde: (jaar, bedrag) => { snapshotBeforeAction(`Boekwaarde verkoop ${jaar}`); setTariefOverridesState((prev) => ({ ...(prev || {}), [jaar]: { ...(prev?.[jaar] || {}), staking: { ...(prev?.[jaar]?.staking || {}), boekwaarde: bedrag } } })); },
       onWaarheenTerug: (iban, jaar) => { snapshotBeforeAction(`Geld naar ${iban} in ${jaar} terug`); setBeginsaldoZakelijk((prev) => { const { [waarheenSleutel(iban, jaar)]: _weg, ...rest } = prev || {}; return rest; }); },
-      onWaarheenKosten: (iban, jaar, categorie) => {
+      onWaarheenKosten: (iban, jaar, categorie) => { // jaar: getal of lijst jaren
         const norm = (x) => String(x || "").replace(/\s+/g, "").toUpperCase();
-        const ids = classified.filter((tx) => !tx.isMirror && tx.amount < 0 && tx.date && new Date(tx.date).getFullYear() === jaar && norm(tx.counterpartyIban) === iban && tx.category === "Interne overboeking").map((tx) => tx.id);
+        const ids = classified.filter((tx) => !tx.isMirror && tx.amount < 0 && tx.date && [].concat(jaar).includes(new Date(tx.date).getFullYear()) && norm(tx.counterpartyIban) === iban && tx.category === "Interne overboeking").map((tx) => tx.id);
         if (ids.length) verplaatsBijschrijvingen(ids, categorie, iban);
       },
       waarheenAntwoorden: Object.entries(beginsaldoZakelijk || {}).filter(([k, v]) => k.startsWith("waarheen:") && v && Number(k.split(":")[2]) === Number(activeYear)).map(([k, v]) => ({ iban: k.split(":")[1], jaar: Number(k.split(":")[2]), ...v })),
@@ -1837,7 +1840,7 @@ export default function App() {
       try { setBalansPerJaar(haalMeldingen(bouwRapportHtml([...years].sort(), "met"))); } catch { setBalansPerJaar({}); }
     }, 300);
     return () => clearTimeout(t);
-  }, [classified, years, leaseDetails, loanDetails, activaDetails, autoActivaDetails, autoWizardStatus, reviewedOverigKeys, reviewedPersonKeys, kwartaalStatus, beginsaldoZakelijk, accountTypeByFile, rechtsvorm, priveOverzicht, effectiveCategoryBtwRates, btwVerlegd, voorbelastingExcluded, korRegeling, periodeQuarterOverrides, huurZakelijkPercentageStatus, energieZakelijkPercentageStatus, gemeentelijkeKostenZakelijkPercentageStatus, categoryZakelijkPercentageEff, autoStatus, kmVergoedingDetails, leaseSummary, loanSummary]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [classified, years, leaseDetails, loanDetails, activaDetails, autoActivaDetails, autoWizardStatus, reviewedOverigKeys, reviewedPersonKeys, kwartaalStatus, beginsaldoZakelijk, accountTypeByFile, rechtsvorm, priveOverzicht, effectiveCategoryBtwRates, btwVerlegd, voorbelastingExcluded, korRegeling, periodeQuarterOverrides, huurZakelijkPercentageStatus, energieZakelijkPercentageStatus, gemeentelijkeKostenZakelijkPercentageStatus, categoryZakelijkPercentageEff, autoStatus, kmVergoedingDetails, leaseSummary, loanSummary, tariefOverrides, overigInkomenBox1]); // eslint-disable-line react-hooks/exhaustive-deps
   // nieuw-V7R9 — fiscale regressietest (tests/regressie/fiscaal.mjs): de jaartotalen van het rapport over alle jaren (alleen DEV).
   if (import.meta.env.DEV && typeof window !== "undefined" && window.__bt) {
     window.__bt.fiscaal = () => { bouwRapportHtml([...years].sort()); return { rechtsvorm, prive: !!priveOverzicht, jaren: rechtsvorm === "bv" ? laatsteJaarTotalenBv() : laatsteJaarTotalen() }; };

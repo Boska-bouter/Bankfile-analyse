@@ -1,5 +1,5 @@
 import { eur } from "../../utils/amounts.js";
-import { computeAfschrijvingPerJaar } from "../../tax/activa.js";
+import { boekwaardeBijOverdracht } from "../../tax/activa.js";
 import { getStakingswinst, getStakingBetaaldJaren, stakingsaftrekVoor, STAKINGSAFTREK_MAX } from "../../tax/incomeTax.js";
 
 // V1R1 — wens Boska 7-12: verkoop onderneming (goodwill) met stakingsaftrek. Opgeslagen in tariefOverrides[jaar].staking =
@@ -43,14 +43,11 @@ export default function StakingVragen({ activeYear, years = [], activaSummary = 
     onSetTariefOverrides(next);
   };
   const veld = "rounded-veld border border-slate-300 bg-white px-2.5 py-1.5 text-sm";
-  // V1R3 — boekwaarde eind {jaar} van de activa in de app (zonder eerdere einddatum) als voorstel.
+  // V1R8 — boekwaarde op 1-1 {jaar} van de activa in de app als voorstel (in het verkoopjaar geen afschrijving meer).
   const activaBoekwaarde = (activaSummary || []).reduce((som, a) => {
     const d = activaDetails?.[a.key];
     if (!d || d.onbekend || !d.aanschafwaarde || !d.aanschafdatum || !d.afschrijvingstermijnJaren) return som;
-    if (new Date(d.aanschafdatum).getFullYear() > activeYear) return som;
-    if (d.einddatum && new Date(d.einddatum).getFullYear() < activeYear) return som;
-    const r = computeAfschrijvingPerJaar(d, activeYear);
-    return som + (r ? r.boekwaardeEindJaar : 0);
+    return som + boekwaardeBijOverdracht(d, activeYear);
   }, 0);
   const boekwaardeVraag = uit.status !== "jaar van verkoop open" && (
     <div>

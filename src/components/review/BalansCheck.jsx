@@ -4,7 +4,7 @@ import CategorieSelect from "../shared/CategorieSelect.jsx";
 // nieuw-V9R8 — Boska 23-11: de signalen voor de balans per jaar in Controleren. Elk punt kan worden afgevinkt
 // ("Gezien, klopt"); een punt dat niet is afgevinkt telt als open punt. Verandert het bedrag, dan komt het terug.
 // lijst: [{ k, tekst (HTML, al ge-escaped), bevestigd }]
-export default function BalansCheck({ jaar, lijst = [], onBevestig, onHerroep, onBestandToevoegen, onOmzet, omzetRekeningen = [], onOmzetTerug, andereJaren = [], andereLijsten = {}, onWaarheen, onWaarheenKosten, waarheenAntwoorden = [], onWaarheenTerug }) {
+export default function BalansCheck({ jaar, lijst = [], onBevestig, onHerroep, onBestandToevoegen, onOmzet, omzetRekeningen = [], onOmzetTerug, andereJaren = [], andereLijsten = {}, onWaarheen, onWaarheenKosten, waarheenAntwoorden = [], onWaarheenTerug, onStakingBoekwaarde }) {
   const [keuze, setOpen] = useState(null);
   const [toonAfgevinkt, setToonAfgevinkt] = useState(false);
   if (!jaar) return null;
@@ -14,12 +14,22 @@ export default function BalansCheck({ jaar, lijst = [], onBevestig, onHerroep, o
   const nAnder = Object.values(andereLijsten).reduce((a, l) => a + l.length, 0);
   const open = keuze ?? (n + nAnder) > 0;
   const knop = "min-h-[44px] rounded-full border px-4 text-sm font-semibold";
+  // V1R7 — Boska 7-12: dezelfde rekening in meerdere jaren = één vraag voor alle jaren.
+  const [perJaar, setPerJaar] = useState({});
+  const alleWaarheen = onWaarheen ? [...open_.map((m) => [m, String(jaar)]), ...Object.entries(andereLijsten).flatMap(([j, l]) => l.map((m) => [m, j]))].filter(([m]) => m.k.startsWith("waarheen:")) : [];
+  const groepen = {};
+  for (const [m, j] of alleWaarheen) (groepen[m.k.split(":")[1]] ||= []).push({ m, j: Number(j), bedrag: Number(m.k.split(":")[3]) || 0 });
+  const gegroepeerd = new Set(Object.entries(groepen).filter(([iban, g]) => g.length > 1 && !perJaar[iban]).flatMap(([, g]) => g.map((x) => `${x.j}|${x.m.k}`)));
+  const zichtbaar = (m, j) => !gegroepeerd.has(`${Number(j)}|${m.k}`);
   const punt = (m, j) => m.k.startsWith("waarheen:") && onWaarheen ? <WaarheenPunt key={`${j}-${m.k}`} m={m} j={j} knop={knop} onWaarheen={onWaarheen} onWaarheenKosten={onWaarheenKosten} onBestandToevoegen={onBestandToevoegen} /> : (
     <div key={`${j}-${m.k}`} className="rounded-lg border border-amber-200 bg-white p-3">
       <p className="max-w-4xl text-sm text-slate-800" dangerouslySetInnerHTML={{ __html: m.tekst }} />
       <div className="mt-2 flex flex-wrap gap-2">
         {(m.k.startsWith("intern:") || m.k.startsWith("spaarsaldo:")) && onBestandToevoegen && (
           <button type="button" onClick={onBestandToevoegen} className={`${knop} border-teal-700 bg-teal-700 text-white hover:bg-teal-800`}>Bankbestand toevoegen</button>
+        )}
+        {m.k.startsWith("stakingbw:") && onStakingBoekwaarde && (
+          <button type="button" onClick={() => onStakingBoekwaarde(Number(m.k.split(":")[1]), Number(m.k.split(":")[3]))} className={`${knop} border-teal-700 bg-teal-700 text-white hover:bg-teal-800`}>Overnemen uit activa: € {Number(m.k.split(":")[3]).toLocaleString("nl-NL")}</button>
         )}
         <button type="button" onClick={() => onBevestig?.(m.k, j)} className={`${knop} border-slate-300 bg-white text-slate-700 hover:bg-slate-50`}>{bevestigTekst(m.k)}</button>
         {m.k.startsWith("spaarsaldo:") && onOmzet && m.k.split(":")[1] !== "onbekend" && (
@@ -39,10 +49,17 @@ export default function BalansCheck({ jaar, lijst = [], onBevestig, onHerroep, o
         <span className="flex-1" />
         {(lijst.length > 0 || nAnder > 0) && (open ? <ChevronDown className="h-4 w-4 text-slate-400" /> : <ChevronRight className="h-4 w-4 text-slate-400" />)}
       </button>
+      {open && gegroepeerd.size > 0 && (
+        <div className="space-y-2 px-4 pb-3">
+          {Object.entries(groepen).filter(([iban, g]) => g.length > 1 && !perJaar[iban]).map(([iban, g]) => (
+            <WaarheenGroep key={iban} iban={iban} g={g.sort((a, b) => a.j - b.j)} knop={knop} onWaarheen={onWaarheen} onWaarheenKosten={onWaarheenKosten} onBestandToevoegen={onBestandToevoegen} onPerJaar={() => setPerJaar({ ...perJaar, [iban]: true })} />
+          ))}
+        </div>
+      )}
       {open && lijst.length > 0 && (
         <div className="space-y-2 px-4 pb-3">
-          {nAnder > 0 && open_.length > 0 && <p className="pt-1 text-sm font-semibold text-amber-900">{jaar}</p>}
-          {open_.map((m) => punt(m, jaar))}
+          {nAnder > 0 && open_.filter((m) => zichtbaar(m, jaar)).length > 0 && <p className="pt-1 text-sm font-semibold text-amber-900">{jaar}</p>}
+          {open_.filter((m) => zichtbaar(m, jaar)).map((m) => punt(m, jaar))}
           {af.length > 0 && (
             <div>
               <button type="button" onClick={() => setToonAfgevinkt(!toonAfgevinkt)} className="min-h-[44px] text-sm text-slate-600 underline">
@@ -61,10 +78,10 @@ export default function BalansCheck({ jaar, lijst = [], onBevestig, onHerroep, o
       )}
       {open && nAnder > 0 && (
         <div className="space-y-2 px-4 pb-3">
-          {Object.keys(andereLijsten).sort().map((j) => (
+          {Object.keys(andereLijsten).sort().filter((j) => andereLijsten[j].some((m) => zichtbaar(m, j))).map((j) => (
             <div key={j} className="space-y-2">
               <p className="pt-1 text-sm font-semibold text-amber-900">{j}</p>
-              {andereLijsten[j].map((m) => punt(m, j))}
+              {andereLijsten[j].filter((m) => zichtbaar(m, j)).map((m) => punt(m, j))}
             </div>
           ))}
         </div>
@@ -131,7 +148,57 @@ function WaarheenPunt({ m, j, knop, onWaarheen, onWaarheenKosten, onBestandToevo
   );
 }
 
-const bevestigTekst = (k) => k.startsWith("spaarsaldo:") ? "Nee, geen omzet of kosten" : k === "geenprive" ? "Klopt, geen privérekening" : k.startsWith("verschil:") ? "Verschil is verklaard" : k.startsWith("btwprive:") ? "Klopt, privé betaald" : "Gezien, klopt";
+// V1R7 — één vraag voor alle jaren met geld naar dezelfde rekening zonder bankbestand.
+function WaarheenGroep({ iban, g, knop, onWaarheen, onWaarheenKosten, onBestandToevoegen, onPerJaar }) {
+  const [stand, setStand] = useState(null);
+  const [saldi, setSaldi] = useState({});
+  const [cat, setCat] = useState("");
+  const wit = `${knop} border-slate-300 bg-white text-slate-700 hover:bg-slate-50`;
+  const veld = "min-h-[44px] rounded-full border border-slate-300 bg-white px-3 text-sm";
+  const jaren = g.map((x) => x.j);
+  const eerste = (g[0].m.tekst.match(/ naar (.*) in \d{4}\. Waar/) || [])[1] || iban;
+  const euro = (n) => `€ ${Number(n).toLocaleString("nl-NL")}`;
+  const totaal = g.reduce((a, x) => a + x.bedrag, 0);
+  const bedragen = jaren.map((j) => leesBedrag(saldi[j]));
+  const saldoOk = bedragen.every((b) => b != null && b >= 0);
+  return (
+    <div className="rounded-lg border border-amber-200 bg-white p-3">
+      <p className="max-w-4xl text-sm text-slate-800"><span dangerouslySetInnerHTML={{ __html: `${euro(totaal)} naar ${eerste}` }} /> in {jaren[0]} t/m {jaren[jaren.length - 1]}. Waar is dit geld gebleven?</p>
+      <ul className="mt-1 text-sm text-slate-600">
+        {g.map((x) => <li key={x.j}>{x.j}: {euro(x.bedrag)}</li>)}
+      </ul>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {onBestandToevoegen && <button type="button" onClick={onBestandToevoegen} className={`${knop} border-teal-700 bg-teal-700 text-white hover:bg-teal-800`}>Bankbestand toevoegen</button>}
+        <button type="button" onClick={() => setStand(stand === "saldo" ? null : "saldo")} className={wit}>Staat er nog</button>
+        <button type="button" onClick={() => onWaarheen(iban, jaren, { keuze: "prive" })} className={wit}>Privé opgenomen</button>
+        {onWaarheenKosten && <button type="button" onClick={() => setStand(stand === "kosten" ? null : "kosten")} className={wit}>Betaald voor kosten</button>}
+        <button type="button" onClick={onPerJaar} className="min-h-[44px] px-2 text-sm text-slate-600 underline">Per jaar beantwoorden</button>
+      </div>
+      {stand === "saldo" && (
+        <div className="mt-2 space-y-2">
+          {jaren.map((j) => (
+            <div key={j} className="flex flex-wrap items-center gap-2">
+              <label className="w-36 whitespace-nowrap text-sm text-slate-700">Saldo op 31-12-{j}</label>
+              <input type="text" inputMode="decimal" value={saldi[j] || ""} onChange={(e) => setSaldi({ ...saldi, [j]: e.target.value })} placeholder="€ 0" className={`${veld} w-36`} />
+            </div>
+          ))}
+          <button type="button" disabled={!saldoOk} onClick={() => onWaarheen(iban, jaren, jaren.map((j, i) => ({ keuze: "saldo", saldo: bedragen[i] })))}
+            className={`${knop} border-teal-700 bg-teal-700 text-white hover:bg-teal-800 disabled:opacity-40`}>Opslaan</button>
+          <p className="text-xs text-slate-500">Wat er meer naartoe ging dan dit saldo telt als privé opgenomen.</p>
+        </div>
+      )}
+      {stand === "kosten" && (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <CategorieSelect value={cat || null} onChange={setCat} placeholder="kies kostencategorie…" className={`${veld} max-w-[18rem]`} />
+          {cat && <button type="button" onClick={() => onWaarheenKosten(iban, jaren, cat)} className={`${knop} border-teal-700 bg-teal-700 text-white hover:bg-teal-800`}>Toepassen</button>}
+          <span className="basis-full text-xs text-slate-500">De boekingen naar deze rekening in {jaren.join(", ")} krijgen deze categorie.</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const bevestigTekst = (k) => k.startsWith("spaarsaldo:") ? "Nee, geen omzet of kosten" : k === "geenprive" ? "Klopt, geen privérekening" : k.startsWith("verschil:") ? "Verschil is verklaard" : k.startsWith("btwprive:") ? "Klopt, privé betaald" : k.startsWith("stakingbw:") ? "Klopt, ook buiten de activalijst" : "Gezien, klopt";
 // "36.207", "36.207,50", "36207,5" en "36207.50" (punt met 1 of 2 cijfers aan het eind = decimaalteken).
 export function leesBedrag(t) {
   let s = String(t || "").trim().replace(/[€\s]/g, "");

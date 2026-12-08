@@ -1,7 +1,7 @@
 // nieuw-V8R4 — balansposten per jaar voor de aangiftekaart "Met balans" (wens Boska 18-11: auto in financial
 // lease is een activum, daartegenover staat de leaseschuld). Boekwaarde op 1-1 en 31-12 per bedrijfsmiddel en
 // het openstaande saldo van de financiële lease uit hetzelfde aflosschema als de renteaftrek.
-import { computeAfschrijvingPerJaar, computeActivaSummary } from "../tax/activa.js";
+import { boekwaardeBijOverdracht, computeAfschrijvingPerJaar, computeActivaSummary, naOverdracht } from "../tax/activa.js";
 import { buildLeaseActivumFromSegment, groupSegmentenOpKenteken } from "../tax/autoBijtelling.js";
 import { buildKoopActivum } from "../tax/autoActiva.js";
 import { computeFinancialLeaseAmortizationMultiSegment } from "../tax/loanAmortization.js";
@@ -36,10 +36,10 @@ export function balansPostenVoorJaar({ classified, year, accountTypeByFile, leas
     doel.begin += be.begin; doel.eind += be.eind;
     if (doel === overig && activum) {
       if (new Date(activum.aanschafdatum).getFullYear() === year) overigMut.aanschaf += Number(activum.aanschafwaarde) || 0;
-      if (be.begin >= 0.5 || be.eind >= 0.5) { const r = computeAfschrijvingPerJaar(activum, year); overigMut.afschrijving += r ? r.afschrijving || 0 : 0; }
+      if ((be.begin >= 0.5 || be.eind >= 0.5) && !naOverdracht(year)) { const r = computeAfschrijvingPerJaar(activum, year); overigMut.afschrijving += r ? r.afschrijving || 0 : 0; }
     }
     if (doel === auto && activum && (be.begin >= 0.5 || be.eind >= 0.5)) {
-      const r = computeAfschrijvingPerJaar(activum, year);
+      const r = naOverdracht(year) ? null : computeAfschrijvingPerJaar(activum, year);
       autoItems.push({ aanschafwaarde: Number(activum.aanschafwaarde) || 0, aanschafdatum: activum.aanschafdatum, afschrijving: r ? r.afschrijving : 0 });
     }
   };
@@ -84,12 +84,17 @@ export function balansPostenVoorJaar({ classified, year, accountTypeByFile, leas
   // Balanscheck): die activa stonden op 1-1 van het verkoopjaar op de balans en zijn in dat jaar overgedragen.
   const overdrachtJaar = getStakingOverdrachtJaar();
   let inApp = 0;
-  const telInApp = (activum) => { if (overdrachtJaar != null && year <= overdrachtJaar) inApp += boekwaardeEindVan(activum, overdrachtJaar); };
+  // V1R8 — boekwaarde op 1-1 van het verkoopjaar (was: eind verkoopjaar, dat gaf 0 bij een volledig afgeschreven activum).
+  const telInApp = (activum) => { if (overdrachtJaar != null && year <= overdrachtJaar) inApp += boekwaardeBijOverdracht(activum, overdrachtJaar); };
+  // V1R8 — Boska 8-12: bedrijfsmiddel zonder bankbetaling (handmatig) = inbreng uit privé in het jaar van aanschaf.
+  let inbrengActiva = 0;
+  const inbrengItems = [];
   for (const a of computeActivaSummary(classified || [], activaDetails || {})) {
     const d = activaDetails?.[a.key];
     if (!d || d.onbekend || !d.aanschafwaarde || !d.aanschafdatum || !d.afschrijvingstermijnJaren) continue;
     tel(overig, beginEind(d, year, true), d);
     telInApp(d);
+    if (a.handmatig && new Date(d.aanschafdatum).getFullYear() === year && !naOverdracht(year)) { inbrengActiva += Number(d.aanschafwaarde) || 0; inbrengItems.push({ naam: d.naam || a.naam, bedrag: Number(d.aanschafwaarde) || 0 }); }
   }
   if (autoWizardStatus?.soort === "koop" && autoActivaDetails) {
     const activum = buildKoopActivum(autoActivaDetails);
@@ -136,7 +141,7 @@ export function balansPostenVoorJaar({ classified, year, accountTypeByFile, leas
     borg.begin += r.minStart + r.tot(new Date(year, 0, 1)); borg.eind += r.minStart + r.tot(new Date(year + 1, 0, 1));
     borg.berekendBegin += r.minStart;
   }
-  return { auto, overig, overigMut, activaBuitenApp, naarRekPrive, leaseschuld, autoItems, sparen, sparenRek, borg, leaseElders };
+  return { auto, overig, overigMut, activaBuitenApp, activaInApp: inApp, inbrengActiva, inbrengItems, naarRekPrive, leaseschuld, autoItems, sparen, sparenRek, borg, leaseElders };
 }
 
 // nieuw-V9R9 — boekingen op de zakelijke rekening per tegenrekening (of alles samen): saldo aan "de andere kant"

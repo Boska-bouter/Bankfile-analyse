@@ -7,7 +7,7 @@ import {
   getIbParams, computeOndernemersaftrekMetReserve, estimateIncomeTaxMetOndernemersaftrek,
   estimateZvwMetOndernemersaftrek, estimateHeffingskortingenMetOndernemersaftrek, startersaftrekBedrag,
   resolveZelfstandigenaftrekStatusForYear, computeBelastbareWinstUitsplitsing, getOverigInkomenBox1, ibNaVerliesverrekening, getVerliesKeuze,
-  ondernemersaftrekTotaal, stakingsaftrekVoor, getStakingBoekwaarde, getPersoonsgebondenAftrek,
+  ondernemersaftrekTotaal, stakingsaftrekVoor, getStakingBoekwaarde, getStakingOverdrachtJaar, getPersoonsgebondenAftrek,
 } from "../tax/incomeTax.js";
 import { verrekenVolgensKeuze } from "../tax/verliesverrekening.js";
 import { computeIbBoxMapping, zakItemsVoorIb } from "../tax/boxMapping.js";
@@ -837,7 +837,7 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
     const schulden = p2((k) => lease[k] + btwSchuld[k] + ovlSchuld[k] + borgSchuld[k] + rcSchuld[k]);
     const vermogen = p2((k) => activa[k] - schulden[k]);
     const lR = R(bp.leaseElders || 0);
-    const wR = R(summary.winst), oR = R(opnames + priveUitZak + gemengdPrive + (bp.naarRekPrive || 0)), bR = R(autoOnttrekking), sR = R(stortTot + priveInZak + kmStorting + btwPriveStorting) + lR;
+    const wR = R(summary.winst), oR = R(opnames + priveUitZak + gemengdPrive + (bp.naarRekPrive || 0)), bR = R(autoOnttrekking), sR = R(stortTot + priveInZak + kmStorting + btwPriveStorting + (bp.inbrengActiva || 0)) + lR;
     const verschil = wR - (vermogen.eind - vermogen.begin + oR + bR - sR);
     if (balans === "met") {
       const q3q4 = btwVerschuldigd(kwartalen.filter((q) => q.kwartaal >= 3));
@@ -859,6 +859,10 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
         // omzet of kosten: geen vraag. Ook als de bank geen rekeningnummer meegeeft (ING Oranje spaarrekening).
         if (r.spaar) continue;
         if (r.eersteJaar === year && !classified.some((tx) => (tx.omzetViaRekening || (tx.amount > 0 && String(tx.category || "").startsWith("Zakelijke inkomsten"))) && String(tx.counterpartyIban || "").replace(/\s+/g, "").toUpperCase() === r.iban)) meld(`spaarsaldo:${r.iban || "onbekend"}:${year}:${Math.round(r.start)}`, `${r.iban ? `Rekening ${esc(r.weergave || r.iban.replace(/(.{4})/g, "$1 ").trim())}` : "Eigen rekening"}${r.naam ? ` (${esc(r.naam)})` : ""} is een eigen zakelijke rekening zonder bankbestand.${r.berekend && r.start >= 1 ? ` Van die rekening kwam ${eh(r.start)} meer binnen dan erheen ging.` : ""} Komt er op die rekening omzet binnen (bijvoorbeeld pin of contant) of worden er kosten van betaald? Dan ontbreekt die in de winst: voeg het bankbestand toe.`);
+      }
+      // V1R8 — Boska 8-12: opgegeven boekwaarde bij verkoop wijkt af van de activa in de app op 1-1 van het verkoopjaar.
+      if (getStakingOverdrachtJaar() === year && (bp.activaInApp || 0) >= 0.5 && Math.abs(getStakingBoekwaarde(year) - bp.activaInApp) >= 1) {
+        meld(`stakingbw:${year}:${Math.round(getStakingBoekwaarde(year))}:${Math.round(bp.activaInApp)}`, `Boekwaarde bij verkoop onderneming is ${eh(getStakingBoekwaarde(year))}. Volgens de activalijst is de boekwaarde op 1-1-${year} ${eh(bp.activaInApp)}.${getStakingBoekwaarde(year) > bp.activaInApp ? ` ${eh(getStakingBoekwaarde(year) - bp.activaInApp)} telt als bedrijfsmiddelen en voorraad buiten de activalijst.` : ""}`);
       }
       // V1R6 — Boska 7-12: niet aannemen dat geld naar een eigen zakelijke rekening zonder bankbestand daar blijft staan.
       for (const r of bp.sparenRek || []) {
@@ -927,6 +931,7 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
     ${priveInZak >= 0.5 ? rijBron("Overige privéstortingen: privé-ontvangsten op de zakelijke rekening", eh(R(priveInZak)), privePosten.filter((tx) => tx.amount > 0)) : ""}
     ${kmStorting >= 0.5 ? rij("Overige privéstortingen: kilometervergoeding privéauto (kosten zonder betaling)", eh(R(kmStorting)), "sub") : ""}
     ${btwPriveStorting >= 0.5 ? rij("Overige privéstortingen: btw afgevinkt als betaald, niet vanaf de zakelijke rekening", eh(R(btwPriveStorting)), "sub") : ""}
+    ${bp.inbrengActiva >= 0.5 ? rij("Overige privéstortingen: bedrijfsmiddelen zonder bankbetaling (inbreng)", eh(R(bp.inbrengActiva)), "sub") : ""}
     ${lR > 0 ? rij("Overige privéstortingen: aanbetaling of leasetermijnen betaald van een andere rekening", eh(lR), "sub") : ""}
     ${verschil < 0 ? rij("Overige privéstortingen: verschil (controleren)", eh(-verschil), "sub") : ""}`;
   }
