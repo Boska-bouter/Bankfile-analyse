@@ -73,7 +73,7 @@ function GedeeldeHuisvestingBlock({ label, helpChapter, gedeelde, percentageRaw,
 // KIA die daarvan (en van eigen bedrijfsmiddel-investeringen) afhangen. Dit is bewust een apart,
 // expliciet paneel — de app mag hier niets stilzwijgend aannemen (zie ook het aangiftevoorstel).
 export default function PersoonlijkeAannamesPanel({
-  rechtsvorm, activeYear, winst, verkoopJaar, onSetVerkoopJaar, zelfstandigenaftrekStatus, onSetZelfstandigenaftrekStatus, zaLegacyJaDefault,
+  rechtsvorm, activeYear, winst, verkoopJaar, onSetVerkoopJaar, verkoopBoekingen, zelfstandigenaftrekStatus, onSetZelfstandigenaftrekStatus, zaLegacyJaDefault,
   startersaftrekStatus, onSetStartersaftrekStatus,
   years, tariefOverrides, onSetTariefOverrides, overigInkomenBox1, onSetOverigInkomenBox1,
   autoStatus, onSetAutoStatus,
@@ -165,7 +165,7 @@ export default function PersoonlijkeAannamesPanel({
       {open && (
         <div className="px-5 pb-5 space-y-4">
           <VerliesVragen activeYear={activeYear} winst={winst} isBv={isBv} tariefOverrides={tariefOverrides} onSetTariefOverrides={onSetTariefOverrides} />
-          {!isBv && <StakingVragen activeYear={activeYear} years={years} activaSummary={activaSummary} activaDetails={activaDetails} verkoopJaar={verkoopJaar} onSetVerkoopJaar={onSetVerkoopJaar} tariefOverrides={tariefOverrides} onSetTariefOverrides={onSetTariefOverrides} />}
+          {!isBv && <StakingVragen activeYear={activeYear} years={years} activaSummary={activaSummary} activaDetails={activaDetails} verkoopJaar={verkoopJaar} onSetVerkoopJaar={onSetVerkoopJaar} verkoopBoekingen={verkoopBoekingen} tariefOverrides={tariefOverrides} onSetTariefOverrides={onSetTariefOverrides} />}
           {!isBv && (<>
           <div>
             <label className="text-sm font-medium text-slate-700 block mb-1">

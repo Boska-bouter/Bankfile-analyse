@@ -47,7 +47,7 @@ function zakelijkPerRekening(classified, accountTypeByFile) {
   const perRek = new Map();
   for (const t of classified || []) {
     const soort = accountTypeByFile?.[t.source] || t.type;
-    if (t.isMirror || soort !== "Zakelijk") continue;
+    if (t.isMirror || t.nietBank || soort !== "Zakelijk") continue; // V1R9 — nietBank: geen bankrekening
     const k = rekeningSleutel(t);
     if (!perRek.has(k)) perRek.set(k, []);
     perRek.get(k).push(t);
@@ -801,7 +801,7 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
     // nieuw-V8R7 — boekingen die aan een ander jaar zijn toegerekend dan waarin de bank ze liet zien (bijv. een teruggave
     // in februari die bij vorig jaar hoort): op 31-12 een vordering (nog te ontvangen) of schuld (nog te betalen).
     const overloop = (tot) => zakTx.filter((tx) => fiscalTreatmentOf(tx.category) !== "geen" && tx.year != null).reduce((a, tx) => {
-      const dj = jaarVan(tx);
+      const dj = tx.nietBank ? Infinity : jaarVan(tx); // V1R9 — nog te ontvangen van de koper: geld komt na de bankperiode
       if (tx.year <= tot && dj > tot) return a + tx.amount;   // geboekt in/voor dit jaar, geld komt later
       if (tx.year > tot && dj <= tot) return a - tx.amount;   // geld al ontvangen/betaald, hoort bij later jaar
       return a;

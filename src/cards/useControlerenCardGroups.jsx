@@ -297,6 +297,7 @@ export function useControlerenCardGroups(p) {
               winst={yearlySummary?.winst}
               verkoopJaar={Number(bevestigdeControles?.verkoopJaar) || null}
               onSetVerkoopJaar={zetVerkoopJaar}
+              verkoopBoekingen={classified.filter((t) => !t.isMirror && t.category === "Verkoop onderneming (goodwill)")}
               zelfstandigenaftrekStatus={zelfstandigenaftrekStatus}
               onSetZelfstandigenaftrekStatus={setZelfstandigenaftrekStatus}
               zaLegacyJaDefault={zaLegacyJaDefault}

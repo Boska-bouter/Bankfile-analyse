@@ -12,7 +12,7 @@ import TabPijlen from "./components/shared/TabPijlen.jsx";
 import OnverklaardeOverboekingenModal from "./components/dashboard/OnverklaardeOverboekingenModal.jsx";
 import { categorieLabel, mainCategoryOf, DEFAULT_RULES, DEFAULT_FIXED_CATEGORIES, MAIN_CATEGORY_ORDER, subtypesForMainCategory, setActieveRechtsvorm, fiscalTreatmentOf } from "./classification/categories.js";
 import { DEFAULT_BTW_RATES, EMPTY_BTW_RATES, DEFAULT_VOORBELASTING_EXCLUDED, FIXED_BTW_RATE_CATEGORIES } from "./tax/btw.js";
-import { registerTariefInstellingen, registerGiften, registerStakingswinst, VERKOOP_ONDERNEMING } from "./tax/incomeTax.js";
+import { registerTariefInstellingen, registerGiften, registerStakingswinst, VERKOOP_ONDERNEMING, nogTeOntvangenBoeking } from "./tax/incomeTax.js";
 import { laatsteJaarTotalen, rekeningenZonderSaldo } from "./reports/aangiftevoorstel.js";
 import { laatsteJaarTotalenBv } from "./reports/aangiftevoorstel-bv.js";
 import { useLoansAndLease } from "./hooks/useLoansAndLease.js";
@@ -1064,7 +1064,15 @@ export default function App() {
   const omzetRekeningenSleutel = rechtsvorm === "bv" ? "" : Object.keys(bevestigdeControles || {}).filter((k) => k.startsWith("omzetrek|") && bevestigdeControles[k]).map((k) => k.slice(9)).sort().join("|");
   const omzetRekeningen = useMemo(() => (omzetRekeningenSleutel ? omzetRekeningenSleutel.split("|") : []), [omzetRekeningenSleutel]);
   const geladenIbansSleutel = Object.values(ownAccountByFile || {}).filter(Boolean).sort().join("|");
-  const classified = useMemo(() => markeerKleineBedragen(markeerOmzetViaRekening(classifiedBasis, omzetRekeningen, { geladen: geladenIbansSleutel.split("|"), overridesByRow }), kleinBedragInstelling), [classifiedBasis, omzetRekeningen, geladenIbansSleutel, overridesByRow, kleinBedragInstelling]);
+  // V1R9 — Boska 8-12: deel van de koopsom dat na de laatste bankdatum nog binnenkomt (tariefOverrides[jaar].staking.nogTeOntvangen).
+  const nogTeOntvangenSleutel = Object.entries(tariefOverrides || {}).filter(([, v]) => Number(v?.staking?.nogTeOntvangen) > 0).map(([j, v]) => `${j}:${Number(v.staking.nogTeOntvangen)}`).join("|");
+  const classified = useMemo(() => {
+    const basis = markeerKleineBedragen(markeerOmzetViaRekening(classifiedBasis, omzetRekeningen, { geladen: geladenIbansSleutel.split("|"), overridesByRow }), kleinBedragInstelling);
+    if (!nogTeOntvangenSleutel || rechtsvorm === "bv") return basis;
+    const jaren = new Set(basis.filter((t) => !t.isMirror && t.category === VERKOOP_ONDERNEMING).map((t) => Number(t.year)));
+    const extra = nogTeOntvangenSleutel.split("|").map((s) => s.split(":").map(Number)).filter(([j]) => jaren.has(j)).map(([j, bedrag]) => nogTeOntvangenBoeking(j, bedrag));
+    return extra.length ? [...basis, ...extra] : basis;
+  }, [classifiedBasis, omzetRekeningen, geladenIbansSleutel, overridesByRow, kleinBedragInstelling, nogTeOntvangenSleutel, rechtsvorm]); // eslint-disable-line react-hooks/exhaustive-deps
   const kleinBedragOverzicht = useMemo(() => kleinOverzicht(classified, kleinBedragInstelling), [classified, kleinBedragInstelling]);
   const kleinBedragGroepen = useMemo(() => kleineGroepen(classified), [classified]);
   // nieuw-V1R5 — één set props voor de kaart bij Controleren en bij Instellingen (bevestigd = melding bij Controleren afgesloten)

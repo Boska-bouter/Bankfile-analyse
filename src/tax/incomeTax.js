@@ -639,3 +639,14 @@ export function getVerliesKeuze(year) {
   const v = _overrides?.[year]?.verlies;
   return v && typeof v === "object" ? v : {};
 }
+// V1R9 — Boska 8-12: deel van de koopsom dat na de laatste bankdatum nog van de koper komt (lening of restant). Een boeking
+// zonder bank (nietBank): telt in winst en verkoopprijs van het verkoopjaar, staat niet in een banksaldo en is daarna een vordering.
+export function nogTeOntvangenBoeking(jaar, bedrag) {
+  const date = new Date(jaar, 11, 31);
+  return {
+    id: `verkoop-nog-te-ontvangen-${jaar}`, date, year: jaar, month: `${jaar}-12`, amount: Number(bedrag) || 0,
+    category: VERKOOP_ONDERNEMING, type: "Zakelijk", viewType: "Zakelijk", source: "Verkoop onderneming", nietBank: true,
+    counterparty: "Nog te ontvangen van de koper", description: "Nog te ontvangen van de koper (lening of restant koopsom)",
+    confidence: { level: "override", label: "Ingevuld bij Verkoop onderneming" },
+  };
+}

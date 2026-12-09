@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { eur } from "../../utils/amounts.js";
 import { boekwaardeBijOverdracht } from "../../tax/activa.js";
 import { getStakingswinst, getStakingBetaaldJaren, stakingsaftrekVoor, STAKINGSAFTREK_MAX } from "../../tax/incomeTax.js";
@@ -8,8 +9,9 @@ export function stakingVraagOpen(tariefOverrides, jaar) {
   return getStakingswinst(jaar) > 0 && /open/.test(stakingsaftrekVoor(jaar, tariefOverrides?.[jaar]?.staking || {}).status);
 }
 
-export default function StakingVragen({ activeYear, years = [], activaSummary = [], activaDetails = {}, verkoopJaar, onSetVerkoopJaar, tariefOverrides, onSetTariefOverrides }) {
+export default function StakingVragen({ activeYear, years = [], activaSummary = [], activaDetails = {}, verkoopJaar, onSetVerkoopJaar, verkoopBoekingen = [], tariefOverrides, onSetTariefOverrides }) {
   const stakingswinst = getStakingswinst(activeYear);
+  const [toonBoekingen, setToonBoekingen] = useState(false);
   const veldStijl = "rounded-veld border border-slate-300 bg-white px-2.5 py-1.5 text-sm";
   const jaarKeuze = onSetVerkoopJaar && (
     <div>
@@ -32,6 +34,7 @@ export default function StakingVragen({ activeYear, years = [], activaSummary = 
     );
   }
   const k = tariefOverrides?.[activeYear]?.staking || {};
+  const boekingenDitJaar = verkoopBoekingen.filter((t) => Number(t.year) === Number(activeYear)).sort((a, b) => (a.nietBank ? 1 : 0) - (b.nietBank ? 1 : 0) || new Date(a.date) - new Date(b.date));
   const uit = stakingsaftrekVoor(activeYear, k, stakingswinst);
   const zet = (veld, waarde) => {
     const next = { ...(tariefOverrides || {}) };
@@ -69,7 +72,35 @@ export default function StakingVragen({ activeYear, years = [], activaSummary = 
   return (
     <div className="rounded-lg border border-lime-300 bg-lime-50 p-3 space-y-3">
       <p className="text-sm font-semibold text-lime-900">Verkoop onderneming {activeYear}: {eur(stakingswinst)}</p>
+      {/* V1R9 — Boska 8-12: zien welke boekingen samen de verkoopprijs vormen. */}
+      {boekingenDitJaar.length > 0 && (
+        <div>
+          <button type="button" onClick={() => setToonBoekingen(!toonBoekingen)} className="min-h-[44px] rounded-lg border border-lime-400 bg-white px-3 text-sm text-lime-900 hover:bg-lime-100">
+            {toonBoekingen ? "Boekingen verbergen" : `Boekingen bekijken (${boekingenDitJaar.length})`}
+          </button>
+          {toonBoekingen && (
+            <table className="mt-2 w-full max-w-2xl text-sm">
+              <tbody>
+                {boekingenDitJaar.map((t) => (
+                  <tr key={t.id} className="border-b border-lime-200">
+                    <td className="py-1 pr-3 text-slate-600">{t.nietBank ? "—" : new Date(t.date).toLocaleDateString("nl-NL")}</td>
+                    <td className="py-1 pr-3 text-slate-800">{t.counterparty || t.description}{t.betaaldJaar && t.betaaldJaar !== t.year ? ` (betaald in ${t.betaaldJaar})` : ""}</td>
+                    <td className="py-1 text-right tabular-nums text-slate-800">{eur(t.amount)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
       {jaarKeuze}
+      <div>
+        <label className="text-sm font-medium text-slate-700 block mb-1">Nog te ontvangen van de koper (lening of restant koopsom)</label>
+        <input type="number" min="0" step="1" inputMode="decimal" value={k.nogTeOntvangen ?? ""} placeholder="€ 0"
+          onChange={(e) => { const v = parseFloat(e.target.value); zet("nogTeOntvangen", Number.isFinite(v) && v > 0 ? v : null); }}
+          className="w-44 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm" />
+        <p className="mt-1 text-xs text-slate-600">Bedrag dat na de laatste bankdatum nog binnenkomt. Telt mee in de verkoopprijs en staat als vordering op de balans.</p>
+      </div>
       {boekwaardeVraag}
       {uit.status !== "jaar van verkoop open" && <div>
         <label className="text-sm font-medium text-slate-700 block mb-1">Is de onderneming in {activeYear} helemaal gestaakt of verkocht?</label>
