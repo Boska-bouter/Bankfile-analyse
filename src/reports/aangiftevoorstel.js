@@ -1017,7 +1017,8 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
     ${btwJaarRegel}
     <p class="ak-noot">${voorlopig ? "Indicatief; de ingevulde voorlopige aanslag is verrekend." : "Indicatief; zonder verrekening van voorschotten of voorlopige aanslagen (in te vullen bij het maken van de berekening)."}</p>
   </div>${statusKaartHtml}`;
-  void kerncijfersHtml; void btwKaartHtml; void jaarTotaalHtml; void wvHtml;
+  void kerncijfersHtml; void btwKaartHtml; void jaarTotaalHtml; void wvHtml; void rubriekBlokAltijd; void andereExterneKostenBedrag;
+  const ongebruikt = () => [overigeBedrijfskostenHtml, financieelHtml, autoMachineKostenHtml, priveHtml, nogNietIngedeeldHtml]; void ongebruikt;
   // V2R0 — invulaanwijzing die in het kader bij de winst-en-verliesrekening stond.
   const wvNoot = `<p class="toelichting">Vul de opbrengsten en de kosten apart in; de winst rekent de Belastingdienst zelf uit.${autoOnttrekking > 0 ? ` De bijtelling (${eh(autoOnttrekking)}) vult u één keer in: bij Opbrengsten onder overige opbrengsten. Op het scherm Privégebruik auto rekent de Belastingdienst hetzelfde bedrag zelf uit; dat telt niet dubbel, het is de tegenboeking.` : ""}</p>`;
 
@@ -1089,6 +1090,7 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
   // de "Auto"- en "Machines"-subregels kan er in dat geval technisch iets anders uitzien.
   const gemengdLeaseWaarschuwing = heeftBijtelling && leaseAfschrijvingMachine > 0;
 
+  let autoUitlegLos = ""; // V2R1 — uitleg auto los bruikbaar in de W&V volgens het aangifteformulier
   const autoMachineKostenHtml = (() => {
     const machineBedrag = leaseAfschrijvingMachine + apparatuurAfschrijving;
     const machineRegel = `
@@ -1115,7 +1117,7 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
     const autoUitleg = [];
     if (autoStatus?.[year] === "prive" && autoContracten.length === 0) {
       autoUitleg.push(kmVergoedingForYear
-        ? `Privéauto zakelijk gebruikt: ${kmVergoedingForYear.zakelijkeKilometers} km × € ${kmDec(kmVergoedingForYear.vergoedingPerKm)} per km = ${eur(kmVergoedingForYear.bedrag)} aftrek (bij Overige bedrijfskosten); werkelijke autokosten tellen niet mee.`
+        ? `Privéauto zakelijk gebruikt: ${kmVergoedingForYear.zakelijkeKilometers} km × € ${kmDec(kmVergoedingForYear.vergoedingPerKm)} per km = ${eur(kmVergoedingForYear.bedrag)} aftrek; werkelijke autokosten tellen niet mee.`
         : "Privéauto zakelijk gebruikt, maar geen kilometers ingevuld — daardoor nog geen autoaftrek.");
     }
     for (const c of autoContracten) {
@@ -1124,6 +1126,7 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
       else if (c.bron === "koop") autoUitleg.push(`Auto in eigendom: afschrijving + autokosten aftrekbaar; ${bijtellingTekst(c)}.`);
     }
     const autoUitlegHtml = autoUitleg.length ? `<p class="toelichting"><strong>Verrekend als aftrek:</strong> ${autoUitleg.join(" ")}</p>` : "";
+    autoUitlegLos = autoUitlegHtml;
     const autoDetailHtml = !heeftBijtelling
       ? `
   <div class="subrubriek"><span>Auto — autokosten (afschrijving + gecategoriseerde kosten)</span><span class="num">${eur(totaleAutokosten)}</span></div>
@@ -1176,6 +1179,71 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
   ${ib.nogNietIngedeeld.map((r) => `<div class="subrubriek"><span>${esc(r.categorie)}</span><span class="num">${eur(r.totaal)}</span></div>`).join("")}`
       : "";
 
+
+  // V2R1 — Boska 9-12: de winst-en-verliesrekening met precies de rubrieken en regels van het aangifteformulier
+  // (Belastingdienst, scherm Winst-en-verliesrekening), met de categorieën uit de app eronder.
+  const PERSONEEL_LONEN = ["Uitbetalen loon", "Belastingen: LH", "Belastingen: Naheffingen LH voorgaande jaren"];
+  const olaWvHtml = (() => {
+    let nr = 0;
+    const neg = (n) => `${n < 0 ? "− " : ""}${eur(Math.abs(n))}`;
+    const kopR = (naam, totaal) => `<div class="rubriek"><span>${++nr}. ${esc(naam)}</span><span class="num">${neg(totaal)}</span></div>`;
+    const regel = (naam, totaal, perCat, extra = "", na = "") => `<div class="subrubriek"><span>${esc(naam)}</span><span class="num">${neg(totaal)}</span></div>${extra}${categorieDetailHtml(perCat)}${na}`;
+    const vind = (naam) => overigeRubrieken.find((r) => r.naam === naam);
+    const andere = vind("Andere kosten");
+    const personeelCats = (andere?.perCategorie || []).filter((r) => PERSONEEL_LONEN.some((c) => (r.bronCats || [r.categorie]).includes(c)));
+    const personeel = personeelCats.reduce((t, r) => t + (r.getekend != null ? r.getekend : r.totaal), 0);
+    const andereCats = (andere?.perCategorie || []).filter((r) => !personeelCats.includes(r));
+    const andereBedrag = (andere?.totaal || 0) - personeel + nogNietSom;
+    const vervoer = vind("Overig vervoer");
+    const km = overigeRubrieken.find((r) => /^Kilometervergoeding/.test(r.naam));
+    const metAuto = heeftAuto || leaseRente >= 0.5;
+    const autoRegelBedrag = (vervoer?.totaal || 0) + (km?.totaal || 0) + (metAuto ? autoTotaal : 0);
+    const autoDetail = [
+      ...(vervoer?.perCategorie || []),
+      ...(km ? [{ categorie: km.naam, totaal: km.totaal }] : []),
+      ...(metAuto ? [
+        ...(leaseAfschrijvingAuto >= 0.005 ? [{ categorie: "Afschrijving auto", totaal: leaseAfschrijvingAuto }] : []),
+        ...(ib.autokostenOverig.perCategorie || []).map((r) => ({ ...r, getekend: r.totaal, totaal: Math.abs(r.totaal) })),
+        ...(leaseRente >= 0.5 ? [{ categorie: "Rente financial lease auto", totaal: leaseRente }] : []),
+        ...((ib.leaseAutoKosten?.btwPrivegebruikKosten || 0) >= 0.5 ? [{ categorie: "Btw-correctie privégebruik auto", totaal: ib.leaseAutoKosten.btwPrivegebruikKosten }] : []),
+      ] : []),
+    ];
+    const huis = overigeRubrieken.filter((r) => r.naam === "Huisvestingskosten" || /\(deels zakelijk\)/.test(r.naam));
+    const huisBedrag = huis.reduce((t, r) => t + (r.totaal || 0), 0);
+    const huisDetail = huis.flatMap((r) => r.naam === "Huisvestingskosten" ? r.perCategorie : [{ categorie: r.naam, totaal: r.totaal }]);
+    const verkoop = vind("Verkoopkosten");
+    const overigBedrag = autoRegelBedrag + huisBedrag + (verkoop?.totaal || 0) + andereBedrag;
+    const overigDekt = new Set([vervoer, km, andere, verkoop, ...huis].filter(Boolean));
+    const restRubrieken = overigeRubrieken.filter((r) => !overigDekt.has(r));
+    const restBedrag = restRubrieken.reduce((t, r) => t + (r.totaal || 0), 0);
+    const opbrengsten = (ib.opbrengsten.totaal || 0) + autoOnttrekking;
+    const delen = [];
+    delen.push(kopR("Opbrengsten", opbrengsten)
+      + regel("Opbrengsten uit leveringen en diensten", ib.opbrengsten.totaal || 0, ib.opbrengsten.perCategorie)
+      + (autoOnttrekking > 0 ? regel("Overige opbrengsten (bijtelling privégebruik auto)", autoOnttrekking, null) : ""));
+    if (Math.abs(inkoopGroep) >= 0.005) delen.push(kopR("Inkoopkosten, uitbesteed werk en andere externe kosten", inkoopGroep)
+      + regel("Kosten van grond- en hulpstoffen en inkoopprijs van de verkopen", inkoopkostenBedrag, ib.inkoopkosten.perCategorie.filter((r) => INKOOP.includes(r.categorie) && r.totaal))
+      + (uitbesteedWerkBedrag >= 0.005 ? regel("Kosten van uitbesteed werk en andere externe kosten", uitbesteedWerkBedrag, ib.inkoopkosten.perCategorie.filter((r) => r.categorie === "Inhuur personeel" && r.totaal)) : ""));
+    if (Math.abs(personeel) >= 0.005) delen.push(kopR("Personeelskosten", personeel) + regel("Lonen en salarissen", personeel, personeelCats));
+    if (machineAfschr >= 0.005) delen.push(kopR("Afschrijvingen", machineAfschr)
+      + regel("Machines en installaties", machineAfschr, ib.afschrijvingen.perCategorie,
+        (getStakingBoekwaarde(year) >= 0.5 ? categorieDetailHtml([{ categorie: "waarvan boekwaarde overgedragen bij verkoop onderneming", totaal: getStakingBoekwaarde(year) }]) : "")
+        + (ib.afschrijvingen.activaOnvolledig > 0 ? `<p class="toelichting">⚠ ${ib.afschrijvingen.activaOnvolledig} bedrijfsmiddel(en) nog niet volledig ingevuld bij Activa.</p>` : "")));
+    if (Math.abs(overigBedrag + restBedrag) >= 0.005) delen.push(kopR("Overige bedrijfskosten", overigBedrag + restBedrag)
+      + (Math.abs(autoRegelBedrag) >= 0.005 ? regel("Auto- en transportkosten", autoRegelBedrag, autoDetail, "", autoUitlegLos) : "")
+      + (Math.abs(huisBedrag) >= 0.005 ? regel("Huisvestingskosten", huisBedrag, huisDetail) : "")
+      + (verkoop ? regel("Verkoopkosten", verkoop.totaal, verkoop.perCategorie) : "")
+      + (Math.abs(andereBedrag) >= 0.005 ? regel("Andere kosten", andereBedrag, [...andereCats, ...ib.nogNietIngedeeld.map((r) => ({ ...r, categorie: `${r.categorie} (nog niet ingedeeld)` }))]) : "")
+      + restRubrieken.map((r) => regel(r.naam, r.totaal, r.perCategorie)).join(""));
+    if (renteFinancieel >= 0.5) delen.push(kopR("Financiële baten en lasten", -renteFinancieel)
+      + regel("Betaalde rente en andere kosten van schulden", renteFinancieel, [
+        { categorie: "Rente leningen", totaal: ib.financieleBatenLasten.renteLeningen },
+        { categorie: "Rente lease (financieel)", totaal: renteFinancieel - (ib.financieleBatenLasten.renteLeningen || 0) },
+      ].filter((r) => r.totaal >= 0.005), `<p class="toelichting">Aflossing (niet aftrekbaar): ${eur(ib.financieleBatenLasten.aflossingLeningen + ib.financieleBatenLasten.aflossingLease)}.${ib.financieleBatenLasten.onvolledig > 0 ? ` ⚠ ${ib.financieleBatenLasten.onvolledig} lening(en)/leasecontract(en) nog niet volledig ingevuld in de app.` : ""}${ib.financieleBatenLasten.schattingLease > 0 ? ` ⚠ Schatting: bij ${ib.financieleBatenLasten.schattingLeases} financiële lease(s) zonder contractgegevens tellen de termijnen van dit jaar (${eur(ib.financieleBatenLasten.schattingLease)}) als rente en afschrijving.` : ""}</p>`));
+    if (Math.abs(correctie) >= 0.5) delen.push(`<div class="subrubriek"><span>Overige correcties (verschil met de berekende winst)</span><span class="num">${neg(correctie)}</span></div>`);
+    delen.push(`<div class="rubriek total"><span>Saldo winst-en-verliesrekening (winst uit onderneming)</span><span class="num">${neg(summary.winst)}</span></div>`);
+    return { html: delen.join("\n"), aantal: nr };
+  })();
   return `
   <h1>Indicatieve aangifteberekening / fiscale reconstructie — ${year}</h1>
   <p class="subtitle">
@@ -1187,21 +1255,13 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
   <h2>Aangifte inkomstenbelasting ${year} — in de volgorde van de aangifte (${metBalans ? "met" : "zonder"} balans)</h2>
   <p class="toelichting">Alle bedragen hieronder zijn netto, exclusief BTW (niet het bruto bankbedrag), tenzij anders vermeld.</p>
   <div class="wvr">
-    ${rubriekBlok(1, ib.opbrengsten.naam, ib.opbrengsten.totaal, null, ib.opbrengsten.perCategorie)}
-    ${rubriekBlokAltijd(2, "Inkoopkosten", inkoopkostenBedrag, null, ib.inkoopkosten.perCategorie.filter((r) => ["Zakelijke inkoop non-voedingsmiddelen", "Zakelijke inkoop voedingsmiddelen"].includes(r.categorie) && r.totaal))}
-    ${rubriekBlokAltijd(null, "Uitbesteed werk", uitbesteedWerkBedrag, "Inhuur van derden/freelancers.", ib.inkoopkosten.perCategorie.filter((r) => r.categorie === "Inhuur personeel" && r.totaal))}
-    ${rubriekBlokAltijd(null, "Andere externe kosten", andereExterneKostenBedrag, "Op dit moment zijn hier geen categorieën aan gekoppeld.")}
-    ${autoMachineKostenHtml}
-    ${overigeBedrijfskostenHtml}
-    ${financieelHtml}
+    ${olaWvHtml.html}
     ${gedeeldeHuisvestingHtml}
-    <div class="rubriek total"><span>Resultaat uit onderneming (winst, netto)</span><span class="num">${eur(summary.winst)}</span></div>
     ${belastingenHtml}
     ${verkoopActivaHtml}
-    ${nogNietIngedeeldHtml}
   </div>
   ${wvNoot}
-  ${(() => { let n = /class="rubriek"><span>5\./.test(financieelHtml) ? 5 : 4; return samenvattingHtml.replace(/§\./g, () => `${++n}.`); })()}
+  ${(() => { let n = olaWvHtml.aantal; return samenvattingHtml.replace(/§\./g, () => `${++n}.`); })()}
 
   ${!korRegeling && kwartalen.length > 0 ? `
   <h2>BTW per kwartaal</h2>
