@@ -12,7 +12,7 @@ import TabPijlen from "./components/shared/TabPijlen.jsx";
 import OnverklaardeOverboekingenModal from "./components/dashboard/OnverklaardeOverboekingenModal.jsx";
 import { categorieLabel, mainCategoryOf, DEFAULT_RULES, DEFAULT_FIXED_CATEGORIES, MAIN_CATEGORY_ORDER, subtypesForMainCategory, setActieveRechtsvorm, fiscalTreatmentOf } from "./classification/categories.js";
 import { DEFAULT_BTW_RATES, EMPTY_BTW_RATES, DEFAULT_VOORBELASTING_EXCLUDED, FIXED_BTW_RATE_CATEGORIES } from "./tax/btw.js";
-import { registerTariefInstellingen, registerGiften } from "./tax/incomeTax.js";
+import { registerTariefInstellingen, registerGiften, registerStakingswinst, VERKOOP_ONDERNEMING, nogTeOntvangenBoeking } from "./tax/incomeTax.js";
 import { laatsteJaarTotalen, rekeningenZonderSaldo } from "./reports/aangiftevoorstel.js";
 import { laatsteJaarTotalenBv } from "./reports/aangiftevoorstel-bv.js";
 import { useLoansAndLease } from "./hooks/useLoansAndLease.js";
@@ -116,6 +116,7 @@ import { useLeaseWizardOpening } from "./hooks/useLeaseWizardOpening.jsx";
 import FinancialLeaseDetailsModal from "./components/loans/FinancialLeaseDetailsModal.jsx";
 import AutoOpDeZaakDetailsModal from "./components/loans/AutoOpDeZaakDetailsModal.jsx";
 import EigenRekeningenPanel from "./components/settings/EigenRekeningenPanel.jsx";
+import { waarheenSleutel } from "./reports/balansPosten.js";
 import { abonnementRegels, aflopendeAbonnementen } from "./content/abonnement.js";
 import HandleidingVraag from "./components/shared/HandleidingVraag.jsx";
 import { useRapporten } from "./reports/useRapporten.jsx";
@@ -1050,6 +1051,7 @@ export default function App() {
     transactions, zakelijkeSpaarKeywords, categoryZakelijkPercentage, werkruimteStatus, herkenning,
     leaseSoortWizard: autoWizardStatus?.soort || null,
     factuurjaar: bevestigdeControles?.factuurjaar || null,
+    verkoopJaar: Number(bevestigdeControles?.verkoopJaar) || null,
     kostenVorigJaar: bevestigdeControles?.kostenVorigJaar || null,
     kostenVorigJaarNiet: bevestigdeControles?.kostenVorigJaarNiet || null,
     eigenRekeningAanpasbaar: huishoudboekje, gedeeldeNamenVersie,
@@ -1062,7 +1064,15 @@ export default function App() {
   const omzetRekeningenSleutel = rechtsvorm === "bv" ? "" : Object.keys(bevestigdeControles || {}).filter((k) => k.startsWith("omzetrek|") && bevestigdeControles[k]).map((k) => k.slice(9)).sort().join("|");
   const omzetRekeningen = useMemo(() => (omzetRekeningenSleutel ? omzetRekeningenSleutel.split("|") : []), [omzetRekeningenSleutel]);
   const geladenIbansSleutel = Object.values(ownAccountByFile || {}).filter(Boolean).sort().join("|");
-  const classified = useMemo(() => markeerKleineBedragen(markeerOmzetViaRekening(classifiedBasis, omzetRekeningen, { geladen: geladenIbansSleutel.split("|"), overridesByRow }), kleinBedragInstelling), [classifiedBasis, omzetRekeningen, geladenIbansSleutel, overridesByRow, kleinBedragInstelling]);
+  // V1R9 — Boska 8-12: deel van de koopsom dat na de laatste bankdatum nog binnenkomt (tariefOverrides[jaar].staking.nogTeOntvangen).
+  const nogTeOntvangenSleutel = Object.entries(tariefOverrides || {}).filter(([, v]) => Number(v?.staking?.nogTeOntvangen) > 0).map(([j, v]) => `${j}:${Number(v.staking.nogTeOntvangen)}`).join("|");
+  const classified = useMemo(() => {
+    const basis = markeerKleineBedragen(markeerOmzetViaRekening(classifiedBasis, omzetRekeningen, { geladen: geladenIbansSleutel.split("|"), overridesByRow }), kleinBedragInstelling);
+    if (!nogTeOntvangenSleutel || rechtsvorm === "bv") return basis;
+    const jaren = new Set(basis.filter((t) => !t.isMirror && t.category === VERKOOP_ONDERNEMING).map((t) => Number(t.year)));
+    const extra = nogTeOntvangenSleutel.split("|").map((s) => s.split(":").map(Number)).filter(([j]) => jaren.has(j)).map(([j, bedrag]) => nogTeOntvangenBoeking(j, bedrag));
+    return extra.length ? [...basis, ...extra] : basis;
+  }, [classifiedBasis, omzetRekeningen, geladenIbansSleutel, overridesByRow, kleinBedragInstelling, nogTeOntvangenSleutel, rechtsvorm]); // eslint-disable-line react-hooks/exhaustive-deps
   const kleinBedragOverzicht = useMemo(() => kleinOverzicht(classified, kleinBedragInstelling), [classified, kleinBedragInstelling]);
   const kleinBedragGroepen = useMemo(() => kleineGroepen(classified), [classified]);
   // nieuw-V1R5 — één set props voor de kaart bij Controleren en bij Instellingen (bevestigd = melding bij Controleren afgesloten)
@@ -1379,6 +1389,16 @@ export default function App() {
     return r;
   }, [classified]);
   registerGiften(giftenPerJaar);
+  // V1R1 — stakingswinst per jaar (categorie Verkoop onderneming (goodwill)) voor de stakingsaftrek (incomeTax.js).
+  const stakingswinstPerJaar = useMemo(() => {
+    const r = {}, betaald = new Set();
+    for (const tx of classified) if (!tx.isMirror && tx.category === VERKOOP_ONDERNEMING) { r[tx.year] = (r[tx.year] || 0) + Number(tx.amount || 0); betaald.add(Number(tx.betaaldJaar || tx.year)); }
+    return { r, betaald: [...betaald] };
+  }, [classified]);
+  registerStakingswinst(stakingswinstPerJaar.r, stakingswinstPerJaar.betaald);
+  // V1R3 — Boska 7-12: in de kop zichtbaar dat de onderneming verkocht is; klik = naar het blok Verkoop onderneming.
+  const verkoopJaren = Object.keys(stakingswinstPerJaar.r).map(Number).filter((y) => stakingswinstPerJaar.r[y] > 0).sort((a, b) => a - b);
+  const verkoopLabel = rechtsvorm === "bv" || !verkoopJaren.length ? null : verkoopJaren.length === 1 ? `Verkocht in ${verkoopJaren[0]}` : "Verkoop onderneming: jaar kiezen";
   const { autoExactIngevuld, belastingTotaalJaar, bvSignalering, categorieTotalenActiveYear, categoryZakelijkPercentageEff, confirmPeriodeAsIs, costBreakdownByQuarter, costBreakdownByYear, dashboardAangifteIndicatie, dashboardVpbBreakdown, dashboardVpbIndicatie, dgaSalarisByYear, eenvoudigLease, eigenPriveIbans, evVerloop, fiscaalVoorJaar, gedeeldeEnergieForActiveYear, gedeeldeGemeentelijkeKostenForActiveYear, gedeeldeHuurForActiveYear, heeftLeaseAutoDossierBreed, holdingSummaryCard, ibEstimate, kostenTotaalByYear, leaseGroepenEenv, movePeriodeToQuarter, ondernemersaftrekPerJaar, overigeDelen, periodeSignalenActiefJaar, priGroupForYear, priGroupShown, priGroupWeergave, priveOnlyDossier, priveOverzicht, quarterlyBtwData, rcVerloop, rekeningenVoorGroep, yearCoverage, yearlyOpenOB, yearlySummaries, yearlySummary, zakGroupForYear, zakGroupWeergave, zetEenvoudigLease, zvwEstimate } = useJaarGroepen({ accountTypeByFile, activaDetails, activaSummary, activeYear, autoActivaDetails, autoStatus, autoWizardStatus, bevestigdInBulkVenster, bevestigdeControles, btwVerlegd, categoryZakelijkPercentage, classified, eenvoudigActief, effectiveCategoryBtwRates, eigenRekeningenExtra, eigenRekeningenGeladen, energieZakelijkPercentageStatus, fixedCategories, gemeentelijkeKostenZakelijkPercentageStatus, groups, heeftHolding, holdingBoekingen, holdingBoekingenSectionRef, huurZakelijkPercentageStatus, importDiagnostics, kmVergoedingDetails, korRegeling, kwartaalStatus, leaseDetails, leaseSummary, loanDetails, loanSummary, modus, overigInkomenBox1, ownAccountByFile, periodeQuarterOverrides, priveAntwoorden, rechtsvorm, reviewedOverigKeys, reviewedPeriodeKeys, reviewedPersonKeys, setBevestigdeControles, setPeriodeQuarterOverrides, setReviewedPeriodeKeys, setShowHoldingBoekingen, snapshotBeforeAction, startersaftrekEff, tariefOverrides, voorbelastingExcluded, werkruimteStatus, years, zaLegacyJaDefault, zelfstandigenaftrekStatus, appLaat });
   const { aansluitControleInfo, businessAdvies, checklistData, incompleteActivaCount, incompleteLeasesCount, incompleteLoansCount, priveRekeningGeladen, rekeningTypeTekst, volledigeJaren, yearlyProgress, zakelijkRekeningGeladen } = useRekeningOverzicht({ balansOpen, accountTypeByFile, activaDetails, activaSummary, activeYear, autoStatus, bevestigdInBulkVenster, bevestigdeControles, btwVerlegd, categoryZakelijkPercentageEff, classified, confirmedLeaseTypeKeys, effectiveCategoryBtwRates, eigenRekeningenExtra, eigenRekeningenGeladen, energieZakelijkPercentageStatus, fileContinuity, gemeentelijkeKostenZakelijkPercentageStatus, groups, heeftLeaseAutoDossierBreed, huurZakelijkPercentageStatus, ibEstimate, ibStatus, korRegeling, kwartaalStatus, leaseDetails, leaseSummary, loanDetails, loanSummary, modus, parsedFiles, periodePerSoort, periodeQuarterOverrides, priGroupForYear, priveOverzicht, quarterlyBtwData, rechtsvorm, reviewedOverigKeys, reviewedPersonKeys, voorbelastingExcluded, vpbStatus, yearlyOpenOB, yearlySummary, years, zakGroupForYear, zelfstandigenaftrekStatus, zvwEstimate, zvwStatus });
 
@@ -1545,6 +1565,7 @@ export default function App() {
     return { ...(prev || {}), factuurjaar: { ...oud, niet: [...set] } };
   });
   // nieuw-V3R0 — teruggave in een kostencategorie bij het vorige jaar laten tellen (of weer terug).
+  const zetVerkoopJaar = (j) => setBevestigdeControles((prev) => { const n = { ...(prev || {}) }; if (j) n.verkoopJaar = Number(j); else delete n.verkoopJaar; return n; });
   const zetKostenVorigJaar = (ids, aan) => setBevestigdeControles((prev) => {
     const set = new Set(prev?.kostenVorigJaar || []);
     const niet = new Set(prev?.kostenVorigJaarNiet || []);
@@ -1684,6 +1705,18 @@ export default function App() {
       onOmzet: (iban) => bevestigControle(`omzetrek|${iban}`),
       omzetRekeningen, onOmzetTerug: (iban) => herroepControle(`omzetrek|${iban}`),
       onBestandToevoegen: () => startBankbestandToevoegen(),
+      // V1R6 — Boska 7-12: "Waar is dit geld gebleven?" (opgeslagen bij beginsaldoZakelijk["waarheen:IBAN:jaar"]).
+      // V1R7 — jaar mag ook een lijst jaren zijn (één vraag voor alle jaren); antwoord dan ook per jaar als lijst.
+      onWaarheen: (iban, jaar, antwoord) => { const jaren = [].concat(jaar); snapshotBeforeAction(`Geld naar ${iban} in ${jaren.join(", ")}`); setBeginsaldoZakelijk((prev) => ({ ...(prev || {}), ...Object.fromEntries(jaren.map((j, i) => [waarheenSleutel(iban, j), Array.isArray(antwoord) ? antwoord[i] : antwoord])) })); },
+      // V1R8 — boekwaarde bij verkoop overnemen uit de activalijst.
+      onStakingBoekwaarde: (jaar, bedrag) => { snapshotBeforeAction(`Boekwaarde verkoop ${jaar}`); setTariefOverridesState((prev) => ({ ...(prev || {}), [jaar]: { ...(prev?.[jaar] || {}), staking: { ...(prev?.[jaar]?.staking || {}), boekwaarde: bedrag } } })); },
+      onWaarheenTerug: (iban, jaar) => { snapshotBeforeAction(`Geld naar ${iban} in ${jaar} terug`); setBeginsaldoZakelijk((prev) => { const { [waarheenSleutel(iban, jaar)]: _weg, ...rest } = prev || {}; return rest; }); },
+      onWaarheenKosten: (iban, jaar, categorie) => { // jaar: getal of lijst jaren
+        const norm = (x) => String(x || "").replace(/\s+/g, "").toUpperCase();
+        const ids = classified.filter((tx) => !tx.isMirror && tx.amount < 0 && tx.date && [].concat(jaar).includes(new Date(tx.date).getFullYear()) && norm(tx.counterpartyIban) === iban && tx.category === "Interne overboeking").map((tx) => tx.id);
+        if (ids.length) verplaatsBijschrijvingen(ids, categorie, iban);
+      },
+      waarheenAntwoorden: Object.entries(beginsaldoZakelijk || {}).filter(([k, v]) => k.startsWith("waarheen:") && v && Number(k.split(":")[2]) === Number(activeYear)).map(([k, v]) => ({ iban: k.split(":")[1], jaar: Number(k.split(":")[2]), ...v })),
       andereJaren: Object.keys(balansOpen).filter((j) => balansOpen[j] > 0 && Number(j) !== Number(activeYear)).sort(),
       // nieuw-V10R2 — Boska 23-11 ("ik kan ze niet zien"): open punten van de andere jaren ook tonen.
       andereLijsten: Object.fromEntries(Object.keys(balansOpen).filter((j) => balansOpen[j] > 0 && Number(j) !== Number(activeYear)).map((j) => [j, balansOpenVan(j)])),
@@ -1697,7 +1730,7 @@ export default function App() {
     detailsSectionRef, duplicateGroups, duplicatePendingBreakdown, duplicatesSectionRef, effectiveCategoryBtwRates,
     energieZakelijkPercentageStatus, expandedCardKeys, expandedTable, fileContinuity, fingerprintByTxId,
     gedeeldeEnergieForActiveYear, gedeeldeGemeentelijkeKostenForActiveYear, gedeeldeHuurForActiveYear, gemeentelijkeKostenZakelijkPercentageStatus, groupCards,
-    aanvullendeControles, bevestigControle, bevestigControles, herroepControle, bevestigdeControles, toepassenTerugkerend, toepassenTerugkerendAlle, verplaatsBijschrijvingen, zetFactuurjaar, zetFactuurjaarBoeking, zetKostenVorigJaar,
+    aanvullendeControles, bevestigControle, bevestigControles, herroepControle, bevestigdeControles, toepassenTerugkerend, toepassenTerugkerendAlle, verplaatsBijschrijvingen, zetFactuurjaar, zetFactuurjaarBoeking, zetKostenVorigJaar, zetVerkoopJaar,
     huurZakelijkPercentageStatus, importControleSectionRef, importDiagnostics, incomeReviewSectionRef, incomeSearch,
     incomeSummary, instellingenCardsByKey, isDuplicateGroupRemoved, jumpToSection, kmVergoedingDetails,
     leaseDetails, leaseMerges, leaseSummary, leasesSectionRef, loanDetails,
@@ -1815,7 +1848,7 @@ export default function App() {
       try { setBalansPerJaar(haalMeldingen(bouwRapportHtml([...years].sort(), "met"))); } catch { setBalansPerJaar({}); }
     }, 300);
     return () => clearTimeout(t);
-  }, [classified, years, leaseDetails, loanDetails, activaDetails, autoActivaDetails, autoWizardStatus, reviewedOverigKeys, reviewedPersonKeys, kwartaalStatus, beginsaldoZakelijk, accountTypeByFile, rechtsvorm, priveOverzicht, effectiveCategoryBtwRates, btwVerlegd, voorbelastingExcluded, korRegeling, periodeQuarterOverrides, huurZakelijkPercentageStatus, energieZakelijkPercentageStatus, gemeentelijkeKostenZakelijkPercentageStatus, categoryZakelijkPercentageEff, autoStatus, kmVergoedingDetails, leaseSummary, loanSummary]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [classified, years, leaseDetails, loanDetails, activaDetails, autoActivaDetails, autoWizardStatus, reviewedOverigKeys, reviewedPersonKeys, kwartaalStatus, beginsaldoZakelijk, accountTypeByFile, rechtsvorm, priveOverzicht, effectiveCategoryBtwRates, btwVerlegd, voorbelastingExcluded, korRegeling, periodeQuarterOverrides, huurZakelijkPercentageStatus, energieZakelijkPercentageStatus, gemeentelijkeKostenZakelijkPercentageStatus, categoryZakelijkPercentageEff, autoStatus, kmVergoedingDetails, leaseSummary, loanSummary, tariefOverrides, overigInkomenBox1]); // eslint-disable-line react-hooks/exhaustive-deps
   // nieuw-V7R9 — fiscale regressietest (tests/regressie/fiscaal.mjs): de jaartotalen van het rapport over alle jaren (alleen DEV).
   if (import.meta.env.DEV && typeof window !== "undefined" && window.__bt) {
     window.__bt.fiscaal = () => { bouwRapportHtml([...years].sort()); return { rechtsvorm, prive: !!priveOverzicht, jaren: rechtsvorm === "bv" ? laatsteJaarTotalenBv() : laatsteJaarTotalen() }; };
@@ -2634,6 +2667,7 @@ export default function App() {
             aangifteSoorten={modus.berekening === "prive" ? "IB" : undefined}
             zonderAangifte={huishoudboekje}
             soortLabel={parsedFiles.length > 0 ? `${modus.naam} dossier` : null}
+            verkoopLabel={verkoopLabel} onVerkoop={() => { if (verkoopJaren.length) setActiveYear(verkoopJaren[0]); setTimeout(() => jumpToSection(aannamesSectionRef), 50); }}
             yearControl={
               years.length > 1 && (
                 <YearDropdown yearPeriod={yearPeriod} years={years} activeYear={activeYear} onSelectYear={setActiveYear} yearlyProgress={yearlyProgress} zakelijkYears={zakelijkYearsCount} priveYears={priveYearsCount} showBreakdown={priveRekeningGeladen} yearCoverage={yearCoverage} />
@@ -2915,6 +2949,7 @@ export default function App() {
             aangifteSoorten={modus.berekening === "prive" ? "IB" : undefined}
             zonderAangifte={huishoudboekje}
             soortLabel={parsedFiles.length > 0 ? `${modus.naam} dossier` : null}
+            verkoopLabel={verkoopLabel} onVerkoop={() => { if (verkoopJaren.length) setActiveYear(verkoopJaren[0]); setTimeout(() => jumpToSection(aannamesSectionRef), 50); }}
             yearControl={
               years.length > 1 && (
                 <YearDropdown yearPeriod={yearPeriod} years={years} activeYear={activeYear} onSelectYear={setActiveYear} yearlyProgress={yearlyProgress} zakelijkYears={zakelijkYearsCount} priveYears={priveYearsCount} showBreakdown={priveRekeningGeladen} yearCoverage={yearCoverage} />
@@ -3150,6 +3185,7 @@ export default function App() {
             aangifteSoorten={modus.berekening === "prive" ? "IB" : undefined}
             zonderAangifte={huishoudboekje}
             soortLabel={parsedFiles.length > 0 ? `${modus.naam} dossier` : null}
+            verkoopLabel={verkoopLabel} onVerkoop={() => { if (verkoopJaren.length) setActiveYear(verkoopJaren[0]); setTimeout(() => jumpToSection(aannamesSectionRef), 50); }}
             yearControl={
               years.length > 1 && (
                 <YearDropdown yearPeriod={yearPeriod} years={years} activeYear={activeYear} onSelectYear={setActiveYear} yearlyProgress={yearlyProgress} zakelijkYears={zakelijkYearsCount} priveYears={priveYearsCount} showBreakdown={priveRekeningGeladen} yearCoverage={yearCoverage} />

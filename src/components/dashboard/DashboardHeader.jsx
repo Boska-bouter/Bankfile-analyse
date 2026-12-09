@@ -9,7 +9,7 @@ import { metBolletjes } from "../shared/StatusDot.jsx";
 // prominenter bovenaan i.p.v. als gelijkwaardige tegel tussen de rest.
 export default function DashboardHeader({
   title, subtitle, pct: pctIn, gaugeLabel, statusLines, accent = "#0F766E", yearControl, boekingenInfo = null,
-  werkelijkAangifteDone, werkelijkAangifteTotal, werkelijkAangifteItems: werkelijkItems, onOpenAangifteItem, aangifteSoorten = "IB · Zvw · BTW", zonderAangifte = false, openPoints, openBreakdown, yearRing, compact = false, dossierInfo, soortLabel = null,
+  werkelijkAangifteDone, werkelijkAangifteTotal, werkelijkAangifteItems: werkelijkItems, onOpenAangifteItem, aangifteSoorten = "IB · Zvw · BTW", zonderAangifte = false, openPoints, openBreakdown, yearRing, compact = false, dossierInfo, soortLabel = null, verkoopLabel = null, onVerkoop = null,
 }) {
   const [toonAangiftes, setToonAangiftes] = useState(false);
   const aangiftesRef = useRef(null);
@@ -82,6 +82,7 @@ export default function DashboardHeader({
             {title}
           </h1>
           {soortLabel && <span data-testid="soort-label" className="rounded-full bg-teal-100 px-2.5 py-0.5 text-sm font-semibold text-teal-800">{soortLabel}</span>}
+          {verkoopLabel && <button type="button" data-testid="verkoop-label" onClick={onVerkoop || undefined} className="rounded-full border border-lime-300 bg-lime-100 px-2.5 py-0.5 text-sm font-semibold text-lime-900 hover:bg-lime-200">{verkoopLabel}</button>}
         </div>
         {subtitle && <p className="mt-1.5 text-sm text-slate-500">{subtitle}</p>}
         {dossierInfo && <p className="mt-0.5 text-xs text-slate-400">{dossierInfo}</p>}

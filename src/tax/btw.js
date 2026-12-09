@@ -71,6 +71,7 @@ export const FIXED_BTW_RATE_CATEGORIES = {
   "Zakelijke inkomsten 9%": 9,
   "Zakelijke inkomsten 21%": 21,
   "Zakelijke inkoop voedingsmiddelen": 9, // nieuw-V3R7 — de naam noemt het tarief
+  "Verkoop onderneming (goodwill)": 0, // V1R1 — overdracht onderneming: geen btw
 };
 
 export const DEFAULT_VOORBELASTING_EXCLUDED = [
@@ -142,6 +143,7 @@ const BTW_AANGIFTE_NIET_RELEVANT = [
   "Belastingen: IB", "Belastingen: IH", "Belastingen: LH", "Belastingen: MRB", "Belastingen: OB", "Belastingen: ZVW", "Belastingen: overig",
   "Belastingen: Naheffingen OB voorgaande jaren", "Belastingen: Naheffingen LH voorgaande jaren", "Belastingen: Naheffingen IB voorgaande jaren",
   "Hypotheek", "Leningen", "Leningen (privé)",
+  "Verkoop onderneming (goodwill)", // V1R1 — overdracht onderneming: niet op de btw-aangifte
 ];
 
 // `huurZakelijkPercentageStatus` is optioneel — een { jaar: percentage }-map (zie

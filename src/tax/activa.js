@@ -1,3 +1,4 @@
+import { getStakingBoekwaarde, getStakingOverdrachtJaar } from "./incomeTax.js";
 // Activaregister — houdt per bedrijfsmiddel (machine, gereedschap, inventaris) de gegevens bij
 // die de Belastingdienst nodig heeft om de jaarlijkse afschrijving te berekenen: aanschafwaarde,
 // aanschafdatum, afschrijvingstermijn (in jaren) en restwaarde. Rekent lineair af (het gangbare,
@@ -104,17 +105,33 @@ export function computeActivaSummary(classified, activaDetails = {}) {
 // Som van de berekende afschrijving over alle geregistreerde activa voor een specifiek jaar —
 // voor het aangiftevoorstel, net als bij de rente van leningen/financiële lease. Activa zonder
 // (volledig) ingevulde gegevens tellen niet mee in het bedrag, maar wel in de "onvolledig"-teller.
+// V1R8 — Boska 8-12: bij verkoop onderneming gaan de activa op 1-1 van het verkoopjaar over; vanaf dat jaar geen
+// afschrijving meer, de boekwaarde op 1-1 zit in de boekwaarde bij verkoop.
+export const naOverdracht = (year) => { const o = getStakingOverdrachtJaar(); return o != null && Number(year) >= o; };
+// Boekwaarde op 1-1 van het overdrachtjaar (aanschaf in dat jaar zelf: aanschafwaarde).
+export function boekwaardeBijOverdracht(d, jaar) {
+  if (!d?.aanschafdatum) return 0;
+  const aj = new Date(d.aanschafdatum).getFullYear();
+  if (aj > jaar) return 0;
+  if (d.einddatum && new Date(d.einddatum).getFullYear() < jaar) return 0;
+  if (aj === jaar) return Number(d.aanschafwaarde) || 0;
+  const r = computeAfschrijvingPerJaar(d, jaar - 1);
+  return r ? r.boekwaardeEindJaar || 0 : 0;
+}
 export function computeActivaAfschrijvingForYear(activaSummary, activaDetails, year) {
   let totaalAfschrijving = 0;
   let onvolledig = 0;
-  for (const activum of activaSummary) {
+  for (const activum of naOverdracht(year) ? [] : activaSummary) {
     const details = activaDetails[activum.key];
     if (!details || details.onbekend) { onvolledig++; continue; }
     if (!details.aanschafwaarde || !details.aanschafdatum || !details.afschrijvingstermijnJaren) { onvolledig++; continue; }
     const r = computeAfschrijvingPerJaar(details, year);
     if (r) totaalAfschrijving += r.afschrijving;
   }
-  return { totaalAfschrijving, onvolledig };
+  // V1R3 — boekwaarde overgedragen bij verkoop onderneming (zie getStakingBoekwaarde).
+  const boekwaardeVerkoop = getStakingBoekwaarde(year);
+  totaalAfschrijving += boekwaardeVerkoop;
+  return { totaalAfschrijving, onvolledig, boekwaardeVerkoop };
 }
 
 // Som van de aanschafwaarde van bedrijfsmiddelen die dit specifieke jaar zijn aangeschaft — de

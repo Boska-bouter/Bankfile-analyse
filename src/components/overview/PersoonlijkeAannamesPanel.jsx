@@ -1,4 +1,5 @@
 import VerliesVragen, { verliesKeuze } from "./VerliesVragen.jsx";
+import StakingVragen, { stakingVraagOpen } from "./StakingVragen.jsx";
 import { kmBekend, kmMaxVoorJaar } from "../../tax/kmVergoeding.js";
 import { useState, useEffect } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
@@ -10,6 +11,7 @@ import { computeInvesteringenForYear } from "../../tax/activa.js";
 import { computeLeaseInvesteringenForYear } from "../../tax/autoBijtelling.js";
 import { eur } from "../../utils/amounts.js";
 import HelpHint from "../shared/HelpHint.jsx";
+import { useOpenOnJump } from "../shared/useOpenOnJump.js";
 import TarievenJaarEditor from "./TarievenJaarEditor.jsx";
 import { toetsStartersaftrek } from "../../tax/startersaftrekToets.js";
 
@@ -71,7 +73,7 @@ function GedeeldeHuisvestingBlock({ label, helpChapter, gedeelde, percentageRaw,
 // KIA die daarvan (en van eigen bedrijfsmiddel-investeringen) afhangen. Dit is bewust een apart,
 // expliciet paneel — de app mag hier niets stilzwijgend aannemen (zie ook het aangiftevoorstel).
 export default function PersoonlijkeAannamesPanel({
-  rechtsvorm, activeYear, winst, zelfstandigenaftrekStatus, onSetZelfstandigenaftrekStatus, zaLegacyJaDefault,
+  rechtsvorm, activeYear, winst, verkoopJaar, onSetVerkoopJaar, verkoopBoekingen, zelfstandigenaftrekStatus, onSetZelfstandigenaftrekStatus, zaLegacyJaDefault,
   startersaftrekStatus, onSetStartersaftrekStatus,
   years, tariefOverrides, onSetTariefOverrides, overigInkomenBox1, onSetOverigInkomenBox1,
   autoStatus, onSetAutoStatus,
@@ -92,9 +94,11 @@ export default function PersoonlijkeAannamesPanel({
     (gedeeldeHuur && huurZakelijkPercentageStatus?.[activeYear] == null) ||
     (gedeeldeEnergie && energieZakelijkPercentageStatus?.[activeYear] == null) ||
     (gedeeldeGemeentelijkeKosten && gemeentelijkeKostenZakelijkPercentageStatus?.[activeYear] == null);
-  const verliesOpen = winst < 0 && !verliesKeuze(tariefOverrides, activeYear).vastgesteld;
+  const verliesOpen = (winst < 0 && !verliesKeuze(tariefOverrides, activeYear).vastgesteld) || (rechtsvorm !== "bv" && stakingVraagOpen(tariefOverrides, activeYear));
   const [open, setOpen] = useState(!!percentageOpen || verliesOpen);
   useEffect(() => { if (percentageOpen || verliesOpen) setOpen(true); }, [percentageOpen, verliesOpen, activeYear]);
+  // V1R3 — knop "Verkocht in …" in de kop springt hierheen en klapt het onderdeel open.
+  const sectieRef = useOpenOnJump(setOpen);
   // Dit paneel blijft altijd zichtbaar zodra er een actief jaar is — de auto-status-vraag hieronder
   // is relevant voor vrijwel elk dossier (bijna iedere zzp'er/BV heeft een auto), ongeacht of er dit
   // jaar winst is.
@@ -144,7 +148,7 @@ export default function PersoonlijkeAannamesPanel({
   const gemeentelijkeKostenBtwTarief = categoryBtwRates?.["Gemeentelijke kosten (deels zakelijk)"] || 0;
 
   return (
-    <section className="rounded-paneel border border-slate-200 bg-white shadow-sm">
+    <section ref={sectieRef} className="rounded-paneel border border-slate-200 bg-white shadow-sm">
       {/* <div role="button"> i.p.v. <button>: HelpHint hieronder is zelf ook een button. */}
       <div
         role="button"
@@ -161,6 +165,7 @@ export default function PersoonlijkeAannamesPanel({
       {open && (
         <div className="px-5 pb-5 space-y-4">
           <VerliesVragen activeYear={activeYear} winst={winst} isBv={isBv} tariefOverrides={tariefOverrides} onSetTariefOverrides={onSetTariefOverrides} />
+          {!isBv && <StakingVragen activeYear={activeYear} years={years} activaSummary={activaSummary} activaDetails={activaDetails} verkoopJaar={verkoopJaar} onSetVerkoopJaar={onSetVerkoopJaar} verkoopBoekingen={verkoopBoekingen} tariefOverrides={tariefOverrides} onSetTariefOverrides={onSetTariefOverrides} />}
           {!isBv && (<>
           <div>
             <label className="text-sm font-medium text-slate-700 block mb-1">

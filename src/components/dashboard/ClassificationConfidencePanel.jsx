@@ -111,8 +111,11 @@ export default function ClassificationConfidencePanel({ classified, jaar = null,
             <AlertCircle className="h-4 w-4 text-amber-600 shrink-0" />
             <span className="font-medium">Open punten in: {korteJaren([...new Set([...andereJaren, ...(nOpen > 0 && jaar ? [jaar] : [])].map(Number))].sort((a, b) => a - b))}{jaar ? ` · getoond: ${jaar}` : ""}</span>
             <span className="flex-1" />
-            {onKiesJaar && andereJaren.map((y) => (
-              <button key={y} type="button" onClick={(e) => { e.stopPropagation(); onKiesJaar(Number(y)); }} className="rounded-full border border-amber-400 bg-white px-3 py-1 text-xs font-semibold hover:bg-amber-100">Naar {y}</button>
+            {/* V1R2 — melding Boska 7-12: alle jaren met open punten blijven als knop staan, het getoonde jaar gemarkeerd. */}
+            {onKiesJaar && [...new Set([...andereJaren, ...(nOpen > 0 && jaar ? [jaar] : [])].map(Number))].sort((a, b) => a - b).map((y) => (
+              Number(y) === Number(jaar)
+                ? <span key={y} className="rounded-full border border-amber-500 bg-amber-200 px-3 py-1 text-xs font-semibold text-amber-900">{y}</span>
+                : <button key={y} type="button" onClick={(e) => { e.stopPropagation(); onKiesJaar(Number(y)); }} className="rounded-full border border-amber-400 bg-white px-3 py-1 text-xs font-semibold hover:bg-amber-100">Naar {y}</button>
             ))}
           </div>
         )}

@@ -406,7 +406,7 @@ export const CATEGORY_ORDER = [
   "Overig", "Onderhoud apparatuur/machines", "Parkeren", "Betaalautomaat kosten", "Privé - bankkosten", "Privé - energie-water", "Privé - gemeentelijke kosten", "Privé - huur", "Privé - overige kosten", "Privé - mobiel", "Privé - internet/TV", "Privé - openbaar vervoer", "Privé - vliegtickets", "Privé opnames", "Privé overige abonnementen", "Privé: overig", "Partneralimentatie", "Kinderalimentatie", "Giften & donaties",
   "Terugboeking van privé", "Terugboeking naar zakelijk",
   "Reiskosten (OV)", "Reiskosten (vliegtickets)", "Reiskosten (hotel & verblijf)", "Borg (waarborgsom)", "Schade-uitkering verzekering", "Streaming diensten", "Privé - streaming diensten", "Software & Online diensten", "Toeslagen", "Uitbetalen loon", "Privé - vrijetijd-uitgaan-vakantie & uit eten", "Privé - sport & fitness",
-  "Verkoop activa", "Verzekering: Auto", "Verzekering: Zakelijk", "Verzekeringen", "Persoonlijk & vertrouwelijk", "AOV (arbeidsongeschiktheidsverzekering)",
+  "Verkoop activa", "Verkoop onderneming (goodwill)", "Verzekering: Auto", "Verzekering: Zakelijk", "Verzekeringen", "Persoonlijk & vertrouwelijk", "AOV (arbeidsongeschiktheidsverzekering)",
   "Webshops & online aankopen", "Winkels divers", "Zakelijk - apparatuur/machines", "Zakelijk mobiel", "Zakelijk internet/TV", "Zakelijk overige abonnementen", "Zakelijke inkomsten", "Zakelijke inkomsten 0%", "Zakelijke inkomsten 9%", "Zakelijke inkomsten 21%", "Zakelijke inkoop non-voedingsmiddelen", "Zakelijke inkoop voedingsmiddelen",
   "DGA-salaris", "Dividenduitkering", "Rekening-courant DGA", "Kapitaalstorting", "Vergoeding/huur aan holding",
 ].sort((a, b) => a.localeCompare(b));
@@ -420,6 +420,7 @@ export const CATEGORY_COLOR = Object.fromEntries([
   ["Inkomsten/betalingen niet dit jaar", "bg-stone-200 text-stone-700"],
   ["Uitbetalen loon", "bg-sky-100 text-sky-800"],
   ["Verkoop activa", "bg-lime-100 text-lime-800"],
+  ["Verkoop onderneming (goodwill)", "bg-lime-200 text-lime-900"],
   ["Ontvangen van zakelijk", "bg-amber-200 text-amber-900"],
   ["Terugboeking van privé", "bg-amber-100 text-amber-800"],
   ["Terugboeking naar zakelijk", "bg-amber-100 text-amber-800"],
@@ -449,7 +450,7 @@ export const DEFAULT_FIXED_CATEGORIES = [
 ];
 
 export const INCOME_TRANSFER_CATEGORIES = [
-  "Zakelijke inkomsten", "Zakelijke inkomsten 0%", "Zakelijke inkomsten 9%", "Zakelijke inkomsten 21%", "Inkomsten", "Verkoop activa", "Toeslagen",
+  "Zakelijke inkomsten", "Zakelijke inkomsten 0%", "Zakelijke inkomsten 9%", "Zakelijke inkomsten 21%", "Inkomsten", "Verkoop activa", "Verkoop onderneming (goodwill)", "Toeslagen",
   "Privé opnames", "Ontvangen van zakelijk", "Terugboeking van privé", "Terugboeking naar zakelijk",
   "Overboekingen aan personen", "Overboeking van bekenden", "Inkomsten/betalingen niet dit jaar", "Interne overboeking", "Interne overboeking: zakelijk sparen", "Interne overboeking: privé sparen",
 ];
@@ -474,6 +475,8 @@ export const INCOME_TRANSFER_CATEGORIES = [
 export const CATEGORY_FISCAL_TREATMENT = {
   // Omzet
   "Zakelijke inkomsten": "omzet", "Zakelijke inkomsten 0%": "omzet", "Zakelijke inkomsten 9%": "omzet", "Zakelijke inkomsten 21%": "omzet",
+  // V1R1 — stakingswinst (Boska 7-12): telt in de winst, geen btw (overdracht onderneming); stakingsaftrek in incomeTax.js.
+  "Verkoop onderneming (goodwill)": "omzet",
   // Financiering — alleen de rente is aftrekbaar, niet het volledige termijnbedrag
   "Leningen": "financiering", "Lease (financieel)": "financiering",
   // Nooit een kostenpost, ongeacht tx.type: persoonlijke belastingafdrachten (MRB is de
@@ -775,6 +778,7 @@ export const SUBTYPE_TO_MAIN = {
   "Kinderalimentatie": "Privé",
   "Giften & donaties": "Privé",
   "Verkoop activa": "Zakelijke inkomsten",
+  "Verkoop onderneming (goodwill)": "Zakelijke inkomsten",
   "Verzekering: Auto": "Vervoer & auto",
   "Verzekering: Zakelijk": "Inkoop & zakelijke uitgaven",
   "AOV (arbeidsongeschiktheidsverzekering)": "Inkoop & zakelijke uitgaven",

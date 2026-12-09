@@ -8,7 +8,7 @@
 // Volledig opt-in en 100% backwards compatible: dit hele bestand doet niets zolang
 // `autoActivaDetails` niet is ingevuld (of `autoWizardStatus.soort` niet "koop"/"operational" is) —
 // dus voor ieder bestaand dossier verandert er niets.
-import { computeAfschrijvingPerJaar } from "./activa.js";
+import { computeAfschrijvingPerJaar, naOverdracht } from "./activa.js";
 import { AUTOKOSTEN_CATEGORIEN, computeAutoPrivegebruikOnttrekking, MINIMALE_AFSCHRIJVINGSTERMIJN_AUTO_JAREN } from "./autoBijtelling.js";
 import { computeBtw } from "./btw.js";
 
@@ -60,7 +60,7 @@ export function computeAutoActivaKostenVoorJaar(autoActivaDetails, autoWizardSta
 
   const afschrijving = soort === "koop" ? (() => {
     const activum = buildKoopActivum(details);
-    if (!activum) return 0;
+    if (!activum || naOverdracht(year)) return 0; // V1R8 — na verkoop onderneming geen afschrijving
     const r = computeAfschrijvingPerJaar(activum, year);
     return r ? r.afschrijving : 0;
   })() : 0;

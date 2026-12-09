@@ -32,15 +32,14 @@ export function bepaalAandachtspunten({
   }
   if (!priveRekeningGeladen) p.push("Geen privérekening geladen: privéopnamen, privébetalingen en eventuele zakelijke uitgaven vanaf privé ontbreken in de cijfers.");
   if (heeftVoorraad === true) p.push("Voorraad aanwezig: de waardering is niet uit bankgegevens af te leiden en zit niet in de winst.");
-  p.push("Reconstructie op basis van bankbetalingen: openstaande facturen, nog niet betaalde kosten en niet-bancaire boekingen (bijv. contant of creditcard buiten de rekening) staan er niet in.");
+  // V2R0 — Boska 9-12: het algemene punt "reconstructie op basis van bankbetalingen" staat al onder "Wat deze app niet kan weten".
   return p.slice(0, 10);
 }
 
 export function aandachtspuntenHtml(punten) {
   if (!punten || punten.length === 0) return "";
   return `
-  <div style="page-break-before: always; break-before: page;"></div>
-  <h2>Aandachtspunten voor de adviseur</h2>
+  <h3 style="margin-top:14px">Aandachtspunten voor de adviseur</h3>
   <p class="toelichting">Punten die de app niet zelf kan beoordelen en die de uitkomst kunnen beïnvloeden.</p>
   <ol style="margin:6px 0 0 18px;padding:0;line-height:1.5">${punten.map((t) => `<li style="margin-bottom:5px">${esc(t)}</li>`).join("")}</ol>`;
 }

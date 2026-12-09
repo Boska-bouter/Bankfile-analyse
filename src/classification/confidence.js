@@ -14,8 +14,8 @@
 //                  automatisch toekennen van "Zakelijke inkomsten" puur op basis van rekeningtype)
 // - "fallback"   — geen van bovenstaande matchte; de transactie is in "Overig" beland
 
-import { counterpartyKey, ibanKey, ibansMatch, textHasKeyword } from "../utils/normalization.js";
-import { looksLikeForeignCardPayment, passendeRegels, FACTUUR_BETALING, bedrijfsnaamVan, verhuurderVan, horecaPinVan, besteRegel, zonderBetaalmiddel } from "./classify.js";
+import { counterpartyKey, ibanKey, ibansMatch, textHasKeyword, looksLikePerson } from "../utils/normalization.js";
+import { GEEN_PARTIJ, looksLikeForeignCardPayment, passendeRegels, FACTUUR_BETALING, bedrijfsnaamVan, verhuurderVan, horecaPinVan, besteRegel, zonderBetaalmiddel } from "./classify.js";
 import { displayCategory, keuzeLabel, SPLIT_CATEGORY_NAMES } from "./categories.js";
 // nieuw-V3R7 — inkoop van eten tegen 9% is dezelfde soort boeking als Zakelijke inkoop non-voedingsmiddelen.
 const INKOOP_CATEGORIEEN = new Set(["Zakelijke inkoop non-voedingsmiddelen", "Zakelijke inkoop voedingsmiddelen"]);
@@ -41,6 +41,9 @@ function isOwnAccountTransferMatch(tx, ownAccountsElsewhere) {
   return ownAccountsElsewhere.some((o) => o.accountType && ibansMatch(tx.counterpartyIban, o.iban));
 }
 
+// Uitbetalingen van bestelplatforms en betaaldiensten zijn omzet (Takeaway, Deliveroo, Buckaroo, Worldline …).
+const OMZET_PLATFORM = /deliveroo|takeaway|thuisbezorgd|uber ?eats|just ?eat|worldline|\bstripe\b|\bccv\b|sumup|mollie|adyen/i;
+const LABEL_PERSOON = "Geld van een persoon: omzet, lening, verkoop onderneming of privé?";
 const VERZEKER_CATEGORIEEN = new Set(["Verzekeringen", "Verzekering: Zakelijk", "Verzekering: Auto", "AOV (arbeidsongeschiktheidsverzekering)", "Verzekering: Zakelijk – bijgeschreven"]);
 const VERZEKERAAR = /verzeker|assuradeur|schadeverz|schade-?uitkering|nationale.nederlanden|allianz|interpolis|achmea|centraal beheer|klaverblad|\bohra\b|a\.s\.r|aegon|univ[eé]|fbto|inshared|ditzo|reaal|movir/;
 export function scoreClassification(tx, rules, overridesByCounterparty, overridesByRow, resolvedCategory, ownAccountsElsewhere = [], businessKeywords = [], businessExpenseKeywords = []) {
@@ -117,6 +120,12 @@ export function scoreClassification(tx, rules, overridesByCounterparty, override
   if (matchedRule && matchedRule.name === "Verzekeringen" && resolvedCategory === "Verzekering: Zakelijk") {
     return { level: "heuristic", label: "Verzekeraar met privé- én zakelijke polissen: zakelijk of privé?" };
   }
+  // V1R1 — melding Boska 7-12: geld dat binnenkomt en Zakelijke inkomsten is geworden, terwijl het zoekwoord bij een ANDERE categorie hoort
+  // (Ben Khaled "Sendt fra Revolut" = Bankkosten, Zalando/Lidl-retour), is geen zekere omzet. Pinafrekening en platforms blijven zeker.
+  if (matchedRule && Number(tx.amount) > 0 && /^Zakelijke inkomsten/.test(resolvedCategory) && !passendeRegels(rules, text).some((r) => /^Zakelijke inkomsten/.test(r.name))
+    && matchedRule.name !== "Betaalautomaat kosten" && !GEEN_PARTIJ.test(text) && !OMZET_PLATFORM.test(text)) {
+    return { level: "heuristic", label: looksLikePerson(tx.counterparty || "") ? LABEL_PERSOON : "Geld binnen: omzet, terugbetaling, lening of privé?" };
+  }
   if (matchedRule) {
     // beide-V15R8 — passen twee categorieën even goed (zie besteRegel in classify.js), dan is het twijfel: controleren.
     const beste = besteRegel(rules, zonderBetaalmiddel(text), tx.type === "Zakelijk" || tx.type === "Prive" ? tx.type : null, tx);
@@ -155,5 +164,8 @@ export function scoreClassification(tx, rules, overridesByCounterparty, override
     return { level: "heuristic", label: "Geschat: losse pinbetaling zonder herkend zoekwoord" };
   }
 
+  if (Number(tx.amount) > 0 && /^Zakelijke inkomsten/.test(resolvedCategory) && looksLikePerson(tx.counterparty || "")) {
+    return { level: "heuristic", label: LABEL_PERSOON };
+  }
   return { level: "heuristic", label: "Automatisch bepaald (geen specifiek zoekwoord)" };
 }

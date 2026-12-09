@@ -66,6 +66,52 @@ export function getPersoonsgebondenAftrek(year) {
   const v = Number(_overrides?.[year]?.persoonsgebondenAftrek);
   return Number.isFinite(v) && v > 0 ? v : 0;
 }
+// V1R1 — stakingsaftrek (Boska 7-12): categorie "Verkoop onderneming (goodwill)" is stakingswinst. App.jsx zet het bedrag per jaar.
+// Keuze in tariefOverrides[jaar].staking = { gestaakt: "ja"|"nee", eerderGebruikt: "ja"|"nee", eerderBedrag }. Zonder antwoord geen aftrek.
+export const STAKINGSAFTREK_MAX = 3630;
+export const VERKOOP_ONDERNEMING = "Verkoop onderneming (goodwill)";
+let _stakingswinst = {};
+let _stakingBetaaldJaren = [];
+export function registerStakingswinst(perJaar, betaaldJaren = []) {
+  _stakingswinst = perJaar && typeof perJaar === "object" ? perJaar : {};
+  _stakingBetaaldJaren = Array.isArray(betaaldJaren) ? betaaldJaren.map(Number) : [];
+}
+// V1R2 — jaren waarin de koper volgens de bank betaalde (ook als de betalingen naar het verkoopjaar zijn verschoven).
+export function getStakingBetaaldJaren() { return _stakingBetaaldJaren; }
+export function getStakingswinst(year) {
+  const v = Number(_stakingswinst?.[year]);
+  return Number.isFinite(v) && v > 0 ? v : 0;
+}
+export function getStakingKeuze(year) { return _overrides?.[year]?.staking || {}; }
+// V1R3 — Boska 7-12: in de verkoopprijs zitten ook activa. Stakingswinst = verkoopprijs − boekwaarde overgedragen
+// bedrijfsmiddelen en voorraad (tariefOverrides[jaar].staking.boekwaarde, 0 mag). De boekwaarde telt in dat jaar als
+// afschrijving (tax/activa.js) en de activa staan vanaf dat jaar niet meer op de balans (reports/balansPosten.js).
+export function getStakingBoekwaarde(year) {
+  if (!(getStakingswinst(year) > 0)) return 0;
+  const v = Number(getStakingKeuze(year).boekwaarde);
+  return Number.isFinite(v) && v > 0 ? v : 0;
+}
+export function getStakingswinstNetto(year) { return Math.max(0, getStakingswinst(year) - getStakingBoekwaarde(year)); }
+// Eerste jaar met een opgegeven boekwaarde: vanaf dat jaar geen activa meer op de balans.
+export function getStakingOverdrachtJaar() {
+  const jaren = Object.keys(_stakingswinst || {}).map(Number).filter((y) => getStakingswinst(y) > 0 && getStakingKeuze(y).boekwaarde != null && getStakingKeuze(y).boekwaarde !== "").sort((a, b) => a - b);
+  return jaren.length ? jaren[0] : null;
+}
+export function stakingsaftrekVoor(year, keuze = getStakingKeuze(year), verkoopprijs = getStakingswinst(year)) {
+  if (!(verkoopprijs > 0)) return { status: "geen", bedrag: 0, stakingswinst: 0, verkoopprijs: 0, boekwaarde: 0 };
+  const boekwaardeIn = keuze.boekwaarde === "" || keuze.boekwaarde == null ? null : Math.max(0, Number(keuze.boekwaarde) || 0);
+  const boekwaarde = boekwaardeIn || 0;
+  const stakingswinst = Math.max(0, verkoopprijs - boekwaarde);
+  const basis = { stakingswinst, verkoopprijs, boekwaarde, boekwaardeOpen: boekwaardeIn == null };
+  // Review V1R1: betalingen in meer dan één jaar → eerst het jaar van verkoop kiezen (stakingsaftrek één keer).
+  if (Object.values(_stakingswinst || {}).filter((v) => Number(v) > 0).length > 1) return { status: "jaar van verkoop open", bedrag: 0, ...basis };
+  if (boekwaardeIn == null) return { status: "vraag open", bedrag: 0, ...basis };
+  if (!keuze.gestaakt) return { status: "vraag open", bedrag: 0, ...basis };
+  if (keuze.gestaakt === "nee") return { status: "niet gestaakt", bedrag: 0, ...basis };
+  if (!keuze.eerderGebruikt || (keuze.eerderGebruikt === "ja" && !(Number(keuze.eerderBedrag) > 0))) return { status: "vraag open", bedrag: 0, ...basis };
+  const eerder = keuze.eerderGebruikt === "ja" ? Math.max(0, Number(keuze.eerderBedrag) || 0) : 0;
+  return { status: "toegepast", bedrag: Math.min(stakingswinst, Math.max(0, STAKINGSAFTREK_MAX - eerder)), ...basis, eerder };
+}
 export function getOverigInkomenBox1(year) {
   const v = Number(_overigInkomen?.[year]);
   return Number.isFinite(v) && v > 0 ? v : 0;
@@ -270,6 +316,7 @@ export function computeOndernemersaftrekMetReserve(jarenData) {
       resultaat[year] = {
         zelfstandigenaftrekBedrag: 0,
         startersaftrekBedrag: 0,
+        stakingsaftrekBedrag: stakingsaftrekVoor(year).bedrag,
         verrekendUitReserve: 0,
         nietGerealiseerdNieuw: 0,
         reserveresterend: reserves.reduce((a, r) => a + r.bedrag, 0),
@@ -305,6 +352,7 @@ export function computeOndernemersaftrekMetReserve(jarenData) {
     resultaat[year] = {
       zelfstandigenaftrekBedrag: gerealiseerdBasis + verrekendUitReserve,
       startersaftrekBedrag: startersaftrekToegepast ? startersaftrekBedrag(year) : 0,
+      stakingsaftrekBedrag: stakingsaftrekVoor(year).bedrag,
       verrekendUitReserve,
       nietGerealiseerdNieuw,
       reserveresterend: reserves.reduce((a, r) => a + r.bedrag, 0),
@@ -325,6 +373,10 @@ function computeBelastbaarInkomenGeneriek(winst, year, ondernemersaftrekBedrag, 
 // herbruikbare stappen (i.p.v. alleen het eindresultaat, zoals computeBelastbaarInkomenGeneriek
 // hierboven al doet) — voor het compacte dashboard bovenaan de Indicatieve aangifteberekening, dat
 // elke stap los toont.
+// Totale ondernemersaftrek uit een regel van computeOndernemersaftrekMetReserve.
+export function ondernemersaftrekTotaal(a) {
+  return a ? (a.zelfstandigenaftrekBedrag || 0) + (a.startersaftrekBedrag || 0) + (a.stakingsaftrekBedrag || 0) : 0;
+}
 export function computeBelastbareWinstUitsplitsing(winst, year, ondernemersaftrekBedrag, staatNegatiefToe) {
   const mkbPct = getIbParams(year).mkbPct;
   let naOndernemersaftrek = (winst || 0) - (ondernemersaftrekBedrag || 0);
@@ -379,7 +431,8 @@ function heffingskortingenVoor(winst, belastbaarInkomen, year) {
     const gAftrek = giften > 0 ? giftenAftrek(giften, bi + overig, year) : 0;
     const biNa = Math.max(0, bi - gAftrek - getPersoonsgebondenAftrek(year));
     algemeneHeffingskorting = computeAlgemeneHeffingskorting(biNa, year);
-    arbeidskorting = computeArbeidskorting(winst, year);
+    // V1R1 — stakingswinst telt niet als arbeidsinkomen (art. 8.11 Wet IB 2001).
+    arbeidskorting = computeArbeidskorting(Math.max(0, winst - getStakingswinstNetto(year)), year);
   }
   const werkelijk = Number(_overrides?.[year]?.werkelijkeHeffingskorting);
   const heeftWerkelijk = _overrides?.[year]?.werkelijkeHeffingskorting != null && _overrides?.[year]?.werkelijkeHeffingskorting !== "" && Number.isFinite(werkelijk) && werkelijk >= 0;
@@ -585,4 +638,15 @@ export function ibNaVerliesverrekening(winst, year, ondernemersaftrekBedrag, sta
 export function getVerliesKeuze(year) {
   const v = _overrides?.[year]?.verlies;
   return v && typeof v === "object" ? v : {};
+}
+// V1R9 — Boska 8-12: deel van de koopsom dat na de laatste bankdatum nog van de koper komt (lening of restant). Een boeking
+// zonder bank (nietBank): telt in winst en verkoopprijs van het verkoopjaar, staat niet in een banksaldo en is daarna een vordering.
+export function nogTeOntvangenBoeking(jaar, bedrag) {
+  const date = new Date(jaar, 11, 31);
+  return {
+    id: `verkoop-nog-te-ontvangen-${jaar}`, date, year: jaar, month: `${jaar}-12`, amount: Number(bedrag) || 0,
+    category: VERKOOP_ONDERNEMING, type: "Zakelijk", viewType: "Zakelijk", source: "Verkoop onderneming", nietBank: true,
+    counterparty: "Nog te ontvangen van de koper", description: "Nog te ontvangen van de koper (lening of restant koopsom)",
+    confidence: { level: "override", label: "Ingevuld bij Verkoop onderneming" },
+  };
 }
