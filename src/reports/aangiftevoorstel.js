@@ -902,6 +902,12 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
     <div class="ak-sub2">Scherm "Balans: passiva" (bedragen op 1 januari en 31 december)</div>
     ${heeft(lease) ? rij("Leaseschuld", be(lease), "in") : ""}
     ${heeft(btwSchuld) ? rij("Schuld omzetbelasting (btw nog niet betaald)", be(btwSchuld), "in") : ""}
+    ${(() => { // V2R3 — proefaangifte OLA 9-12: de Belastingdienst vraagt de btw-schuld op 31-12 per periode.
+      if (!(btwSchuld.eind >= 1) || !btwPerJaar.length) return "";
+      const openTot = (y) => btwPerJaar.find((r) => r.y === y)?.open || 0;
+      const dit = openTot(year) - openTot(year - 1), vorig = openTot(year - 1) - openTot(year - 2), ouder = openTot(year - 2);
+      if (Math.abs(dit + vorig + ouder - btwSchuld.eind) > 1) return "";
+      return rij(`waarvan over dit boekjaar (${year})`, bedrag(dit), "in sub") + rij(`waarvan over het vorige boekjaar (${year - 1})`, bedrag(vorig), "in sub") + rij(`waarvan over oudere boekjaren (t/m ${year - 2})`, bedrag(ouder), "in sub"); })()}
     ${heeft(ovlSchuld) ? rij("Overige schulden (nog te betalen, hoort bij dit jaar)", be(ovlSchuld), "in") : ""}
     ${heeft(borgSchuld) ? rij("Overige schulden: ontvangen waarborgsommen (borg)", be(borgSchuld), "in") : ""}
     ${heeft(rcSchuld) ? rij("Overige kortlopende schulden (negatief banksaldo)", be(rcSchuld), "in") : ""}
@@ -1468,6 +1474,7 @@ export function buildAangiftevoorstelHtml(yearsToInclude, classified, categoryBt
   .ak-blok { margin-top: 8px; border: 1.5px solid #94a3b8; border-radius: 8px; padding: 4px 10px 8px; break-inside: auto; }
   .ak-meld { margin: 6px 0; padding: 6px 10px; background: #fff7ed; border: 1px solid #fdba74; border-radius: 6px; font-size: 11px; color: #9a3412; } .ak-meld ul { margin: 2px 0 0 16px; padding: 0; }
   .ak-r.in { background: #eff6ff; font-weight: 600; padding-left: 6px; padding-right: 6px; border-bottom: 1px solid #fff; }
+  .ak-r.in.sub { padding-left: 22px; font-weight: 500; font-size: 11px; }
   .ak-sub2 { margin-top: 4px; font-size: 10.5px; font-weight: 600; color: #334155; font-style: italic; }
   .ak-noot { font-size: 10.5px; color: #334155; margin: 4px 0 0; }
   .ak-btw { margin-top: 10px; background: #f8fafc; border-radius: 6px; padding: 6px 10px; font-size: 12px; display: flex; justify-content: space-between; }
