@@ -585,9 +585,9 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
     <tbody>${kwartalenVol.some((q) => (q.btwPrivegebruikAuto || 0) > 0.004) ? `<tr><td>Waarvan privégebruik auto (1d)</td>${kwartalenVol.map((q) => `<td class="num">${(q.btwPrivegebruikAuto || 0) > 0.004 ? eur(q.btwPrivegebruikAuto) : ""}</td>`).join("")}<td class="num">${eur(kwartalenVol.reduce((a, q) => a + (q.btwPrivegebruikAuto || 0), 0))}</td></tr>` : ""}<tr><td>Saldo</td>${kwartalenVol
       .map((q) => {
         const saldo = q.verschuldigdBtw21 + q.verschuldigdBtw9 - q.voorbelasting + (q.btwPrivegebruikAuto || 0);
-        return `<td class="num">${eur(Math.abs(saldo))}${Math.abs(saldo) < 0.005 ? "" : saldo >= 0 ? " te betalen" : " terug"}</td>`;
+        return `<td class="num">${eur(Math.abs(saldo))}${Math.abs(saldo) < 0.005 ? "" : `<br><span class="cel-woord">${saldo >= 0 ? "te betalen" : "terug"}</span>`}</td>`;
       })
-      .join("")}${(() => { const t = kwartalen.reduce((a, q) => a + q.verschuldigdBtw21 + q.verschuldigdBtw9 - q.voorbelasting + (q.btwPrivegebruikAuto || 0), 0); return `<td class="num"><strong>${eur(Math.abs(t))} ${t >= 0 ? "te betalen" : "terug"}</strong></td>`; })()}</tr></tbody></table>
+      .join("")}${(() => { const t = kwartalen.reduce((a, q) => a + q.verschuldigdBtw21 + q.verschuldigdBtw9 - q.voorbelasting + (q.btwPrivegebruikAuto || 0), 0); return `<td class="num"><strong>${eur(Math.abs(t))}</strong><br><span class="cel-woord">${t >= 0 ? "te betalen" : "terug"}</span></td>`; })()}</tr></tbody></table>
   </div>`
       : "";
 
@@ -603,7 +603,7 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
     const rij = (label, sc) => {
       const i = ibNa(sc.ib, sc.heffingskortingen);
       const t = i + sc.zvw.bijdrage;
-      return `<tr><td>${label}</td><td class="num">${eur(i)}</td><td class="num">${eur(sc.zvw.bijdrage)}</td><td class="num"><strong>${totaalTekst(t)}</strong></td></tr>`;
+      return `<tr><td>${label}</td><td class="num">${eur(i)}</td><td class="num">${eur(sc.zvw.bijdrage)}</td><td class="num"><strong>${eur(Math.abs(t))}</strong><br><span class="cel-woord">${t < 0 ? "te ontvangen" : "te betalen"}</span></td></tr>`;
     };
     jaarTotaalHtml = `<div class="totaal-kaart"><table class="samenvatting-scenarios"><thead><tr><th>Totaal ${year} (urencriterium onbekend)</th><th>IB na heffingskorting</th><th>Zvw</th><th>Totaal (jaarlijks)</th></tr></thead><tbody>
       ${rij("Mét zelfstandigenaftrek", zaScenarios.metZelfstandigenaftrek)}
@@ -1282,9 +1282,9 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
       <tr class="total"><td>Saldo</td>${kwartalen
         .map((q) => {
           const saldo = q.verschuldigdBtw21 + q.verschuldigdBtw9 - q.voorbelasting + (q.btwPrivegebruikAuto || 0);
-          return `<td class="num">${eur(Math.abs(saldo))}${Math.abs(saldo) < 0.005 ? "" : saldo >= 0 ? " te betalen" : " terug"}</td>`;
+          return `<td class="num">${eur(Math.abs(saldo))}${Math.abs(saldo) < 0.005 ? "" : `<br><span class="cel-woord">${saldo >= 0 ? "te betalen" : "terug"}</span>`}</td>`;
         })
-        .join("")}${(() => { const t = kwartalen.reduce((a, q) => a + q.verschuldigdBtw21 + q.verschuldigdBtw9 - q.voorbelasting + (q.btwPrivegebruikAuto || 0), 0); return `<td class="num"><strong>${eur(Math.abs(t))} ${t >= 0 ? "te betalen" : "terug"}</strong></td>`; })()}</tr>
+        .join("")}${(() => { const t = kwartalen.reduce((a, q) => a + q.verschuldigdBtw21 + q.verschuldigdBtw9 - q.voorbelasting + (q.btwPrivegebruikAuto || 0), 0); return `<td class="num"><strong>${eur(Math.abs(t))}</strong><br><span class="cel-woord">${t >= 0 ? "te betalen" : "terug"}</span></td>`; })()}</tr>
     </tbody>
   </table>
   <p class="vergelijk-hint">Vergelijk het saldo per kwartaal hierboven met wat er daadwerkelijk is aangegeven en betaald.</p>` : ""}
@@ -1352,12 +1352,12 @@ export function buildAangiftevoorstelHtml(yearsToInclude, classified, categoryBt
   const grandTotaal = bepaald.reduce((a, j) => a + j.totaal, 0);
   // release33V5 — bij meerdere jaren bovenaan een overzicht per jaar met totaal (vervangt het losse totaalblok onderaan).
   const somVan = (k) => bepaald.reduce((a, j) => a + (j[k] || 0), 0);
-  const btwTekst = (v) => v == null ? "KOR" : `${eur(Math.abs(v))} ${v < 0 ? "terug" : "te betalen"}`;
+  const btwTekst = (v) => v == null ? "KOR" : `${eur(Math.abs(v))}<br><span class="cel-woord">${v < 0 ? "terug" : "te betalen"}</span>`;
   const heeftBtw = JAAR_TOTALEN.some((j) => j.btw != null);
   // nieuw-V10R9 — Boska 25-11: een opgegeven voorlopige aanslag ook in het overzicht bovenin (kolommen voorlopig en wat resteert).
   const vlVan = (y) => voorlopigVoorJaar(voorlopig, y);
   const heeftVl = JAAR_TOTALEN.some((j) => vlVan(j.year));
-  const restTekst = (r) => Math.abs(r) < 0.5 ? "€ 0" : `${eur(Math.abs(r))} ${r < 0 ? "terug" : "bij"}`;
+  const restTekst = (r) => Math.abs(r) < 0.5 ? "€ 0" : `${eur(Math.abs(r))}<br><span class="cel-woord">${r < 0 ? "terug" : "bij"}</span>`;
   const vlCellen = (j) => { if (!heeftVl) return ""; const v = vlVan(j.year); return v ? `<td class="num">${eur(v.totaal)}</td><td class="num"><strong>${restTekst(j.totaal - v.totaal)}</strong></td>` : `<td class="num">—</td><td class="num"><strong>${restTekst(j.totaal)}</strong></td>`; };
   const vlTotaal = bepaald.reduce((a, j) => a + (vlVan(j.year)?.totaal || 0), 0);
   // nieuw-V11R0 — verliesverrekening box 1: alleen zoals opgegeven bij Aannames (vastgesteld, al gebruikt, jaar van verwerking; Boska 5-12).
@@ -1475,6 +1475,7 @@ export function buildAangiftevoorstelHtml(yearsToInclude, classified, categoryBt
   .ak-meld { margin: 6px 0; padding: 6px 10px; background: #fff7ed; border: 1px solid #fdba74; border-radius: 6px; font-size: 11px; color: #9a3412; } .ak-meld ul { margin: 2px 0 0 16px; padding: 0; }
   .ak-r.in { background: #eff6ff; font-weight: 600; padding-left: 6px; padding-right: 6px; border-bottom: 1px solid #fff; }
   .ak-r.in.sub { padding-left: 22px; font-weight: 500; font-size: 11px; }
+  .cel-woord { font-size: 10px; font-weight: 400; color: #475569; white-space: nowrap; }
   .ak-sub2 { margin-top: 4px; font-size: 10.5px; font-weight: 600; color: #334155; font-style: italic; }
   .ak-noot { font-size: 10.5px; color: #334155; margin: 4px 0 0; }
   .ak-btw { margin-top: 10px; background: #f8fafc; border-radius: 6px; padding: 6px 10px; font-size: 12px; display: flex; justify-content: space-between; }
