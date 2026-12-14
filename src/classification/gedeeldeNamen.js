@@ -82,6 +82,36 @@ const _luisteraars = new Set();
 export function luisterNaarNamen(f) { _luisteraars.add(f); return () => _luisteraars.delete(f); }
 const meld = () => { for (const f of _luisteraars) f(_versie); };
 export const heeftGedeeldeNamen = () => !!_lijst;
+// V2R5 — melding Boska 14-12: bij het openen eerst andere cijfers en na een paar seconden (lijst/AI binnen) andere.
+// Wat de lijst of de AI voor een boeking opleverde, gaat mee in het dossier (gedeeldeUitkomsten) en geldt bij het
+// openen meteen; zo geeft een opgeslagen dossier altijd dezelfde uitkomst.
+let _opgeslagen = new Map();
+let _opgeslagenBron = null;
+let _opgeslagenVersie = 0;
+export function zetOpgeslagenUitkomsten(obj) {
+  if (obj === _opgeslagenBron) return _opgeslagenVersie;
+  _opgeslagenBron = obj;
+  const m = new Map();
+  for (const [k, v] of Object.entries(obj && typeof obj === "object" ? obj : {})) if (v && typeof v.categorie === "string") m.set(k, v);
+  const zelfde = m.size === _opgeslagen.size && [...m].every(([k, v]) => JSON.stringify(_opgeslagen.get(k)) === JSON.stringify(v));
+  _opgeslagen = m;
+  if (!zelfde) { _opgeslagenVersie++; UITKOMST.clear(); }
+  return _opgeslagenVersie;
+}
+// Uit de ingedeelde boekingen: de uitkomsten die nu gelden (nieuwe erbij, bestaande blijven), of null als er niets verandert.
+export function opgeslagenUitkomstenBij(classified, huidig) {
+  const uit = { ...(huidig && typeof huidig === "object" ? huidig : {}) };
+  let nieuw = false;
+  for (const tx of classified || []) {
+    const g = tx?.gedeeld;
+    if (!g?.ck || !g.categorie || tx.isMirror) continue;
+    const { ck, ...waarde } = g;
+    if (JSON.stringify(uit[ck]) === JSON.stringify(waarde)) continue;
+    if (uit[ck]) continue; // eerder opgeslagen blijft gelden
+    uit[ck] = waarde; nieuw = true;
+  }
+  return nieuw ? uit : null;
+}
 
 function meeste(cats) {
   let beste = null, n = 0, tot = 0;
@@ -92,13 +122,15 @@ const UITKOMST = new Map();
 // { categorie, zeker, aantal, totaal } of null. geldig(categorie) = bestaat die categorie in deze app/dit dossier?
 export function gedeeldeKeuze(tx, accountType, geldig0 = () => true) {
   const geldig = (c) => !NIET_DELEN.has(c) && geldig0(c);
-  if (!_lijst && !_ai.size) return null;
+  if (!_lijst && !_ai.size && !_opgeslagen.size) return null;
   const s = naamSleutel(String(tx?.counterparty || ""));
   if (!s) return null;
   const branche = getBranche() || "";
   const sl = `${s}|${teken(tx.amount)}|${namenSoort(accountType)}`;
   const ck = `${sl}|${branche}`;
   if (UITKOMST.has(ck)) return UITKOMST.get(ck);
+  const opg = _opgeslagen.get(ck);
+  if (opg && geldig(opg.categorie)) { const u = { ...opg, ck }; UITKOMST.set(ck, u); return u; }
   const rijen = _lijst?.get(sl);
   let uit = null;
   if (rijen && lijktOpBedrijf(tx, true)) {
@@ -121,6 +153,7 @@ export function gedeeldeKeuze(tx, accountType, geldig0 = () => true) {
     const a = _ai.get(ck);
     if (a && (a.zekerheid === "hoog" || a.zekerheid === "middel") && geldig(a.categorie) && !NOOIT_AI.test(a.categorie) && lijktOpBedrijf(tx, true)) uit = { categorie: a.categorie, zeker: false, ai: true, zekerheid: a.zekerheid, soortBedrijf: a.soortBedrijf };
   }
+  if (uit) uit = { ...uit, ck };
   if (UITKOMST.size > 50000) UITKOMST.clear();
   UITKOMST.set(ck, uit);
   return uit;

@@ -343,7 +343,9 @@ export function vindLeaseSignalen({ leaseSummary = [], leaseDetails = {}, classi
       const aanb = Number(sg.aanbetaling) || 0;
       if (aanb > 0 && sg.startdatum) {
         const start = new Date(sg.startdatum).getTime();
-        const binnen = (t) => Math.abs(t.date - start) <= 45 * 86400000 && Math.abs(-t.amount - aanb) <= aanb * 0.05;
+        // V2R6 — melding Boska 14-12: een betaling aan de Belastingdienst (of in een belastingcategorie) is nooit de aanbetaling.
+        const geenBelasting = (t) => !/^Belastingen/i.test(t.category || "") && !/belastingdienst/i.test(t.counterparty || "");
+        const binnen = (t) => Math.abs(t.date - start) <= 45 * 86400000 && Math.abs(-t.amount - aanb) <= aanb * 0.05 && geenBelasting(t);
         if (!txs.some(binnen)) {
           const kand = classified.find((t) => !t.isMirror && t.amount < 0 && !txs.includes(t) && t.accountType === "Zakelijk" && binnen(t))
             || classified.find((t) => !t.isMirror && t.amount < 0 && leaseTxIds.has(t.id) && !txs.includes(t) && binnen(t));
