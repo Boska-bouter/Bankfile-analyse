@@ -1,5 +1,6 @@
 import { fiscalTreatmentOf, GEDEELDE_HUUR_CATEGORIE, GEDEELDE_ENERGIE_CATEGORIE, GEDEELDE_GEMEENTELIJKE_KOSTEN_CATEGORIE } from "../classification/categories.js";
 import { effectiveZakelijkPercentage, rawBtw } from "./categorySplit.js";
+import { activaBtwBoekingen } from "./activaBtw.js";
 import { eur } from "../utils/amounts.js";
 
 // Winst uit onderneming (bruto) voor één jaar = Zakelijke inkomsten min BTW min de overige
@@ -172,6 +173,8 @@ export function computeYearlySummary(classified, year, categoryBtwRates, btwVerl
       else zakVariabel += Math.abs(bedrag);
     }
   }
+  // V2R7 — btw van handmatige bedrijfsmiddelen (tax/activaBtw.js) is voorbelasting.
+  if (!voorbelastingExcluded.includes("Zakelijk - apparatuur/machines")) for (const t of activaBtwBoekingen(year)) voorbelasting += t.btwBedrag;
   return {
     zakBruto, zakBtwTotaal, zakelijkeInkomsten, uitkeringenAanPrive, priUitgegeven,
     winst: zakBruto - zakBtwTotaal - renteAftrekbaar - leaseAutoWinstCorrectie, zakVast, zakVariabel, priVast, priVariabel,
@@ -251,7 +254,7 @@ export function computeBusinessAdvies(activeYear, summary, openOB, ibEstimate, p
 // "kosten"/"geen"-categorie met een ingesteld percentage in plaats van alleen "Huur (deels zakelijk)".
 export function computeYearlyOpenOB(classified, categoryBtwRates, btwVerlegd, voorbelastingExcluded, huurZakelijkPercentageStatus = null, categoryZakelijkPercentage = null, autoStatus = null, heeftLeaseAuto = false, energieZakelijkPercentageStatus = null, gemeentelijkeKostenZakelijkPercentageStatus = null) {
   const perQuarter = {};
-  for (const tx of classified) {
+  for (const tx of [...classified, ...activaBtwBoekingen()]) { // V2R7 — btw handmatige bedrijfsmiddelen
     if (tx.isMirror) continue;
     const [y, m] = tx.month.split("-");
     const year = Number(y);

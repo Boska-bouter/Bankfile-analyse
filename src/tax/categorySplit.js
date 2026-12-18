@@ -191,6 +191,8 @@ export function effectiveZakelijkPercentage(category, year, categoryZakelijkPerc
 // "kosten"-categorie (waar die kortsluiting toch nooit triggert) geeft dit exact hetzelfde
 // resultaat als computeBtw.
 export function rawBtw(tx, categoryBtwRates, btwVerlegd) {
+  // V2R7 — handmatig bedrijfsmiddel: opgegeven btw (tax/activaBtw.js).
+  if (tx.btwBedrag != null) return tx.amount < 0 ? -tx.btwBedrag : tx.btwBedrag;
   const effectiefVerlegd = tx.btwVerlegd != null ? tx.btwVerlegd : btwVerlegd;
   if (effectiefVerlegd && tx.category === "Zakelijke inkomsten") return 0;
   const rate = categoryBtwRates[tx.category];

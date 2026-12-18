@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { activaBtwSleutel } from "../tax/activaBtw.js";
 import { INCOME_TRANSFER_CATEGORIES } from "../classification/categories.js";
 import { computeQuarterlyBtwForYear } from "../tax/btw.js";
 import { computeYearlySummary, computeYearlyOpenOB } from "../tax/yearlySummary.js";
@@ -51,24 +52,24 @@ export function useJaarBerekening(p) {
             autoStatus, activeYear
           ), computeBtwPrivegebruikAuto(activeYear, { leaseSummary, leaseDetails, autoActivaDetails, autoWizardStatus, autoStatus, classified, categoryBtwRates: effectiveCategoryBtwRates, btwVerlegd, rechtsvorm }))
         : null,
-    [leaseSummary, leaseDetails, activeYear, classified, rechtsvorm, effectiveCategoryBtwRates, btwVerlegd, autoActivaDetails, autoWizardStatus, autoStatus]
+    [leaseSummary, leaseDetails, activeYear, classified, rechtsvorm, effectiveCategoryBtwRates, btwVerlegd, autoActivaDetails, autoWizardStatus, autoStatus, activaBtwSleutel()]
   );
   // "Huur (deels zakelijk)" — null zolang er dit jaar geen enkele transactie in deze categorie
   // voorkomt (verreweg de meeste dossiers), dus zonder enige invloed op de winst/voorbelasting
   // hieronder in dat (huidige) geval.
   const gedeeldeHuurForActiveYear = useMemo(
     () => (activeYear ? computeGedeeldeHuurVoorJaar(classified, activeYear, huurZakelijkPercentageStatus, effectiveCategoryBtwRates, btwVerlegd) : null),
-    [classified, activeYear, huurZakelijkPercentageStatus, effectiveCategoryBtwRates, btwVerlegd]
+    [classified, activeYear, huurZakelijkPercentageStatus, effectiveCategoryBtwRates, btwVerlegd, activaBtwSleutel()]
   );
   // v291 — zelfde constructie, nu ook voor "Energie-water (deels zakelijk)"/"Gemeentelijke kosten
   // (deels zakelijk)" (zie tax/gedeeldeHuur.js).
   const gedeeldeEnergieForActiveYear = useMemo(
     () => (activeYear ? computeGedeeldeEnergieVoorJaar(classified, activeYear, energieZakelijkPercentageStatus, effectiveCategoryBtwRates, btwVerlegd) : null),
-    [classified, activeYear, energieZakelijkPercentageStatus, effectiveCategoryBtwRates, btwVerlegd]
+    [classified, activeYear, energieZakelijkPercentageStatus, effectiveCategoryBtwRates, btwVerlegd, activaBtwSleutel()]
   );
   const gedeeldeGemeentelijkeKostenForActiveYear = useMemo(
     () => (activeYear ? computeGedeeldeGemeentelijkeKostenVoorJaar(classified, activeYear, gemeentelijkeKostenZakelijkPercentageStatus, effectiveCategoryBtwRates, btwVerlegd) : null),
-    [classified, activeYear, gemeentelijkeKostenZakelijkPercentageStatus, effectiveCategoryBtwRates, btwVerlegd]
+    [classified, activeYear, gemeentelijkeKostenZakelijkPercentageStatus, effectiveCategoryBtwRates, btwVerlegd, activaBtwSleutel()]
   );
   // Kilometervergoeding voor een privéauto die zakelijk gebruikt wordt (autoStatus "prive")
   // — zie tax/kmVergoeding.js. Zelfde rechtsvorm-beperking als leaseAutoKostenForActiveYear
@@ -88,7 +89,7 @@ export function useJaarBerekening(p) {
   // kaart mee in de winst — zelfde bedrag als in het BV-rapport (computeBvWinstInvoer in aangiftevoorstel-bv.js).
   const bvLeaseAutoWinstCorrectieActiveYear = useMemo(
     () => (activeYear && rechtsvorm === "bv" ? computeBvWinstInvoer(activeYear, classified, effectiveCategoryBtwRates, btwVerlegd, loanSummary, loanDetails, leaseSummary, leaseDetails, activaDetails, {}).leaseAutoWinstCorrectie : 0),
-    [activeYear, rechtsvorm, classified, effectiveCategoryBtwRates, btwVerlegd, loanSummary, loanDetails, leaseSummary, leaseDetails, activaDetails]
+    [activeYear, rechtsvorm, classified, effectiveCategoryBtwRates, btwVerlegd, loanSummary, loanDetails, leaseSummary, leaseDetails, activaDetails, activaBtwSleutel()]
   );
   const winstCorrectieActiveYear =
     (leaseAutoKostenForActiveYear?.winstCorrectie || 0) - (gedeeldeHuurForActiveYear?.nietAftrekbaarBedrag || 0) -
@@ -110,11 +111,11 @@ export function useJaarBerekening(p) {
   ].filter((d) => d && Math.abs(d.bedrag) >= 0.5);
   const yearlySummary = useMemo(
     () => (activeYear ? computeYearlySummary(classified, activeYear, effectiveCategoryBtwRates, btwVerlegd, fixedCategories, INCOME_TRANSFER_CATEGORIES, voorbelastingExcluded, renteAftrekbaarActiveYear, winstCorrectieActiveYear, categoryZakelijkPercentageEff, autoStatus, heeftLeaseAutoDossierBreed) : null),
-    [classified, activeYear, effectiveCategoryBtwRates, btwVerlegd, fixedCategories, voorbelastingExcluded, renteAftrekbaarActiveYear, winstCorrectieActiveYear, categoryZakelijkPercentageEff, autoStatus, heeftLeaseAutoDossierBreed]
+    [classified, activeYear, effectiveCategoryBtwRates, btwVerlegd, fixedCategories, voorbelastingExcluded, renteAftrekbaarActiveYear, winstCorrectieActiveYear, categoryZakelijkPercentageEff, autoStatus, heeftLeaseAutoDossierBreed, activaBtwSleutel()]
   );
   const yearlyOpenOB = useMemo(
     () => computeYearlyOpenOB(classified, effectiveCategoryBtwRates, btwVerlegd, voorbelastingExcluded, huurZakelijkPercentageStatus, categoryZakelijkPercentageEff, autoStatus, heeftLeaseAutoDossierBreed, energieZakelijkPercentageStatus, gemeentelijkeKostenZakelijkPercentageStatus),
-    [classified, effectiveCategoryBtwRates, btwVerlegd, voorbelastingExcluded, kwartaalStatus, huurZakelijkPercentageStatus, categoryZakelijkPercentageEff, autoStatus, heeftLeaseAutoDossierBreed, energieZakelijkPercentageStatus, gemeentelijkeKostenZakelijkPercentageStatus]
+    [classified, effectiveCategoryBtwRates, btwVerlegd, voorbelastingExcluded, kwartaalStatus, huurZakelijkPercentageStatus, categoryZakelijkPercentageEff, autoStatus, heeftLeaseAutoDossierBreed, energieZakelijkPercentageStatus, gemeentelijkeKostenZakelijkPercentageStatus, activaBtwSleutel()]
   );
   const ibEstimate = useMemo(
     () => (yearlySummary ? estimateIncomeTax(yearlySummary.winst, activeYear) : { belasting: 0, geëxtrapoleerd: false }),

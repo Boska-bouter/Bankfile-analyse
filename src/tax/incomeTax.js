@@ -432,7 +432,10 @@ function heffingskortingenVoor(winst, belastbaarInkomen, year) {
     const biNa = Math.max(0, bi - gAftrek - getPersoonsgebondenAftrek(year));
     algemeneHeffingskorting = computeAlgemeneHeffingskorting(biNa, year);
     // V1R1 — stakingswinst telt niet als arbeidsinkomen (art. 8.11 Wet IB 2001).
-    arbeidskorting = computeArbeidskorting(Math.max(0, winst - getStakingswinstNetto(year)), year);
+    // V2R2 — alleen bij staking ("helemaal gestaakt of verkocht": ja). Bij "nee" telt de verkoopprijs als gewone winst,
+    // ook voor de arbeidskorting (proefaangifte OLA 9-12: arbeidskorting over de hele winst).
+    const stakingAfTrekken = getStakingKeuze(year).gestaakt === "ja" ? getStakingswinstNetto(year) : 0;
+    arbeidskorting = computeArbeidskorting(Math.max(0, winst - stakingAfTrekken), year);
   }
   const werkelijk = Number(_overrides?.[year]?.werkelijkeHeffingskorting);
   const heeftWerkelijk = _overrides?.[year]?.werkelijkeHeffingskorting != null && _overrides?.[year]?.werkelijkeHeffingskorting !== "" && Number.isFinite(werkelijk) && werkelijk >= 0;

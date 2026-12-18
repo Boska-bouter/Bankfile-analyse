@@ -1,5 +1,6 @@
 import { CATEGORY_ORDER, fiscalTreatmentOf, GEDEELDE_HUUR_CATEGORIE, GEDEELDE_ENERGIE_CATEGORIE, GEDEELDE_GEMEENTELIJKE_KOSTEN_CATEGORIE, TELECOM_SPLITSING } from "../classification/categories.js";
 import { effectiveZakelijkPercentage, rawBtw, btwBijTeruggave } from "./categorySplit.js";
+import { activaBtwBoekingen } from "./activaBtw.js";
 
 // Standaard BTW-percentage per categorie — het bedrag op de bank is altijd inclusief BTW.
 // Standaard 21%, met een vaste lijst uitzonderingen op 0%.
@@ -121,8 +122,15 @@ export function mergeBtwRates(saved, savedVersion, migrateLegacyCategoryName) {
 }
 
 // Rekent de BTW uit een inclusief-BTW-bedrag: bedrag - bedrag / (1 + tarief).
+// V2R7 — btw van handmatige bedrijfsmiddelen (tax/activaBtw.js) doet mee in de btw-berekeningen.
+export function metActivaBtw(classified, year = null) {
+  const extra = activaBtwBoekingen(year);
+  return extra.length ? [...classified, ...extra] : classified;
+}
+
 export function computeBtw(tx, categoryBtwRates, btwVerlegd) {
   if (fiscalTreatmentOf(tx.category) === "geen") return 0;
+  if (tx.btwBedrag != null) return tx.amount < 0 ? -tx.btwBedrag : tx.btwBedrag; // V2R7 — tax/activaBtw.js
   const effectiefVerlegd = tx.btwVerlegd != null ? tx.btwVerlegd : btwVerlegd;
   if (effectiefVerlegd && tx.category === "Zakelijke inkomsten") return 0;
   const rate = categoryBtwRates[tx.category];
@@ -157,7 +165,7 @@ const BTW_AANGIFTE_NIET_RELEVANT = [
 // kosten (deels zakelijk)" (zie tax/gedeeldeHuur.js) — ook hier optioneel, ontbrekend = 100%.
 export function computeQuarterlyBtwForYear(classified, year, categoryBtwRates, btwVerlegd, voorbelastingExcluded, periodeQuarterOverrides = {}, huurZakelijkPercentageStatus = null, categoryZakelijkPercentage = null, autoStatus = null, heeftLeaseAuto = false, energieZakelijkPercentageStatus = null, gemeentelijkeKostenZakelijkPercentageStatus = null, btwPrivegebruikAuto = null) {
   const map = {};
-  for (const tx of classified) {
+  for (const tx of metActivaBtw(classified, year)) {
     if (tx.isMirror) continue;
     const behandeling = fiscalTreatmentOf(tx.category);
     // "omzet"/"financiering" doen niet mee aan de generieke splitsing (altijd 100). Voor "kosten"/
@@ -264,7 +272,7 @@ export function computeQuarterlyBtwForYear(classified, year, categoryBtwRates, b
 // buiten deze pop-up-uitsplitsing te blijven).
 export function computeQuarterlyCostBreakdown(classified, year, categoryBtwRates, btwVerlegd, voorbelastingExcluded, periodeQuarterOverrides = {}, categoryZakelijkPercentage = null, autoStatus = null, heeftLeaseAuto = false) {
   const map = {}; // "2023-Q2" -> { categorie -> { bruto, btw } }
-  for (const tx of classified) {
+  for (const tx of metActivaBtw(classified, year)) {
     if (tx.isMirror) continue;
     const override = periodeQuarterOverrides[tx.id];
     let y, kwartaal;
@@ -305,7 +313,7 @@ export function computeQuarterlyCostBreakdown(classified, year, categoryBtwRates
 // — voor de pop-ups bij "Voorbelasting" en "Zakelijk totaal (netto)" in het meerjarenoverzicht.
 export function computeYearlyCostBreakdown(classified, year, categoryBtwRates, btwVerlegd, voorbelastingExcluded, categoryZakelijkPercentage = null, autoStatus = null, heeftLeaseAuto = false) {
   const cats = {};
-  for (const tx of classified) {
+  for (const tx of metActivaBtw(classified, year)) {
     if (tx.isMirror || tx.year !== year) continue;
     const behandeling = fiscalTreatmentOf(tx.category);
     if (behandeling === "omzet" || BTW_AANGIFTE_NIET_RELEVANT.includes(tx.category)) continue;
