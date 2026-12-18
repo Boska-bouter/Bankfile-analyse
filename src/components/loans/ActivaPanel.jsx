@@ -12,7 +12,7 @@ function isCompleteActivaDetails(details) {
   return !!(details && details.aanschafwaarde && details.aanschafdatum && details.afschrijvingstermijnJaren);
 }
 
-export default function ActivaPanel({ defaultOpen = false, activaSummary, activaDetails, activeYear, onOpenModal, onMarkUnknown, onUnmarkUnknown, onOpenHelp, onAddManual, onRemove, onRequestChange, onImportList }) {
+export default function ActivaPanel({ defaultOpen = false, activaSummary, activaDetails, activeYear, onOpenModal, onMarkUnknown, onUnmarkUnknown, onOpenHelp, onAddManual, onRemove, onRequestChange, onImportList, inclBtw = [], onZetExcl }) {
   const [open, setOpen] = useState(!!defaultOpen);
   const [lijstOpen, setLijstOpen] = useState(false);
   const sectionRef = useOpenOnJump(setOpen);
@@ -87,6 +87,12 @@ export default function ActivaPanel({ defaultOpen = false, activaSummary, activa
                       </>
                     )}
                   </div>
+                  {(() => { const ib = (inclBtw || []).find((x) => x.key === activum.key); return ib && (
+                    <p className="mt-2 text-xs rounded-lg bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-amber-900">
+                      Aanschafwaarde {eur(ib.incl)} is het bankbedrag inclusief {eur(ib.btw)} btw.{" "}
+                      {onZetExcl && <button onClick={() => onZetExcl(activum.key, ib.excl)} className="font-semibold underline">{eur(ib.excl)} excl. btw invullen</button>}
+                    </p>
+                  ); })()}
                   {isOnbekend ? (
                     <p className="mt-2 text-xs text-slate-400">Gegevens onbekend — deze afschrijving wordt niet berekend.</p>
                   ) : afschrijvingDitJaar ? (

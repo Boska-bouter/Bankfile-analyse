@@ -3,12 +3,20 @@ import { useMemo, useState } from "react";
 import { X } from "lucide-react";
 import { computeAfschrijvingSchema } from "../../tax/activa.js";
 import { eur } from "../../utils/amounts.js";
+import { btwUitBedrag } from "../../tax/activaBtw.js";
 
 import { KNOP_PRIMAIR, KNOP_SECUNDAIR } from "../../components/ui/stijl.js";
-export default function ActivaDetailsModal({ activum, details, onSave, onClose }) {
+export default function ActivaDetailsModal({ activum, details, btwTarief = 0, kor = false, onSave, onClose }) {
+  // V2R7 — Boska 18-12: aanschafwaarde is excl. btw. Bankaankoop: btw uit het bankbedrag (categorietarief, voorbelasting).
+  const bank = !activum.handmatig;
+  const incl = Math.abs(activum.tx.amount);
+  const bankBtw = bank ? btwUitBedrag(incl, btwTarief) : 0;
+  const excl = Math.round((incl - bankBtw) * 100) / 100;
+  const kwartaal = `Q${Math.ceil((activum.tx.date.getMonth() + 1) / 3)} ${activum.tx.date.getFullYear()}`;
   const [form, setForm] = useState({
     naam: details?.naam ?? activum.naam,
-    aanschafwaarde: details?.aanschafwaarde ?? Math.abs(activum.tx.amount),
+    aanschafwaarde: details?.aanschafwaarde ?? (bank ? excl : ""),
+    btw: details?.btw ?? "",
     aanschafdatum: details?.aanschafdatum ?? activum.tx.date.toISOString().slice(0, 10),
     afschrijvingstermijnJaren: details?.afschrijvingstermijnJaren ?? "",
     restwaarde: details?.restwaarde ?? "",
@@ -30,6 +38,7 @@ export default function ActivaDetailsModal({ activum, details, onSave, onClose }
       aanschafdatum: form.aanschafdatum || null,
       afschrijvingstermijnJaren: n(form.afschrijvingstermijnJaren),
       restwaarde: n(form.restwaarde),
+      ...(bank ? {} : { btw: n(form.btw) }),
       kiaStatus: form.kiaStatus || null,
       staat: form.staat || null,
     });
@@ -63,9 +72,30 @@ export default function ActivaDetailsModal({ activum, details, onSave, onClose }
               datumveld (Aanschafdatum) hierin buiten zijn kolom en over het veld ernaast heen. */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="text-sm">
-              <span className="block text-xs font-medium text-slate-600 mb-1">Aanschafwaarde</span>
+              <span className="block text-xs font-medium text-slate-600 mb-1">Aanschafwaarde excl. btw</span>
               <input type="number" min="0" step="0.01" value={form.aanschafwaarde} onChange={set("aanschafwaarde")} className="w-full rounded-lg border border-slate-300 px-2 py-1.5" />
+              {bank && bankBtw >= 0.5 && (
+                <span className="block text-xs text-slate-500 mt-1">Bankbedrag {eur(incl)}, waarvan btw {eur(bankBtw)} ({btwTarief}%). De btw is voorbelasting in {kwartaal}.</span>
+              )}
+              {bank && bankBtw >= 0.5 && Math.abs(Number(form.aanschafwaarde) - incl) <= 0.01 && (
+                <span className="block mt-1.5 rounded-lg bg-amber-50 border border-amber-200 px-2 py-1.5 text-xs text-amber-900">
+                  Dit is het bankbedrag inclusief btw.{" "}
+                  <button type="button" onClick={() => setForm((prev) => ({ ...prev, aanschafwaarde: excl }))} className="font-semibold underline">{eur(excl)} invullen</button>
+                </span>
+              )}
             </label>
+            {!bank && !kor && (
+              <label className="text-sm">
+                <span className="block text-xs font-medium text-slate-600 mb-1">Betaalde btw</span>
+                <input type="number" min="0" step="0.01" value={form.btw} onChange={set("btw")} placeholder="0,00" className="w-full rounded-lg border border-slate-300 px-2 py-1.5" />
+                {Number(form.aanschafwaarde) > 0 && (
+                  <span className="block text-xs text-slate-500 mt-1">
+                    Voorbelasting in het kwartaal van aanschaf.{" "}
+                    <button type="button" onClick={() => setForm((prev) => ({ ...prev, btw: Math.round(Number(prev.aanschafwaarde) * 21) / 100 }))} className="font-semibold text-teal-700 underline">21% invullen ({eur(Math.round(Number(form.aanschafwaarde) * 21) / 100)})</button>
+                  </span>
+                )}
+              </label>
+            )}
             <label className="text-sm">
               <span className="block text-xs font-medium text-slate-600 mb-1">Aanschafdatum</span>
               <DatumVeld  value={form.aanschafdatum} onChange={set("aanschafdatum")} className="w-full rounded-lg border border-slate-300 px-2 py-1.5" />

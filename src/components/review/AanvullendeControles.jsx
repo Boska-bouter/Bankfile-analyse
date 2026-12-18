@@ -207,11 +207,25 @@ function DubbelItem({ d, onBevestig, onVerwijderDubbel }) {
     </div>
   );
 }
-function ExtraControles({ data, onBevestig, onVerplaats, onOpenLease, onVerwijderDubbel }) {
+function ExtraControles({ data, onBevestig, onVerplaats, onOpenLease, onVerwijderDubbel, onActivaExcl }) {
   const uitOmzet = data.uitgavenAlsOmzet || [], dubbel = data.dubbeleBetalingen || [], lease = data.leaseSignalen || [], btw = data.btwSchuld;
-  if (!uitOmzet.length && !dubbel.length && !lease.length && !btw) return null;
+  const inclBtw = data.activaInclBtw || [];
+  if (!uitOmzet.length && !dubbel.length && !lease.length && !btw && !inclBtw.length) return null;
   return (
     <>
+      {inclBtw.length > 0 && (
+        <div>
+          <h4 className="font-semibold text-slate-800 mb-1.5">Aanschafwaarde inclusief btw</h4>
+          {inclBtw.map((a) => (
+            <div key={a.key} className="rounded-lg bg-white border border-slate-100 p-3 mb-2">
+              <p><strong>{a.naam}</strong> ({dat(a.datum)}): aanschafwaarde {eur(a.incl)} is het bankbedrag inclusief {eur(a.btw)} btw. Die btw is al voorbelasting.</p>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {onActivaExcl && <Knop primair onClick={() => onActivaExcl(a.key, a.excl)}>{eur(a.excl)} excl. btw invullen</Knop>}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
       {uitOmzet.length > 0 && (
         <div>
           <h4 className="font-semibold text-slate-800 mb-1.5">Uitgaven geboekt als omzet</h4>
@@ -268,14 +282,14 @@ function ExtraControles({ data, onBevestig, onVerplaats, onOpenLease, onVerwijde
   );
 }
 
-export default function AanvullendeControles({ data, onBevestig, onBevestigAlles, onToepassenTerugkerend, onToepassenTerugkerendAlle, onVerplaatsBijschrijvingen, onFactuurjaar, onFactuurjaarBoeking, onKostenVorigJaar, onOpenLease, onVerwijderDubbel }) {
+export default function AanvullendeControles({ data, onBevestig, onBevestigAlles, onToepassenTerugkerend, onToepassenTerugkerendAlle, onVerplaatsBijschrijvingen, onFactuurjaar, onFactuurjaarBoeking, onKostenVorigJaar, onOpenLease, onVerwijderDubbel, onActivaExcl }) {
   const [openOverride, setOpenOverride] = useState(null);
   if (!data) return null;
   const { dekking, terugkerend, sprongen } = data;
   const kostenIn = data.kostenIn || [];
   // 15V7: jaarverschillen (sprongen) zijn "inzicht" en tellen niet mee als punt om te bekijken.
   const totaal = (dekking.aantalVerdacht > 0 ? 1 : 0) + terugkerend.length + kostenIn.length + (data.grooteTeruggaven || []).length
-    + (data.uitgavenAlsOmzet || []).length + (data.dubbeleBetalingen || []).length + (data.leaseSignalen || []).length + (data.btwSchuld ? 1 : 0);
+    + (data.uitgavenAlsOmzet || []).length + (data.dubbeleBetalingen || []).length + (data.leaseSignalen || []).length + (data.btwSchuld ? 1 : 0) + (data.activaInclBtw || []).length;
   const gatenAlleen = !!data.gatenAlleen;
   const open = openOverride === null ? totaal > 0 : openOverride;
   const inzichtTekst = sprongen.length > 0 ? ` · inzicht: ${sprongen.length}` : "";
@@ -328,7 +342,7 @@ export default function AanvullendeControles({ data, onBevestig, onBevestigAlles
             <p className="text-xs text-slate-400">Groen = transacties · grijs = geen mutaties (saldo klopt) · amber = controleren · licht = buiten de geladen periode</p>
           </div>
 
-          <ExtraControles data={data} onBevestig={onBevestig} onVerplaats={onVerplaatsBijschrijvingen} onOpenLease={onOpenLease} onVerwijderDubbel={onVerwijderDubbel} />
+          <ExtraControles data={data} onBevestig={onBevestig} onVerplaats={onVerplaatsBijschrijvingen} onOpenLease={onOpenLease} onVerwijderDubbel={onVerwijderDubbel} onActivaExcl={onActivaExcl} />
 
           <FactuurjaarBlok overzicht={data.factuurjaar} uit={data.factuurjaarUit} onFactuurjaar={onFactuurjaar} onFactuurjaarBoeking={onFactuurjaarBoeking} />
 

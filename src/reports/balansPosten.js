@@ -2,6 +2,7 @@
 // lease is een activum, daartegenover staat de leaseschuld). Boekwaarde op 1-1 en 31-12 per bedrijfsmiddel en
 // het openstaande saldo van de financiële lease uit hetzelfde aflosschema als de renteaftrek.
 import { boekwaardeBijOverdracht, computeAfschrijvingPerJaar, computeActivaSummary, naOverdracht } from "../tax/activa.js";
+import { handmatigeBtw } from "../tax/activaBtw.js";
 import { buildLeaseActivumFromSegment, groupSegmentenOpKenteken } from "../tax/autoBijtelling.js";
 import { buildKoopActivum } from "../tax/autoActiva.js";
 import { computeFinancialLeaseAmortizationMultiSegment } from "../tax/loanAmortization.js";
@@ -94,7 +95,8 @@ export function balansPostenVoorJaar({ classified, year, accountTypeByFile, leas
     if (!d || d.onbekend || !d.aanschafwaarde || !d.aanschafdatum || !d.afschrijvingstermijnJaren) continue;
     tel(overig, beginEind(d, year, true), d);
     telInApp(d);
-    if (a.handmatig && new Date(d.aanschafdatum).getFullYear() === year && !naOverdracht(year)) { inbrengActiva += Number(d.aanschafwaarde) || 0; inbrengItems.push({ naam: d.naam || a.naam, bedrag: Number(d.aanschafwaarde) || 0 }); }
+    // V2R7 — de betaalde btw (voorbelasting) is ook inbreng, ook in het verkoopjaar.
+    if (a.handmatig && new Date(d.aanschafdatum).getFullYear() === year) { const b = (naOverdracht(year) ? 0 : Number(d.aanschafwaarde) || 0) + handmatigeBtw(d); if (b) { inbrengActiva += b; inbrengItems.push({ naam: d.naam || a.naam, bedrag: b }); } }
   }
   if (autoWizardStatus?.soort === "koop" && autoActivaDetails) {
     const activum = buildKoopActivum(autoActivaDetails);

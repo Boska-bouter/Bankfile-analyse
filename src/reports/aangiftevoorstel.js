@@ -1,4 +1,5 @@
 import { fiscalTreatmentOf } from "../classification/categories.js";
+import { activaBtwBoekingen } from "../tax/activaBtw.js";
 import { factuurjaarRegel } from "../classification/factuurjaar.js";
 import { computeQuarterlyBtwForYear, computeBtw } from "../tax/btw.js";
 import { computeYearlySummary } from "../tax/yearlySummary.js";
@@ -817,7 +818,9 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
     // De rubrieken tellen een kostencategorie met per saldo een teruggave (bijv. een verzekeringsuitkering) als kosten; de
     // correctieregel zet dat recht. Zonder die correctie werd het privé-deel van gemengde kosten te laag (verschil € 3.206).
     const kostenViaBank = kostenTotaal - correctie + autoOnttrekking - nietViaBank - priveBetaald;
-    const gemengdPrive = Math.max(0, bankKostenBruto - (voorbelastingJaar - btwPriveBetaald) - kostenViaBank);
+    // V2R7 — btw van handmatige bedrijfsmiddelen zit in de voorbelasting maar niet in de bankkosten.
+    const activaBtwJaar = activaBtwBoekingen(year).reduce((a, t) => a + t.btwBedrag, 0);
+    const gemengdPrive = Math.max(0, bankKostenBruto - (voorbelastingJaar - btwPriveBetaald - activaBtwJaar) - kostenViaBank);
     const p2 = (f) => ({ begin: f("begin"), eind: f("eind") });
     const bank = p2((k) => R(saldi[k]));
     const sparen = p2((k) => R(bp.sparen[k])), auto = p2((k) => R(bp.auto[k])), overig = p2((k) => R(bp.overig[k])), lease = p2((k) => R(bp.leaseschuld[k]));
