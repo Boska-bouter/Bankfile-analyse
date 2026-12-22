@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ChevronDown, ChevronRight, AlertCircle, Check } from "lucide-react";
 import { CATEGORY_COLOR, displayCategory, keuzeLabel, mainCategoryOf, hoofdKleur } from "../../classification/categories.js";
 import CategorieSelect from "../shared/CategorieSelect.jsx";
+import TochKnop from "../shared/TochKnop.jsx";
 import { Lock } from "lucide-react";
 import { eur } from "../../utils/amounts.js";
 import HelpHint from "../shared/HelpHint.jsx";
@@ -135,8 +136,12 @@ export default function ClassificationConfidencePanel({ classified, jaar = null,
                     <p className="text-[11px] text-slate-400">{tx.confidence.label}{tx.kleinBedrag ? " · klein bedrag, telt niet als open punt" : ""}</p>
                   </div>
                   {onRequestChange && !(tx.transferLocked && !tx.transferAanpasbaar) ? (
+                    <TochKnop tx={tx} onKies={onRequestChange} />
+                  ) : null}
+                  {onRequestChange && !(tx.transferLocked && !tx.transferAanpasbaar) ? (
                     <CategorieSelect
                       value={tx.category}
+                      rekening={tx.accountType || null}
                       onChange={(v) => onRequestChange(tx, { category: v, type: tx.type })}
                       className={`shrink-0 max-w-[14rem] rounded-md px-1.5 py-1 text-[11px] font-medium border-0 focus:outline-none focus:ring-2 focus:ring-emerald-500 ${hoofdKleur(mainCategoryOf(tx.category))}`}
                     />

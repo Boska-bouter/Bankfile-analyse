@@ -70,7 +70,7 @@ export default function MultiYearOverview({
     // computeBusinessAdvies, anders verdwijnt dit bedrag zodra priUitgegeven > 0 is.
     const effectievePriveUitgegeven =
       (summary.priUitgegeven > 0 ? summary.priUitgegeven : summary.uitkeringenAanPrive) + (summary.persoonlijkVanZakelijkeRekening || 0);
-    const verschil = summary.winst - effectievePriveUitgegeven - (korRegeling ? 0 : openOB) - ibBelastingEffectief;
+    const verschil = (summary.winstWv ?? summary.winst) - effectievePriveUitgegeven - (korRegeling ? 0 : openOB) - ibBelastingEffectief;
     return { summary, openOB, ibEstimate, zvwEstimate, ibGedaan, zvwGedaan, priUitgegevenIsAanname, effectievePriveUitgegeven, verschil };
   };
 
@@ -155,7 +155,7 @@ export default function MultiYearOverview({
                     <td className="py-2 pr-3 font-medium">{year}</td>
                     <td className="py-2 px-3 text-right font-mono text-emerald-700 whitespace-nowrap">{eurTight(summary.zakelijkeInkomsten)}</td>
                     <td className="py-2 px-3 text-right font-mono text-slate-500 whitespace-nowrap">-{eurTight(summary.verschuldigdBtw)}</td>
-                    <td className="py-2 px-3 text-right font-mono font-medium whitespace-nowrap">{eurTight(summary.zakelijkeInkomstenNetto)}</td>
+                    <td className="py-2 px-3 text-right font-mono font-medium whitespace-nowrap">{eurTight(summary.zakelijkeInkomstenNetto)}{Math.abs(summary.verkoopOnderneming || 0) >= 0.5 && <div className="text-[10px] font-normal text-slate-500">waarvan verkoop onderneming {eurTight(summary.verkoopOnderneming)}</div>}</td>
                     <td className="py-2 px-3 text-right font-mono text-rose-700 whitespace-nowrap">-{eurTight(kostenTotaalByYear?.[year] ?? summary.zakelijkeKostenNetto)}</td>
                     <td className="py-2 px-3 text-right font-mono text-slate-500 whitespace-nowrap">
                       <button
@@ -166,7 +166,7 @@ export default function MultiYearOverview({
                         {eurTight(summary.voorbelasting)}
                       </button>
                     </td>
-                    <td className="py-2 px-3 text-right font-mono font-medium whitespace-nowrap">{eurTight(summary.winst)}</td>
+                    <td className="py-2 px-3 text-right font-mono font-medium whitespace-nowrap">{eurTight(summary.winstWv ?? summary.winst)}</td>
                     <td className="py-2 px-3 text-right font-mono text-slate-600 whitespace-nowrap">{eurTight(summary.uitkeringenAanPrive)}</td>
                     <td className="py-2 px-3 text-right font-mono text-rose-700 whitespace-nowrap">
                       {eurTight(effectievePriveUitgegeven)}{priUitgegevenIsAanname ? "*" : ""}

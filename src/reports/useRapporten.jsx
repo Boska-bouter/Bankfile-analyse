@@ -109,11 +109,13 @@ export function useRapporten({
       const ibVoor = ib?.belasting || 0;
       const hkToegepast = Math.min(hk, ibVoor);
       delen.push({ label: "IB vóór heffingskorting", bedrag: ibVoor });
-      delen.push({ label: "Heffingskorting", bedrag: -hkToegepast, aftrek: true });
+      // V2R8 — negatieve korting (korting zit al in de loonheffing, door de winst wordt die lager): komt bij de IB.
+      delen.push(hk < -0.5 ? { label: "Heffingskorting lager door de winst", bedrag: -hk, bij: true } : { label: "Heffingskorting", bedrag: -hkToegepast, aftrek: true });
       delen.push({ label: "IB te betalen", bedrag: ibVoor - hkToegepast, telt: true, sub: true });
       delen.push({ label: "Zvw-bijdrage", bedrag: zvw?.bijdrage || 0, telt: true });
       const u = computeBelastbareWinstUitsplitsing(s.winst, y, bedragAftrek, starters);
       aftrekken = [
+        ...(s.kia > 0 ? [{ label: "Investeringsaftrek (KIA)", bedrag: s.kia }] : []), // V3R3 — controle 2.5
         { label: "Zelfstandigenaftrek", bedrag: aftrek?.zelfstandigenaftrekBedrag || 0 },
         ...(aftrek?.startersaftrekBedrag > 0 ? [{ label: "Startersaftrek", bedrag: aftrek.startersaftrekBedrag }] : []),
         ...(aftrek?.stakingsaftrekBedrag > 0 ? [{ label: "Stakingsaftrek", bedrag: aftrek.stakingsaftrekBedrag }] : []),
@@ -123,7 +125,7 @@ export function useRapporten({
       if (hk > ibVoor + 0.005) hkNoot = { totaal: hk, vervalt: hk - ibVoor };
     }
     const totaal = delen.filter((d) => d.telt || rechtsvorm === "bv").reduce((a, d) => a + d.bedrag, 0);
-    return { jaar: y, periode: yearPeriod[y]?.label, omzetNetto: s.zakelijkeInkomstenNetto, winst: s.winst, aftrekken, belastbaar, hkNoot, belasting: { delen, totaal, btw: btwSaldo } };
+    return { jaar: y, periode: yearPeriod[y]?.label, omzetNetto: s.zakelijkeInkomstenNetto - (s.verkoopOnderneming || 0), winst: s.winstWv ?? s.winst, aftrekken, belastbaar, hkNoot, belasting: { delen, totaal, btw: btwSaldo } };
   };
   const [onderbouwingKeuze, setOnderbouwingKeuze] = useState(null);
   const [onderbouwingHtml, setOnderbouwingHtml] = useState(null);

@@ -18,6 +18,7 @@ import { computeChecklistLikeDataForYear } from "../tax/checklist.js";
 import { classifyContinuityGap } from "../importers/transactions.js";
 import { computeActivaSummary, computeActivaAfschrijvingForYear, computeInvesteringenForYear } from "../tax/activa.js";
 import { computeMogelijkeKia } from "../tax/incomeTax.js";
+import { kiaVoorJaar } from "../tax/kia.js";
 import { computeLoanRenteForYear, computeLeaseRenteForYear } from "../tax/loanAmortization.js";
 import { computeOnbetaaldGedeelteKoop, computeFinancialLeaseRate } from "../tax/financialLease.js";
 import { computeLeaseAutoKostenVoorJaar, computeLeaseInvesteringenForYear, MINIMALE_AFSCHRIJVINGSTERMIJN_AUTO_JAREN } from "../tax/autoBijtelling.js";
@@ -180,7 +181,12 @@ function buildYearSectionBv(
     onvolledig: activaInvesteringenForYear.onvolledig + leaseInvesteringenForYear.onvolledig,
   };
   const mogelijkeKia = investeringenForYear.totaalInvestering > 0 ? computeMogelijkeKia(investeringenForYear.totaalInvestering, year) : 0;
-  const winstNaKia = summary.winst - mogelijkeKia;
+  // V3R3 — controle 2.5: KIA over bedrijfsmiddelen met "Ja" zit al in summary.winst (Vpb-grondslag); winstWv = resultaat.
+  const kiaInfo = kiaVoorJaar(year);
+  const kiaExtraOpen = Math.max(0, kiaInfo.kiaAlsOpenJa - kiaInfo.kiaJa);
+  void mogelijkeKia;
+  const winstWv = summary.winstWv ?? summary.winst;
+  const winstNaKia = summary.winst - kiaExtraOpen;
   const vpbEstimateNaKia = estimateVpb(winstNaKia, year);
 
   // DGA-salaris en dividend van dit jaar — voor de gebruikelijk-looncheck en de box 2-schatting.
@@ -197,7 +203,7 @@ function buildYearSectionBv(
   const gebruikelijkLoon = checkGebruikelijkLoon(dgaSalarisDitJaar + bijtellingPrivegebruikAuto, year);
   const box2Estimate = estimateBox2(dividendDitJaar, year);
   const rc = rcVerloop[year] || { mutatieDitJaar: 0, standEindJaar: 0 };
-  const ev = evVerloop[year] || { kapitaalstorting: 0, resultaatNaVpb: summary.winst - vpbEstimate.belasting, dividend: dividendDitJaar, standEindJaar: null };
+  const ev = evVerloop[year] || { kapitaalstorting: 0, resultaatNaVpb: winstWv - vpbEstimate.belasting, dividend: dividendDitJaar, standEindJaar: null };
 
   const gatenDitJaar = (fileContinuity || []).filter(
     (g) => !g.ok && classifyContinuityGap(g.diff) === "rood" && (g.aTo.getFullYear() === year || g.bFrom.getFullYear() === year)
@@ -270,7 +276,7 @@ function buildYearSectionBv(
       `Bijtelling privégebruik auto (financiële lease, ${eur(bijtellingPrivegebruikAuto)}) — dit is geen correctie op de winst/Vpb, maar hoort als loon in natura bij het DGA-salaris. Check of dit is verwerkt in de loonheffing.`
     );
   }
-  if (mogelijkeKia > 0) openPunten.push(`KIA: mogelijk, nog te bevestigen`);
+  if (kiaExtraOpen > 0) openPunten.push(`KIA: ${kiaInfo.open.length} bedrijfsmiddel${kiaInfo.open.length === 1 ? "" : "en"} nog niet beoordeeld`);
   // v205: vroegtijdige beëindiging (verkoop/veiling) van een leaseauto/-machine dit jaar — zie de
   // toelichting bij leaseAutoWinstCorrectieBv hierboven<!--V--> en de Bijlage<!--/V-->.
   const beeindigdeLeaseContracten = (leaseAutoKostenBv?.contracten || []).filter((c) => c.beeindigingsresultaat);
@@ -328,7 +334,7 @@ function buildYearSectionBv(
   const kerncijfersHtml = `
     <div class="kerncijfers-hoofd">
       <span class="label">Resultaat vóór Vpb</span>
-      <span class="bedrag-groot">${eur(summary.winst)}</span>
+      <span class="bedrag-groot">${eur(winstWv)}</span>
     </div>
     <div class="kerncijfers-stappen">
       ${btwOverOmzetTotaal > 0 ? `<div><span>Omzet incl. BTW (${btwTariefLabel})</span><span>${eur(omzetInclBtw)}</span></div>` : ""}
@@ -337,9 +343,9 @@ function buildYearSectionBv(
     </div>
     <div class="kerncijfers-resultaat">
       <div><span class="label">Geschatte Vpb*</span><span class="bedrag-groot">${eur(vpbEstimate.belasting)}</span></div>
-      <div><span class="label">Resultaat ná Vpb</span><span class="bedrag-groot">${eur(summary.winst - vpbEstimate.belasting)}</span></div>
+      <div><span class="label">Resultaat ná Vpb</span><span class="bedrag-groot">${eur(winstWv - vpbEstimate.belasting)}</span></div>
     </div>
-    ${mogelijkeKia > 0 ? `<p class="kerncijfers-voetnoot">Ná mogelijke KIA* (${eur(mogelijkeKia)}): geschatte Vpb <strong>${eur(vpbEstimateNaKia.belasting)}</strong> in plaats van ${eur(vpbEstimate.belasting)} — zie "Mogelijke investeringsaftrek (KIA)" hieronder<!--V--> en de Bijlage<!--/V-->.</p>` : `<p class="kerncijfers-voetnoot">* Geen belastingadvies, alleen een indicatie op basis van de beschikbare bankgegevens.</p>`}`;
+    ${kiaExtraOpen > 0 ? `<p class="kerncijfers-voetnoot">Ná mogelijke extra KIA* (${eur(kiaExtraOpen)}): geschatte Vpb <strong>${eur(vpbEstimateNaKia.belasting)}</strong> in plaats van ${eur(vpbEstimate.belasting)} — zie "Investeringsaftrek (KIA)" hieronder<!--V--> en de Bijlage<!--/V-->.</p>` : `<p class="kerncijfers-voetnoot">* Geen belastingadvies, alleen een indicatie op basis van de beschikbare bankgegevens.</p>`}`;
 
   const btwKaartHtml =
     kwartalen.length > 0
@@ -359,7 +365,7 @@ function buildYearSectionBv(
   // Voorschotten/voorlopige aanslagen zijn bewust niet verrekend.
   const btwJaarSaldo = kwartalen.reduce((a, q) => a + q.verschuldigdBtw21 + q.verschuldigdBtw9 - q.voorbelasting + (q.btwPrivegebruikAuto || 0), 0);
   const jaarTotaal = (vpbEstimate.belasting || 0);
-  JAAR_TOTALEN_BV.push({ year, totaal: jaarTotaal, winst: summary.winst, btw: kwartalen.length ? btwJaarSaldo : null });
+  JAAR_TOTALEN_BV.push({ year, totaal: jaarTotaal, winst: summary.winst, winstWv, btw: kwartalen.length ? btwJaarSaldo : null });
   const jaarTotaalHtml = `<div class="totaal-kaart">
     <div class="totaal-regel"><span>Geschatte Vpb</span><span>${eur(vpbEstimate.belasting || 0)}</span></div>
     <div class="totaal-regel totaal-eind"><span>Totaal ${year} (jaarlijks: Vpb)</span><span>${eur(Math.abs(jaarTotaal))} ${jaarTotaal < 0 ? "te ontvangen" : "te betalen"}</span></div>
@@ -470,22 +476,21 @@ function buildYearSectionBv(
     )}
     ${overigeBedrijfskostenHtml}
     ${financieelHtml}
-    <div class="rubriek total"><span>Resultaat vóór Vpb</span><span class="num">${eur(summary.winst)}</span></div>
+    <div class="rubriek total"><span>Resultaat vóór Vpb</span><span class="num">${eur(winstWv)}</span></div>
+    ${summary.kia > 0 ? `<div class="subrubriek"><span>Kleinschaligheidsinvesteringsaftrek (KIA), alleen voor de Vpb-grondslag: ${eur(summary.kia)}</span><span class="num"></span></div>` : ""}
     <div class="rubriek"><span>Geschatte vennootschapsbelasting*</span><span class="num">${eur(vpbEstimate.belasting)}</span></div>
-    <div class="rubriek total"><span>Resultaat ná Vpb</span><span class="num">${eur(summary.winst - vpbEstimate.belasting)}</span></div>
+    <div class="rubriek total"><span>Resultaat ná Vpb</span><span class="num">${eur(winstWv - vpbEstimate.belasting)}</span></div>
     ${nogNietIngedeeldHtml}
   </div>
 
   ${bvBalansHtml}
 
-  <h2>Mogelijke investeringsaftrek (KIA)</h2>
-  ${investeringenForYear.totaalInvestering > 0 ? `
-  <p>Investeringen ${year}: <strong>${eur(investeringenForYear.totaalInvestering)}</strong> → mogelijke KIA: <strong>${eur(mogelijkeKia)}</strong>${investeringenForYear.onvolledig > 0 ? ` <span style="color:#b45309;">(⚠ ${investeringenForYear.onvolledig} bedrijfsmiddel(en) onvolledig ingevuld)</span>` : ""}<!--V--> <span class="toelichting">Zie Bijlage.</span><!--/V--></p>
-  ${mogelijkeKia > 0 ? `
-  <p><strong>* Resultaat vóór Vpb blijft ${eur(summary.winst)} — de KIA is een aftrekpost op de Vpb-grondslag, geen correctie op het bedrijfsresultaat zelf. Vpb vóór mogelijke KIA: ${eur(vpbEstimate.belasting)}. Vpb ná mogelijke KIA: ${eur(vpbEstimateNaKia.belasting)}.</strong></p>
-  <p class="toelichting">⚠ Dit is nadrukkelijk een scenario, geen vaststaand bedrag: een geleasede personenauto is hier al buiten de KIA-grondslag gehouden (bij financiële lease geeft "Voertuigtype" dat aan), maar overige uitzonderingen (grond/woningen, een drempelbedrag van ca. €450 per bedrijfsmiddel) kent deze app niet uit bankgegevens — controleer zelf per bedrijfsmiddel de "KIA-beoordeling" (Activa-paneel/leasegegevens) voordat de KIA wordt toegepast.</p>
-  ` : ""}
-  ` : `<p class="toelichting">KIA niet vast te stellen — geen (volledig ingevulde) investeringen gevonden voor ${year} in het Activa-paneel of bij financiële lease.</p>`}
+  <h2>Investeringsaftrek (KIA)</h2>
+  ${kiaInfo.items.length > 0 || investeringenForYear.onvolledig > 0 ? `
+  ${kiaInfo.kiaJa > 0 ? `<p>KIA ${year}: <strong>${eur(kiaInfo.kiaJa)}</strong> over ${kiaInfo.ja.map((i) => `${esc(i.naam)} ${eur(i.bedrag)}`).join(", ")}; al verwerkt in de geschatte Vpb.</p>` : ""}
+  ${kiaInfo.open.length > 0 ? `<p>Nog niet beoordeeld: ${kiaInfo.open.map((i) => `${esc(i.naam)} ${eur(i.bedrag)}`).join(", ")}.${kiaExtraOpen > 0 ? ` Als ${kiaInfo.open.length === 1 ? "dit meetelt" : "deze meetellen"}: KIA ${eur(kiaInfo.kiaAlsOpenJa)}, Vpb ${eur(vpbEstimateNaKia.belasting)} in plaats van ${eur(vpbEstimate.belasting)}.` : ""} Beantwoord de vraag bij Controleren → Aanvullende controles.</p>` : ""}
+  ${investeringenForYear.onvolledig > 0 ? `<p class="toelichting" style="color:#b45309;">⚠ ${investeringenForYear.onvolledig} bedrijfsmiddel(en) nog niet (volledig) ingevuld.</p>` : ""}
+  ` : `<p class="toelichting">Geen (volledig ingevulde) investeringen gevonden voor ${year} in het Activa-paneel of bij financiële lease.</p>`}
 
   ${kwartalen.length > 0 ? `
   <h2>BTW per kwartaal</h2>
@@ -495,7 +500,9 @@ function buildYearSectionBv(
       <tr><td>1a Omzet 21%</td>${kwartalen.map((q) => `<td class="num">${eur(q.omzetBruto21 - q.verschuldigdBtw21)}</td>`).join("")}<td class="num"><strong>${eur(kwartalen.reduce((a, q) => a + (q.omzetBruto21 - q.verschuldigdBtw21), 0))}</strong></td></tr>
       <tr><td>1b Omzet 9%</td>${kwartalen.map((q) => `<td class="num">${eur(q.omzetBruto9 - q.verschuldigdBtw9)}</td>`).join("")}<td class="num"><strong>${eur(kwartalen.reduce((a, q) => a + (q.omzetBruto9 - q.verschuldigdBtw9), 0))}</strong></td></tr>
       <tr><td>1e Verlegd</td>${kwartalen.map((q) => `<td class="num">${eur(q.omzetBrutoVerlegd)}</td>`).join("")}<td class="num"><strong>${eur(kwartalen.reduce((a, q) => a + (q.omzetBrutoVerlegd), 0))}</strong></td></tr>
-      <tr><td>5b Voorbelasting</td>${kwartalen.map((q) => `<td class="num">${eur(q.voorbelasting)}</td>`).join("")}<td class="num"><strong>${eur(kwartalen.reduce((a, q) => a + (q.voorbelasting), 0))}</strong></td></tr>
+      ${kwartalen.some((q) => Math.abs(q.omzet4a || 0) > 0.004) ? `<tr><td>4a Diensten van buiten de EU (btw verlegd)</td>${kwartalen.map((q) => `<td class="num">${eur(q.omzet4a || 0)}<br><span class="cel-woord">btw ${eur(q.btw4a || 0)}</span></td>`).join("")}<td class="num"><strong>${eur(kwartalen.reduce((a, q) => a + (q.omzet4a || 0), 0))}</strong><br><span class="cel-woord">btw ${eur(kwartalen.reduce((a, q) => a + (q.btw4a || 0), 0))}</span></td></tr>` : ""}
+      ${kwartalen.some((q) => Math.abs(q.omzet4b || 0) > 0.004) ? `<tr><td>4b Diensten uit EU-landen (btw verlegd)</td>${kwartalen.map((q) => `<td class="num">${eur(q.omzet4b || 0)}<br><span class="cel-woord">btw ${eur(q.btw4b || 0)}</span></td>`).join("")}<td class="num"><strong>${eur(kwartalen.reduce((a, q) => a + (q.omzet4b || 0), 0))}</strong><br><span class="cel-woord">btw ${eur(kwartalen.reduce((a, q) => a + (q.btw4b || 0), 0))}</span></td></tr>` : ""}
+      <tr><td>5b Voorbelasting${kwartalen.some((q) => Math.abs((q.btw4a || 0) + (q.btw4b || 0)) > 0.004) ? " (incl. btw uit 4a/4b)" : ""}</td>${kwartalen.map((q) => `<td class="num">${eur(q.voorbelasting + (q.btw4a || 0) + (q.btw4b || 0))}</td>`).join("")}<td class="num"><strong>${eur(kwartalen.reduce((a, q) => a + q.voorbelasting + (q.btw4a || 0) + (q.btw4b || 0), 0))}</strong></td></tr>
       <tr class="total"><td>Saldo</td>${kwartalen
         .map((q) => {
           const saldo = q.verschuldigdBtw21 + q.verschuldigdBtw9 - q.voorbelasting + (q.btwPrivegebruikAuto || 0);
@@ -634,10 +641,10 @@ function buildBijlageToelichtingenHtmlBv() {
   <p class="toelichting">
     De kleinschaligheidsinvesteringsaftrek (KIA) geldt niet alleen voor de inkomstenbelasting, maar net
     zo goed voor de vennootschapsbelasting van een BV: het is een aftrekpost op de fiscale winst vóór
-    Vpb, gebaseerd op het totaal geïnvesteerde bedrag in bedrijfsmiddelen in dat jaar. De getoonde
-    mogelijke KIA is een mógelijke, geen definitieve aftrek — niet elk bedrijfsmiddel telt mee voor de
-    KIA (bijv. personenauto's en grond meestal niet, en elk bedrijfsmiddel moet minimaal circa €450
-    hebben gekost). Controleer dit zelf per aanschaf.
+    Vpb, gebaseerd op het totaal geïnvesteerde bedrag in bedrijfsmiddelen in dat jaar. Alleen bedrijfsmiddelen waarbij "Ja, telt mee" is gekozen (Controleren → Aanvullende controles, of in het
+    venster van het bedrijfsmiddel) tellen mee in de winst en de belasting. Nee bij bijvoorbeeld grond, een woning of iets
+    gekocht van partner of familie; een personenauto alleen bij 0 g CO2/km of beroepsmatig personenvervoer. Een
+    bedrijfsmiddel van minder dan € 450 telt nooit mee.
   </p>`;
 }
 
@@ -653,7 +660,7 @@ export function buildAangiftevoorstelBvHtml(yearsToInclude, classified, category
   for (const year of jaren) {
     const summary = computeBvSummary(year, classified, categoryBtwRates, btwVerlegd, loanSummary, loanDetails, leaseSummary, leaseDetails, activaDetails, opties);
     const vpbEstimate = estimateVpb(summary.winst, year);
-    resultaatNaVpbPerJaar[year] = summary.winst - vpbEstimate.belasting;
+    resultaatNaVpbPerJaar[year] = (summary.winstWv ?? summary.winst) - vpbEstimate.belasting; // V3R3 — KIA alleen in de Vpb
   }
   const rcVerloop = computeRekeningCourantVerloop(classified, jaren);
   const evVerloop = computeEigenVermogenVerloop(classified, jaren, resultaatNaVpbPerJaar);
@@ -705,8 +712,8 @@ export function buildAangiftevoorstelBvHtml(yearsToInclude, classified, category
   const overzichtJarenHtml = JAAR_TOTALEN_BV.length > 1
     ? `<h2>Overzicht ${JAAR_TOTALEN_BV[0].year} – ${JAAR_TOTALEN_BV[JAAR_TOTALEN_BV.length - 1].year}</h2>
   <div class="totaal-kaart"><table class="samenvatting-scenarios overzicht-jaren"><thead><tr><th>Jaar</th><th>Resultaat vóór belasting</th><th>Geschatte Vpb</th><th>BTW-saldo jaar</th></tr></thead><tbody>
-    ${JAAR_TOTALEN_BV.map((j) => `<tr><td><strong>${j.year}</strong></td><td class="num">${eur(j.winst)}</td><td class="num"><strong>${eur(j.totaal)}</strong></td><td class="num btw">${btwT(j.btw)}</td></tr>`).join("")}
-    <tr class="totaal"><td>Totaal</td><td class="num">${eur(JAAR_TOTALEN_BV.reduce((a, j) => a + (j.winst || 0), 0))}</td><td class="num">${eur(grandTotaalBv)}</td><td class="num btw">${btwT(JAAR_TOTALEN_BV.reduce((a, j) => a + (j.btw || 0), 0))}</td></tr>
+    ${JAAR_TOTALEN_BV.map((j) => `<tr><td><strong>${j.year}</strong></td><td class="num">${eur(j.winstWv ?? j.winst)}</td><td class="num"><strong>${eur(j.totaal)}</strong></td><td class="num btw">${btwT(j.btw)}</td></tr>`).join("")}
+    <tr class="totaal"><td>Totaal</td><td class="num">${eur(JAAR_TOTALEN_BV.reduce((a, j) => a + (j.winstWv ?? j.winst ?? 0), 0))}</td><td class="num">${eur(grandTotaalBv)}</td><td class="num btw">${btwT(JAAR_TOTALEN_BV.reduce((a, j) => a + (j.btw || 0), 0))}</td></tr>
   </tbody></table><p class="kerncijfers-voetnoot">Indicatief, zonder verrekening van voorschotten of voorlopige aanslagen. De BTW wordt per kwartaal aangegeven en staat daarom apart. Per jaar volgt hieronder de volledige berekening.</p></div>${verliesVpbHtml()}`
     : "";
 

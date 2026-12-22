@@ -10,9 +10,11 @@ import BankKoppelingModal, { rondKoppelingAf } from "./components/upload/BankKop
 import { INTRA_FILE_BALANCE_THRESHOLD, classifyContinuityGap, saldoControleSleutel } from "./importers/transactions.js";
 import TabPijlen from "./components/shared/TabPijlen.jsx";
 import OnverklaardeOverboekingenModal from "./components/dashboard/OnverklaardeOverboekingenModal.jsx";
-import { categorieLabel, mainCategoryOf, DEFAULT_RULES, DEFAULT_FIXED_CATEGORIES, MAIN_CATEGORY_ORDER, subtypesForMainCategory, setActieveRechtsvorm, fiscalTreatmentOf } from "./classification/categories.js";
+import { categorieLabel, mainCategoryOf, DEFAULT_RULES, DEFAULT_FIXED_CATEGORIES, MAIN_CATEGORY_ORDER, subtypesForMainCategory, setActieveRechtsvorm, fiscalTreatmentOf, setKorFiscaal } from "./classification/categories.js";
 import { DEFAULT_BTW_RATES, EMPTY_BTW_RATES, DEFAULT_VOORBELASTING_EXCLUDED, FIXED_BTW_RATE_CATEGORIES } from "./tax/btw.js";
 import { registerActivaBtw, lijktInclusiefBtw } from "./tax/activaBtw.js";
+import { registerKia, kiaVoorJaar, kiaJaren, kiaSleutel } from "./tax/kia.js";
+import { registerBuitenlandBtw, buitenlandOverzicht, korVerlegdOverzicht } from "./tax/buitenlandBtw.js";
 import { registerTariefInstellingen, registerGiften, registerStakingswinst, VERKOOP_ONDERNEMING, nogTeOntvangenBoeking } from "./tax/incomeTax.js";
 import { laatsteJaarTotalen, rekeningenZonderSaldo } from "./reports/aangiftevoorstel.js";
 import { laatsteJaarTotalenBv } from "./reports/aangiftevoorstel-bv.js";
@@ -720,7 +722,9 @@ export default function App() {
   const [pendingScrollRef, setPendingScrollRef] = useState(null);
 
   const effectiveCategoryBtwRates = korRegeling ? EMPTY_BTW_RATES : categoryBtwRates;
+  setKorFiscaal(!!korRegeling); // V3R2 — onder de KOR is betaalde omzetbelasting een kostenpost (categories.js)
   registerActivaBtw({ activaDetails, korRegeling }); // V2R7 — btw handmatige bedrijfsmiddelen (tax/activaBtw.js)
+  registerBuitenlandBtw(bevestigdeControles); // V3R0 — buitenlandse diensten: btw verlegd, tenzij gezet op "met NL-btw"
 
   const { applyCategoryPercentageToYears, applySettingsToState, pendingCategoryPercentage, requestPercentageScope, requestSetCategoryZakelijkPercentage, requestSetRekeningPercentage, seedAutoStatusForAllYears, seedStartersaftrekStatus, seedZelfstandigenaftrekMap, seedZelfstandigenaftrekStatusForAllYears, setAutoActivaDetailsField, setAutoStatus, setCategoryZakelijkPercentage, setEnergieZakelijkPercentageStatus, setGemeentelijkeKostenZakelijkPercentageStatus, setHoldingBoekingField, setHuurZakelijkPercentageStatus, setIbGedaan, setKmVergoedingField, setKwartaalStatusField, setOverigInkomenBox1Met, setStartersaftrekStatus, setTransactionNote, setVpbGedaan, setZelfstandigenaftrekStatus, setZvwGedaan, volgendePending, zetRekeningPercentageVoorJaren } = useInstellingenActies({ activeYear, setAccountTypeByFile, setActivaDetails, setAutoActivaDetails, setAutoStatusState, setAutoWizardStatus, setBankKoppelingen, setBevestigdeControles, setBtwVerlegd, setBusinessExpenseKeywords, setBusinessKeywords, setCategoryBtwRates, setCategoryRules, setCategoryZakelijkPercentageState, setConfirmedLeaseTypeKeys, setDismissedDuplicateNotice, setEenvoudigGezien, setEigenNamen, setEigenRekeningenExtra, setEnergieZakelijkPercentageStatusState, setExcludedDuplicateFingerprints, setExcludedManualFingerprints, setFixedCategories, setGemeentelijkeKostenZakelijkPercentageStatusState, setHeeftHolding, setHeeftVoorraad, setHoldingBoekingen, setHuurZakelijkPercentageStatusState, setIbStatus, setIncomeBtwTarieven, setKleinBedragInstelling, setKmVergoedingDetailsState, setKorRegeling, setKwartaalStatus, setLeaseDetails, setLeaseMergedInto, setLoadedProjectFileName, setLoanDetails, setMeerdereTarievenBevestigd, setOpdrachtgeversGevraagd, setOpeningBalanceCorrections, setOverigInkomenBox1State, setOverridesByCounterparty, setOverridesByRow, setPeriodeQuarterOverrides, setPriveAntwoorden, setRechtsvorm, setReviewedIncomeKeys, setReviewedOverigKeys, setReviewedPeriodeKeys, setReviewedPersonKeys, setSoortDossier, setStartersaftrekStatusState, setTariefOverridesState, setTransactionNotes, setBeginsaldoZakelijk, setVoorlopigeAanslag, setGedeeldeUitkomsten, setVerwachteAOV, setVerwachteAangeboden, setVerwachteLease, setVerwachteLeaseOverig, setVerwachteLening, setVoorbelastingExcluded, setVpbStatus, setWeergave, setWerkruimteStatusState, setZaLegacyJaDefault, setZakelijkeSpaarRekening, setZelfstandigenaftrekStatusState, setZvwStatus, appLaat });
 
@@ -1055,6 +1059,7 @@ export default function App() {
     eigenNamenKeywords, overridesByCounterparty, overridesByRow, ownAccountsElsewhereByFile, parsedFiles,
     transactions, zakelijkeSpaarKeywords, categoryZakelijkPercentage, werkruimteStatus, herkenning,
     leaseSoortWizard: autoWizardStatus?.soort || null,
+    reviewedOverigKeys, // V3R3 — "Klopt zo" bij Overig: geen betaaldienst-voorstel
     factuurjaar: bevestigdeControles?.factuurjaar || null,
     verkoopJaar: Number(bevestigdeControles?.verkoopJaar) || null,
     kostenVorigJaar: bevestigdeControles?.kostenVorigJaar || null,
@@ -1260,6 +1265,7 @@ export default function App() {
   // ---- Activa (bedrijfsmiddelen) — eenvoudiger dan Leningen/Lease: geen type-bevestiging nodig,
   // gegroepeerd per transactie (elke aanschaf is meestal eenmalig, niet per tegenpartij).
   const { activaSummary, addManualActiva, voegActivaLijstToe, markActivaUnknown, removeActivum, setActivaDetailField, unmarkActivaUnknown, voegActivaToe } = useActivaActies({ activaDetails, classified, setActivaDetails, setActivaDetailsModalKey, snapshotBeforeAction });
+  registerKia({ activaSummary, activaDetails, leaseSummary, leaseDetails, actief: modus?.berekening !== "prive" }); // V3R3 — controle 2.5 (tax/kia.js)
 
   const { requestCategoryChange, confirmClassificationCorrect, pendingCategoryChange, applyPendingToRowOnly, applyPendingToAllYears, applyPendingToRekening, applyPendingToYears, setPendingCategoryChange, confirmAllUncertain, acceptKeywordSuggestion, wijzigGroep } = useCategorieWijziging({
     accountTypeByFile, setCategoryRules, setOverridesByCounterparty, overridesByCounterparty, setOverridesByRow, setKeywordSuggestion, keywordSuggestion, ownAccountByFile, snapshotBeforeAction, classified, setRekeningKeuzeOpSleutel, keuzeSleutel, exclusiveIbanKey, keyForTx, setCounterpartyOverride, setRowOverride,
@@ -1565,12 +1571,31 @@ export default function App() {
       })(),
       jaren: [...new Set(allTransactions.map((t) => t.year))],
       // V2R7 — Boska 18-12: bankaankoop met de aanschafwaarde inclusief btw (de btw is al voorbelasting).
+      // V3R0 — buitenlandse digitale diensten: btw verlegd (4b/5b) of toch met Nederlandse btw. Open zolang niet bevestigd.
+      buitenlandVerlegd: modus?.berekening === "prive" || korRegeling ? [] : buitenlandOverzicht(classified, bevestigdeControles).filter((b) => !b.bevestigd),
+      korVerlegd: modus?.berekening === "prive" || !korRegeling ? [] : korVerlegdOverzicht(classified, bevestigdeControles).filter((j) => !j.bevestigd),
+      // V3R3 — controle 2.5: per jaar de bedrijfsmiddelen met een nog open KIA-vraag (Ja/Nee).
+      kiaVragen: modus?.berekening === "prive" ? [] : [...new Set([...allTransactions.map((t) => t.year), ...kiaJaren()])].sort().map((jaar) => ({ jaar, ...kiaVoorJaar(jaar) })).filter((j) => j.items.some((i) => !i.klein)),
       activaInclBtw: modus?.berekening === "prive" ? [] : activaSummary.map((a) => {
         const r = lijktInclusiefBtw(a, activaDetails[a.key], effectiveCategoryBtwRates);
         return r && { key: a.key, naam: activaDetails[a.key]?.naam || a.naam, datum: a.tx.date, ...r };
       }).filter(Boolean),
     };
-  }, [allTransactions, importDiagnostics, fileContinuity, accountTypeByFile, ownAccountByFile, classified, overridesByRow, bevestigdeControles, rechtsvorm, modus, periodePerSoort, yearlyOpenOB, korRegeling, leaseSummary, leaseDetails, activaSummary, activaDetails, effectiveCategoryBtwRates]);
+  }, [allTransactions, importDiagnostics, fileContinuity, accountTypeByFile, ownAccountByFile, classified, overridesByRow, bevestigdeControles, rechtsvorm, modus, periodePerSoort, yearlyOpenOB, korRegeling, leaseSummary, leaseDetails, activaSummary, activaDetails, effectiveCategoryBtwRates, kiaSleutel()]);
+  // V3R3 — controle 2.5: KIA-antwoord per bedrijfsmiddel ("ja" | "uitgesloten"); lease-object: op het eerste contract van de groep.
+  const zetKia = (item, status) => {
+    if (item.soort === "lease") {
+      snapshotBeforeAction("KIA-antwoord");
+      setLeaseDetails((prev) => {
+        const d = prev?.[item.key]; if (!d) return prev;
+        if (Array.isArray(d.contracts) && d.contracts.length > 0) {
+          const contracts = d.contracts.map((c, i) => (i === item.segment ? { ...c, kiaStatus: status } : c));
+          return { ...prev, [item.key]: { ...d, contracts } };
+        }
+        return { ...prev, [item.key]: { ...d, kiaStatus: status } };
+      });
+    } else setActivaDetailField(item.key, { ...(activaDetails[item.key] || {}), kiaStatus: status });
+  };
   const zetActivaExcl = (key, excl) => setActivaDetailField(key, { ...(activaDetails[key] || {}), aanschafwaarde: excl });
   // beide-V11R7 — omzet in het factuurjaar aan/uit, of één boeking toch in het jaar van ontvangst (classification/factuurjaar.js).
   const zetFactuurjaar = (uit) => setBevestigdeControles((prev) => ({ ...(prev || {}), factuurjaar: { ...(prev?.factuurjaar || {}), uit } }));
@@ -1757,7 +1782,7 @@ export default function App() {
     pendingPersonReview, personBulkAction, personReviewSectionRef, personSearch, personSummary,
     reviewedOverigKeys, reviewedPersonKeys,
     priGroupForYear, priGroupShown, privateLoanSummary, priveOnlyDossier, priveRekeningGeladen,
-    removeDuplicateGroup, removeDuplicates, removeFile, requestSetCategoryZakelijkPercentage, requestSetRekeningPercentage, restoreDuplicateGroup, verwijderDubbel, zetActivaExcl,
+    removeDuplicateGroup, removeDuplicates, removeFile, requestSetCategoryZakelijkPercentage, requestSetRekeningPercentage, restoreDuplicateGroup, verwijderDubbel, zetActivaExcl, zetKia,
     setActivaDetailsModalKey, setAutoStatus, setDismissedDuplicateNotice, setDuplicateDetailGroup, setEnergieZakelijkPercentageStatus,
     setGemeentelijkeKostenZakelijkPercentageStatus, setHelpPopupChapter, setHuurZakelijkPercentageStatus, setIncomeSearch, setKmVergoedingField,
     setLeaseDetailsModalKey, openLeaseWizard, addManualLease, removeManualLease, koppelBetalingen, wijsKandidatenAf, behandelAlsLease, wijsZoekAf, verwachteLeaseOverig, setLoanDetailsModalKey, setOpenConfidenceLevel, setOverigSearch, setPersonSearch,
@@ -2299,7 +2324,7 @@ export default function App() {
     const ys = yearlySummaries?.[y];
     if (!ys) return null;
     const f = fiscaalVoorJaar(y);
-    return { winst: Math.round(ys.winst || 0), belasting: f.ib != null ? Math.round((f.ib || 0) + (f.zvw || 0)) : null, btw: f.btw ? Math.round(f.btw.reduce((a, v) => a + v, 0)) : null };
+    return { winst: Math.round(ys.winstWv ?? ys.winst ?? 0), belasting: f.ib != null ? Math.round((f.ib || 0) + (f.zvw || 0)) : null, btw: f.btw ? Math.round(f.btw.reduce((a, v) => a + v, 0)) : null };
   };
   // beide-V3R2 — eenrichting: eerst bevestigen, daarna eventueel `vervolg` (bijv. naar Instellingen of koppelen).
   const naarUitgebreidVanuitEenvoudig = (vervolg) => setOmzetVraag(() => () => {
@@ -2792,8 +2817,8 @@ export default function App() {
               omzetBreakdown={dashboardVpbBreakdown}
               holdingCard={holdingSummaryCard}
               belastingTotaal={belastingTotaalJaar}
-              winst={yearlySummary?.winst}
-              previousWinst={previousYearlySummary?.winst}
+              winst={yearlySummary?.winstWv ?? yearlySummary?.winst}
+              previousWinst={previousYearlySummary?.winstWv ?? previousYearlySummary?.winst}
               showTrend={showJaaroverzichtTrend}
               onShowFullCalculation={() => {
                 setShowAangifteMeerdereJaren(false);

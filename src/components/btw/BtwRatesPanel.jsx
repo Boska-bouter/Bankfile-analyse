@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight, AlertCircle } from "lucide-react";
 import { MAIN_CATEGORY_ORDER, MAIN_CATEGORY_COLOR, CATEGORY_COLOR, subtypesForMainCategory, groepeerPerWeergave } from "../../classification/categories.js";
 import { FIXED_BTW_RATE_CATEGORIES } from "../../tax/btw.js";
 import HelpHint from "../shared/HelpHint.jsx";
+import { LOGIES_CATEGORIE } from "../../tax/categorySplit.js";
 
 // BTW-instellingen: KOR (kleineondernemersregeling), BTW-verlegd, en het percentage per
 // categorie. Het bankbedrag is altijd inclusief BTW — de app rekent 'm er automatisch uit op
@@ -121,6 +122,8 @@ export default function BtwRatesPanel({ classified = [], activeYear, categoryBtw
                                   <span className="mt-0.5 px-2 text-xs text-slate-400 font-mono">
                                     {(() => { const n = telPerCategorie[c] || 0; const t = tariefVan(c); return `0%: ${t === 0 ? n : 0} · 9%: ${t === 9 ? n : 0} · 21%: ${t === 21 ? n : 0}`; })()}
                                   </span>
+                                  {/* V2R8 — logies is sinds 1-1-2026 21% btw; de berekening doet dat per boeking (btwTariefVoor). */}
+                                  {c === LOGIES_CATEGORIE && tariefVan(c) === 9 && <span className="px-2 text-xs text-slate-500">Boekingen vanaf 2026: 21%</span>}
                                 </span>
                                 {vastTarief != null ? (
                                   <span

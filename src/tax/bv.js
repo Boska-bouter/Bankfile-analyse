@@ -72,7 +72,7 @@ export function computeBvSignalering(activeYear, yearlySummaries, evVerloop, yea
   const prevYear = idx > 0 ? sortedYears[idx - 1] : null;
   const prevSummary = prevYear != null ? yearlySummaries[prevYear] : null;
 
-  const aanhoudendVerlies = summary.winst < 0 && !!prevSummary && prevSummary.winst < 0;
+  const aanhoudendVerlies = (summary.winstWv ?? summary.winst) < 0 && !!prevSummary && (prevSummary.winstWv ?? prevSummary.winst) < 0;
   const ev = evVerloop?.[activeYear];
   const negatiefEigenVermogen = !!ev && ev.standEindJaar < 0;
   const openOB = yearlyOpenOB?.[activeYear] || 0;

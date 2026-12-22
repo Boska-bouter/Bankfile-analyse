@@ -18,6 +18,7 @@
 // aftrekbaar (niet het termijnbedrag), en dat wordt al apart berekend (zie loanAmortization.js).
 import { fiscalTreatmentOf } from "../classification/categories.js";
 import { isCardPaymentTx } from "../classification/classify.js";
+import { isVerlegdeInkoop } from "./buitenlandBtw.js";
 
 // nieuw-V2R8 — melding Boska 11-11: een grote teruggave (bijv. "Restitutie creditsaldo" van de energieleverancier, € 16.365)
 // werd voor 21% van de voorbelasting afgetrokken. De btw hoort bij de oorspronkelijke nota's: die zijn al met btw geboekt.
@@ -190,12 +191,35 @@ export function effectiveZakelijkPercentage(category, year, categoryZakelijkPerc
 // zakelijk-percentage >0% ook een deel van zijn BTW als voorbelasting mag meetellen. Voor een
 // "kosten"-categorie (waar die kortsluiting toch nooit triggert) geeft dit exact hetzelfde
 // resultaat als computeBtw.
+// V2R8 — controle 22-12: logies (hotel, B&B, vakantiehuis) is sinds 1-1-2026 21% btw (was 9%). Staat de categorie op het
+// standaardtarief 9%, dan geldt voor een boeking vanaf 2026 21%. Een bewust ander tarief (bijv. 0% of 21%) blijft staan.
+export const LOGIES_CATEGORIE = "Reiskosten (hotel & verblijf)";
+export const LOGIES_21_VANAF = 2026;
+// V3R0 — controle 22-12 (voorstel 2.6): parkeren op straat bij de gemeente is parkeerbelasting, zonder btw. Dat geldt ook voor de
+// parkeerapps (EasyPark, Parkmobile, Yellowbrick, …): het parkeergeld gaat naar de gemeente; alleen de kleine servicekosten hebben btw.
+// Parkeergarages (Q-Park, Interparking, P1, …) blijven 21%. Alleen als de categorie op het standaardtarief 21% staat.
+export const PARKEERGARAGE = /garage|q-?park|interparking|\bp1\b|apcoa|indigo|parkeerterrein|transferium|p\+r/i;
+export const PARKEERBELASTING = /gemeente|\bgem[a-z]*\.?\s?\S*\s*parkeer|parkeerbelasting|parkeerheffing|naheffingsaanslag|easypark|parkmobile|yellowbrick|parkline|anwb parkeren|park-?bee|mkb parkeren|sms ?parking/i;
+export function btwTariefVoor(tx, categoryBtwRates) {
+  const rate = categoryBtwRates?.[tx.category];
+  if (tx.category === "Parkeren" && rate === 21) {
+    const t = `${tx.counterparty || ""} ${tx.description || ""}`;
+    // Review V3R0: een parkeergarage of terrein met slagboom heeft ook bij de gemeente of via een app 21% btw.
+    if (PARKEERBELASTING.test(t) && !PARKEERGARAGE.test(t)) return 0;
+  }
+  if (tx.category === LOGIES_CATEGORIE && rate === 9) {
+    const jaar = Number(tx.year) || (tx.date instanceof Date ? tx.date.getFullYear() : Number(String(tx.month || "").slice(0, 4)));
+    if (jaar >= LOGIES_21_VANAF) return 21;
+  }
+  return rate;
+}
 export function rawBtw(tx, categoryBtwRates, btwVerlegd) {
+  if (isVerlegdeInkoop(tx)) return 0; // V3R0 — buitenlandse dienst, btw verlegd (tax/buitenlandBtw.js)
   // V2R7 — handmatig bedrijfsmiddel: opgegeven btw (tax/activaBtw.js).
   if (tx.btwBedrag != null) return tx.amount < 0 ? -tx.btwBedrag : tx.btwBedrag;
   const effectiefVerlegd = tx.btwVerlegd != null ? tx.btwVerlegd : btwVerlegd;
   if (effectiefVerlegd && tx.category === "Zakelijke inkomsten") return 0;
-  const rate = categoryBtwRates[tx.category];
+  const rate = btwTariefVoor(tx, categoryBtwRates);
   if (!rate) return 0;
   const terug = btwBijTeruggave(tx, rate);
   if (terug != null) return terug;

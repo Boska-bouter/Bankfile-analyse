@@ -223,7 +223,7 @@ export const DEFAULT_RULES = [
   ] },
   { name: "Lease (financieel)", color: "bg-teal-200 text-teal-900", keywords: [] },
   { name: "Marketing-website", color: "bg-green-100 text-green-800", keywords: ["google ads", "google ireland", "meta ads", "facebook ads", "facebook payments", "mailchimp", "hostnet", "versio", "transip", "strato", "canva", "linkedin ads"] },
-  { name: "Parkeren", color: "bg-cyan-100 text-cyan-800", keywords: ["parkingyou", "parking you", "parkeer", "parkeren", "q-park", "qpark", "q park", "yellowbrick", "mobiliteitsgelden"] },
+  { name: "Parkeren", color: "bg-cyan-100 text-cyan-800", keywords: ["parkingyou", "parking you", "parkeer", "parkeren", "q-park", "qpark", "q park", "yellowbrick", "mobiliteitsgelden", "easypark", "parkmobile", "parkeerbelasting"] },
   { name: "Privé opnames", color: "bg-amber-100 text-amber-800", keywords: ["geldautomaat", "pinopname", "contant opgenomen", " atm ", "geldmaat"] },
   { name: "Reiskosten (OV)", color: "bg-cyan-200 text-cyan-900", keywords: [
     "ns.nl", "ns-groep", "ns groep", "ovpay", "gvb", "ret", "htm", "arriva", "connexxion", "qbuzz",
@@ -840,8 +840,14 @@ export function mainCategoryOf(subtype) {
 // hoofdcategorie).
 export function fiscalTreatmentOf(subtype) {
   if (_cp) { const f = _cp.fiscaal(subtype); if (f) return f; }
+  if (_korKosten && subtype === "Belastingen: OB") return "kosten"; // V3R2 — zie setKorFiscaal
   return CATEGORY_FISCAL_TREATMENT[subtype] || "kosten";
 }
+// V3R2 — besluit Boska 22-12: onder de KOR is een betaling van omzetbelasting (verlegde btw op buitenlandse diensten) niet
+// aftrekbaar en dus een kostenpost. Naheffingen over eerdere jaren blijven een afdracht ("geen"). App.jsx zet dit per render.
+let _korKosten = false;
+export function setKorFiscaal(v) { _korKosten = !!v; }
+export function isKorFiscaal() { return _korKosten; }
 
 // Alle subtypes die onder één hoofdcategorie vallen — voor de subtype-dropdown naast de
 // hoofdcategorie-dropdown, en voor het groeperen van BTW-percentages/vaste-kosten-instellingen.
@@ -890,6 +896,27 @@ export const PRIVE_KEUZE = [
   "Privé opnames", "Ontvangen van zakelijk", "Terugboeking van privé", "Terugboeking naar zakelijk",
   "Incasso, juridisch & schulden", PRIVE_WONEN, PRIVE_TELECOM, PRIVE_VERZEKERINGEN, "Leningen (privé)", PRIVE_ALGEMEEN,
 ];
+
+// V3R1 — controle 22-12 punt 3.2, keuze Boska "Alleen in overzichten": in een zakelijk dossier zijn alle
+// privé-uitgaven vanaf de zakelijke rekening voor de aangifte hetzelfde (een privé-opname). De overzichten
+// tonen ze daarom als één regel "Privé (opname)". De opgeslagen categorie, de keuzelijst en de automatische
+// indeling blijven ongewijzigd; "alle soorten tonen" laat de fijne soorten weer zien.
+export const PRIVE_OPNAME_WEERGAVE = "Privé (opname)";
+const PRIVE_OPNAME_APART = new Set([
+  "Ontvangen van zakelijk", "Terugboeking van privé", "Terugboeking naar zakelijk", "Leningen (privé)",
+  "Overboekingen aan personen", "Overboeking van bekenden", "Inkomsten", "Toeslagen",
+]);
+export function isPriveOpnameSoort(category) {
+  if (!category || PRIVE_OPNAME_APART.has(category)) return false;
+  const main = mainCategoryOf(category);
+  return main === "Privé" || main === "Persoonlijk & vertrouwelijk";
+}
+// Geldt alleen in een zakelijk dossier (geen privéprofiel), voor boekingen op de zakelijke rekening.
+export function teltAlsPriveOpname(tx) {
+  // Niet bij een BV: daar is een privé-uitgave rekening-courant DGA, geen opname.
+  if (_cp || _toonFijn || _rechtsvorm === "bv" || !tx || tx.isMirror) return false;
+  return (tx.accountType || tx.type) === "Zakelijk" && isPriveOpnameSoort(tx.category);
+}
 
 // V82 — dezelfde weergavelaag voor de ZAKELIJKE categorieën (~55 → ~18). Het eerste lid is telkens de
 // standaardsoort. Opgeslagen categorie, herkenning, BTW, aangifte-rubrieken en Excel blijven fijn.
@@ -965,10 +992,44 @@ export function categorieZichtbaar(c, huidige = null) { return _rechtsvorm === "
 // beide-V10R4 — in de keuzelijst staat de groep (bijv. "Privé") al als kop; herhaal dan niet steeds de volle groepsnaam (wens Boska 28-10).
 // nieuw-V4R5 — "Abonnementen" i.p.v. "Telecom & abonnementen": overige abonnementen (Swapfiets, huur witgoed) werden niet gevonden (Boska 13-11).
 const KORTE_GROEPNAAM = { [PRIVE_WONEN]: "Wonen", [PRIVE_TELECOM]: "Abonnementen" };
-export function keuzeGroepen(huidige = null) {
+// V3R4 — controle 22-12 punt 3.3 (besluit Boska 22-12 "Ja, zo bouwen"): bij deze 7 paren volgt de keuze in 92–100% van de
+// boekingen de rekening. In de keuzelijst van één boeking staat dan alleen de soort van die rekening (zakelijke rekening:
+// "Mobiel" = Zakelijk mobiel; privérekening: de privé-soort). Opgeslagen blijft de fijne categorie: geen dossiermigratie.
+export const PAREN_OP_REKENING = {
+  "Zakelijk mobiel": "Privé - mobiel", "Zakelijk internet/TV": "Privé - internet/TV", "Streaming diensten": "Privé - streaming diensten",
+  "Huur": "Privé - huur", "Energie-water": "Privé - energie-water", "Gemeentelijke kosten": "Privé - gemeentelijke kosten", "Bankkosten": "Privé - bankkosten",
+};
+const PAAR_LABEL = { "Zakelijk mobiel": "Mobiel", "Zakelijk internet/TV": "Internet & tv", "Streaming diensten": "Streaming", "Energie-water": "Energie & water" };
+const PRIVE_VAN_PAAR = new Set(Object.values(PAREN_OP_REKENING));
+function verbergtOpRekening(c, rekening, huidige) {
+  if (!rekening || _toonFijn || c === huidige) return false;
+  return rekening === "Zakelijk" ? PRIVE_VAN_PAAR.has(c) : !!PAREN_OP_REKENING[c];
+}
+// V3R4 — knop "Toch privé" / "Toch zakelijk" bij een boeking: de tegenhanger van de categorie. Ook bij de paren die niet
+// samengaan (abonnementen, verzekeringen, OV, vliegtickets, leningen). Autosoorten hebben geen privé-soort: op de zakelijke
+// rekening wordt "Toch privé" een privé-opname, op de privérekening Privé - overige kosten.
+const TOCH_PAREN = {
+  ...PAREN_OP_REKENING, "Zakelijk overige abonnementen": "Privé overige abonnementen", "Verzekering: Zakelijk": "Verzekeringen",
+  "Reiskosten (OV)": "Privé - openbaar vervoer", "Reiskosten (vliegtickets)": "Privé - vliegtickets", "Leningen": "Leningen (privé)",
+};
+const TOCH_TERUG = Object.fromEntries(Object.entries(TOCH_PAREN).map(([z, p]) => [p, z]));
+const HUISVESTING_PRIVE = new Set(["Privé - huur", "Privé - energie-water", "Privé - gemeentelijke kosten"]);
+const AUTO_SOORTEN = new Set(["Autokosten", "Brandstof", "Parkeren", "Verzekering: Auto", "Belastingen: MRB"]);
+export function tochTegenhanger(tx) {
+  if (_cp || !tx || tx.isMirror || (tx.transferLocked && !tx.transferAanpasbaar)) return null;
+  const c = tx.category;
+  const rek = tx.accountType || tx.type;
+  if (TOCH_PAREN[c]) return { label: "Toch privé", category: TOCH_PAREN[c], type: "Prive" };
+  // Review V3R4: huur, energie en gemeentelijke kosten op een privérekening tellen via het zakelijke deel (werkruimte/percentage);
+  // "Huur" kiezen zonder percentage zet useClassified terug naar Privé - huur. Daar dus geen knop.
+  if (TOCH_TERUG[c]) return rek !== "Zakelijk" && HUISVESTING_PRIVE.has(c) ? null : { label: "Toch zakelijk", category: TOCH_TERUG[c], type: "Zakelijk" };
+  if (AUTO_SOORTEN.has(c)) return { label: "Toch privé", category: rek !== "Zakelijk" ? "Privé - overige kosten" : _rechtsvorm === "bv" ? "Rekening-courant DGA" : "Privé opnames", type: "Prive" };
+  return null;
+}
+export function keuzeGroepen(huidige = null, rekening = null) {
   if (_cp) return _cp.keuzeGroepen(huidige);
   return MAIN_CATEGORY_ORDER.map((main) => {
-    const fijn = CATEGORY_ORDER.filter((c) => mainCategoryOf(c) === main && categorieZichtbaar(c, huidige));
+    const fijn = CATEGORY_ORDER.filter((c) => mainCategoryOf(c) === main && categorieZichtbaar(c, huidige) && !verbergtOpRekening(c, rekening, huidige));
     const opties = [];
     const gezien = new Set();
     for (const c of fijn) {
@@ -979,9 +1040,9 @@ export function keuzeGroepen(huidige = null) {
       if (w) {
         const leden = CATEGORIE_GROEPEN[w];
         const lid = leden.find((l) => l.key === c);
-        const label = leden.length > 1 ? (w === main ? lid.label : `${KORTE_GROEPNAAM[w] || w} – ${lid.label}`) : w;
+        const label = rekening === "Zakelijk" && PAAR_LABEL[c] ? PAAR_LABEL[c] : leden.length > 1 ? (w === main ? lid.label : `${KORTE_GROEPNAAM[w] || w} – ${lid.label}`) : w;
         opties.push({ value: c, label });
-      } else opties.push({ value: c, label: c });
+      } else opties.push({ value: c, label: rekening === "Zakelijk" && PAAR_LABEL[c] ? PAAR_LABEL[c] : c });
     }
     return { groep: main, opties: sortNl(opties, (o) => o.label) };
   }).filter((g) => g.opties.length > 0);

@@ -1,4 +1,4 @@
-import { fiscalTreatmentOf } from "../classification/categories.js";
+import { fiscalTreatmentOf, isKorFiscaal } from "../classification/categories.js";
 import { computeBtw } from "./btw.js";
 import { AUTOKOSTEN_CATEGORIEN } from "./autoBijtelling.js";
 import { effectiveZakelijkPercentage, rawBtw } from "./categorySplit.js";
@@ -27,7 +27,7 @@ const RUBRIEK_HUISVESTING = ["Huur", "Energie-water", "Gemeentelijke kosten", "P
 const HUISVESTING_SOORTEN = [["Huur", ["Huur", "Privé - huur"]], ["Energie-water", ["Energie-water", "Privé - energie-water"]], ["Gemeentelijke kosten", ["Gemeentelijke kosten", "Privé - gemeentelijke kosten"]]];
 const RUBRIEK_HUISVESTING_DEELS = ["Huur (deels zakelijk)", "Energie-water (deels zakelijk)", "Gemeentelijke kosten (deels zakelijk)"];
 const RUBRIEK_VERKOOP = ["Marketing-website"];
-const RUBRIEK_ANDERE_KOSTEN = [
+const RUBRIEK_ANDERE_KOSTEN_BASIS = [
   "Bankkosten", "Betaalautomaat kosten", "Boekhouder, accountant & administratie", "Zakelijk mobiel", "Zakelijk internet/TV",
   "Privé - mobiel", "Privé - internet/TV", "Privé - streaming diensten", "Privé overige abonnementen", "Privé - bankkosten", // beide-V9R9 — zakelijk deel vanaf privé
   "Zakelijk overige abonnementen", "Verzekering: Zakelijk", "Schade-uitkering verzekering", "Verzekeringen", "AOV (arbeidsongeschiktheidsverzekering)", "Onderhoud apparatuur/machines",
@@ -40,10 +40,13 @@ const RUBRIEK_ANDERE_KOSTEN = [
 ];
 const RUBRIEK_ONTTREKKINGEN = ["Privé opnames", "Ontvangen van zakelijk"];
 const RUBRIEK_STORTINGEN = ["Terugboeking van privé", "Terugboeking naar zakelijk"];
-const BELASTINGEN_GEEN_KOSTENPOST = [
+const BELASTINGEN_GEEN_KOSTENPOST_ALLE = [
   "Belastingen: IB", "Belastingen: IH", "Belastingen: OB", "Belastingen: ZVW", "Belastingen: overig",
   "Belastingen: Naheffingen OB voorgaande jaren", "Belastingen: Naheffingen IB voorgaande jaren",
 ];
+// V3R2 — onder de KOR is "Belastingen: OB" een kostenpost (zie setKorFiscaal in categories.js): dan bij Andere kosten.
+const RUBRIEK_ANDERE_KOSTEN_FN = () => (isKorFiscaal() ? [...RUBRIEK_ANDERE_KOSTEN_BASIS, "Belastingen: OB"] : RUBRIEK_ANDERE_KOSTEN_BASIS);
+const BELASTINGEN_GEEN_KOSTENPOST_FN = () => (isKorFiscaal() ? BELASTINGEN_GEEN_KOSTENPOST_ALLE.filter((c) => c !== "Belastingen: OB") : BELASTINGEN_GEEN_KOSTENPOST_ALLE);
 // Alles wat hierboven niet met naam genoemd wordt, en dus zonder toelichting in "nog niet
 // ingedeeld" terecht zou komen als het toch een keer als Zakelijk voorkomt.
 const AL_APART_BEHANDELD = ["Zakelijk - apparatuur/machines", "Verkoop activa", "Leningen", "Lease (financieel)"];
@@ -158,7 +161,7 @@ export function computeIbBoxMapping(zakItems, loanRenteForYear, leaseRenteForYea
       .flatMap(([naam, cats]) => kostRegels(naam, cats)) },
     ...gedeeldeRegels,
     rubriekKosten("Verkoopkosten", RUBRIEK_VERKOOP),
-    rubriekKosten("Andere kosten", RUBRIEK_ANDERE_KOSTEN),
+    rubriekKosten("Andere kosten", RUBRIEK_ANDERE_KOSTEN_FN()),
     ...(kmVergoedingRubriek ? [kmVergoedingRubriek] : []),
   ].filter((r) => Math.abs(r.totaal) >= 0.005);
 
@@ -180,7 +183,7 @@ export function computeIbBoxMapping(zakItems, loanRenteForYear, leaseRenteForYea
 
   const alleGenoemdeCategorieen = [
     ...RUBRIEK_OPBRENGSTEN, ...RUBRIEK_INKOOP, ...RUBRIEK_OVERIG_VERVOER, ...AUTOKOSTEN_CATEGORIEN, ...RUBRIEK_HUISVESTING, ...RUBRIEK_HUISVESTING_DEELS, ...RUBRIEK_VERKOOP,
-    ...RUBRIEK_ANDERE_KOSTEN, ...RUBRIEK_ONTTREKKINGEN, ...RUBRIEK_STORTINGEN, ...BELASTINGEN_GEEN_KOSTENPOST,
+    ...RUBRIEK_ANDERE_KOSTEN_FN(), ...RUBRIEK_ONTTREKKINGEN, ...RUBRIEK_STORTINGEN, ...BELASTINGEN_GEEN_KOSTENPOST_FN(),
     ...AL_APART_BEHANDELD,
   ];
   const nogNietIngedeeld = [...new Set(zakItems.map((tx) => tx.category))]
@@ -240,7 +243,7 @@ export function computeIbBoxMapping(zakItems, loanRenteForYear, leaseRenteForYea
     priveOnttrekkingen: rubriek("Privéonttrekkingen", RUBRIEK_ONTTREKKINGEN),
     priveStortingen: rubriek("Privéstortingen", RUBRIEK_STORTINGEN),
     belastingenGeenKostenpost: rubriek(
-      "Belastingafdrachten (geen bedrijfskosten)", BELASTINGEN_GEEN_KOSTENPOST,
+      "Belastingafdrachten (geen bedrijfskosten)", BELASTINGEN_GEEN_KOSTENPOST_FN(),
       "Dit zijn afdrachten van eerder verschuldigde belasting, geen kostenpost in de winst-en-verliesrekening."
     ),
     verkoopActivaTotal,
@@ -256,8 +259,8 @@ export function rubriekVanCategorie(c) {
   if (RUBRIEK_OPBRENGSTEN.includes(c)) return "1. Opbrengsten";
   if (RUBRIEK_INKOOP.includes(c)) return "2. Inkoopkosten en uitbesteed werk";
   if (AUTOKOSTEN_CATEGORIEN.includes(c) || c === "Zakelijk - apparatuur/machines") return "3. Auto's en machines";
-  if ([...RUBRIEK_OVERIG_VERVOER, ...RUBRIEK_HUISVESTING, ...RUBRIEK_HUISVESTING_DEELS, ...RUBRIEK_VERKOOP, ...RUBRIEK_ANDERE_KOSTEN].includes(c)) return "4. Overige bedrijfskosten";
+  if ([...RUBRIEK_OVERIG_VERVOER, ...RUBRIEK_HUISVESTING, ...RUBRIEK_HUISVESTING_DEELS, ...RUBRIEK_VERKOOP, ...RUBRIEK_ANDERE_KOSTEN_FN()].includes(c)) return "4. Overige bedrijfskosten";
   if (AL_APART_BEHANDELD.includes(c)) return "5. Financiering en bedrijfsmiddelen";
-  if ([...RUBRIEK_ONTTREKKINGEN, ...RUBRIEK_STORTINGEN, ...BELASTINGEN_GEEN_KOSTENPOST, "Borg (waarborgsom)"].includes(c)) return null; // geen onderdeel van de winst
+  if ([...RUBRIEK_ONTTREKKINGEN, ...RUBRIEK_STORTINGEN, ...BELASTINGEN_GEEN_KOSTENPOST_FN(), "Borg (waarborgsom)"].includes(c)) return null; // geen onderdeel van de winst
   return "6. Nog niet ingedeeld";
 }

@@ -207,12 +207,77 @@ function DubbelItem({ d, onBevestig, onVerwijderDubbel }) {
     </div>
   );
 }
-function ExtraControles({ data, onBevestig, onVerplaats, onOpenLease, onVerwijderDubbel, onActivaExcl }) {
+// V3R3 — controle 22-12 punt 2.5 (mockup akkoord Boska 22-12): per jaar Ja/Nee per bedrijfsmiddel voor de KIA. Alleen Ja telt in de winst.
+const datumNl = (d) => { const [y, m, dd] = String(d || "").slice(0, 10).split("-"); return dd ? `${dd}-${m}-${y}` : String(d || ""); };
+function KiaVraag({ j, onKia }) {
+  return (
+    <div className="rounded-lg bg-white border border-slate-100 p-3 mb-2">
+      <h4 className="font-semibold text-slate-800 mb-1">Investeringsaftrek (KIA) {j.jaar}: telt dit bedrijfsmiddel mee?</h4>
+      <p className="text-slate-500 mb-2">Nee bij bijvoorbeeld grond, een woning, iets gekocht van je partner of familie, of een personenauto (behalve 0 g CO2/km). Twijfel? Laat het open: dan telt het niet mee.</p>
+      {j.items.map((i) => (
+        <div key={`${i.soort}|${i.key}|${i.segment ?? ""}`} className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2 mb-1.5 ${i.klein ? "opacity-60" : ""}`}>
+          <div className="min-w-[12rem]">
+            <strong>{i.naam}</strong>
+            <div className="text-slate-500">{datumNl(i.datum)} · {eur(i.bedrag)} excl. btw{i.klein ? " · minder dan € 450, telt niet mee" : i.antwoord === "open" ? (i.eerderWaarschijnlijk ? " · eerder: waarschijnlijk kwalificerend, nog bevestigen" : " · nog niet beantwoord") : ""}</div>
+          </div>
+          {!i.klein && (
+            <div className="flex gap-2">
+              <button type="button" onClick={() => onKia(i, "ja")} className={`rounded-lg px-3 py-2 text-sm font-semibold ${i.antwoord === "ja" ? "bg-emerald-600 text-white" : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}>{i.antwoord === "ja" ? "✓ " : ""}Ja, telt mee</button>
+              <button type="button" onClick={() => onKia(i, "uitgesloten")} className={`rounded-lg px-3 py-2 text-sm font-semibold ${i.antwoord === "nee" ? "bg-slate-600 text-white" : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}>{i.antwoord === "nee" ? "✓ " : ""}Nee</button>
+            </div>
+          )}
+        </div>
+      ))}
+      <div className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2">
+        Investeringen met Ja: <strong>{eur(j.jaTotaal)}</strong> → KIA <strong>{eur(j.kiaJa)}</strong>.{j.kiaJa > 0 ? " Deze aftrek zit nu in de winst en de aangifte." : ""}
+        {j.open.length > 0 && <div className="text-slate-500">Nog open: {j.open.map((i) => `${i.naam} ${eur(i.bedrag)}`).join(", ")}.{j.kiaAlsOpenJa !== j.kiaJa ? ` Als ${j.open.length === 1 ? "dit meetelt" : "deze meetellen"}: KIA ${eur(j.kiaAlsOpenJa)}.` : ""}</div>}
+      </div>
+    </div>
+  );
+}
+function ExtraControles({ data, onBevestig, onBevestigAlles, onVerplaats, onOpenLease, onVerwijderDubbel, onActivaExcl, onKia }) {
   const uitOmzet = data.uitgavenAlsOmzet || [], dubbel = data.dubbeleBetalingen || [], lease = data.leaseSignalen || [], btw = data.btwSchuld;
   const inclBtw = data.activaInclBtw || [];
-  if (!uitOmzet.length && !dubbel.length && !lease.length && !btw && !inclBtw.length) return null;
+  const buitenland = data.buitenlandVerlegd || [];
+  const korVerlegd = data.korVerlegd || [];
+  const kiaVragen = onKia ? data.kiaVragen || [] : [];
+  if (!uitOmzet.length && !dubbel.length && !lease.length && !btw && !inclBtw.length && !buitenland.length && !korVerlegd.length && !kiaVragen.length) return null;
   return (
     <>
+      {kiaVragen.map((j) => <KiaVraag key={j.jaar} j={j} onKia={onKia} />)}
+      {/* V3R2 — besluit Boska 22-12: KOR + buitenlandse diensten. Verlegde btw wel aangeven en betalen, geen aftrek; de betaling is kosten. */}
+      {korVerlegd.length > 0 && (
+        <div>
+          <h4 className="font-semibold text-slate-800 mb-1.5">KOR: btw over buitenlandse diensten wel betalen</h4>
+          {korVerlegd.map((j) => (
+            <div key={j.jaar} className="rounded-lg bg-white border border-slate-100 p-3 mb-2">
+              <p><strong>{j.jaar}</strong>: diensten uit het buitenland: {j.leveranciers.join(", ")}, samen <strong>{eur(j.bedrag)}</strong>. Daarover is <strong>{eur(j.btw)}</strong> btw verschuldigd (21%).
+                {j.betaald > 0.004 ? ` Volgens de bank is in ${j.jaar} ${eur(j.betaald)} omzetbelasting betaald.` : ` Volgens de bank is in ${j.jaar} nog geen omzetbelasting betaald.`}</p>
+              <p className="text-slate-500">Ook met de KOR is bij deze diensten de btw verlegd: je geeft die btw aan (rubriek 4a of 4b) en betaalt hem, en je mag hem niet aftrekken. De betaling aan de Belastingdienst (categorie "Belastingen: OB") telt daarom als kosten in de winst. Staat er op de factuur toch Nederlandse btw, dan hoeft dit niet.</p>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <Knop primair onClick={() => (onBevestigAlles ? onBevestigAlles([`korVerlegd|${j.jaar}`]) : onBevestig(`korVerlegd|${j.jaar}`))}>Gezien, aangegeven of geregeld</Knop>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {/* V3R0 — buitenlandse digitale diensten: standaard btw verlegd (4b, per saldo € 0); per leverancier om te zetten naar NL-btw. */}
+      {buitenland.length > 0 && (
+        <div>
+          <h4 className="font-semibold text-slate-800 mb-1.5">Buitenlandse diensten: btw verlegd?</h4>
+          {buitenland.map((b) => (
+            <div key={b.naam} className="rounded-lg bg-white border border-slate-100 p-3 mb-2">
+              <p><strong>{b.naam}</strong>: {b.aantal}× betaald, samen <strong>{eur(b.bedrag)}</strong> ({b.jaren.join(", ")}).
+                {b.nl ? " Nu gerekend met Nederlandse btw (21% voorbelasting in het bedrag)." : " Nu gerekend als factuur zonder btw: de btw is verlegd (rubriek 4b, per saldo € 0) en de kosten zijn het hele bedrag."}</p>
+              <p className="text-slate-500">Staat er op de factuur geen btw (btw-nummer opgegeven), dan is de btw verlegd. Staat er 21% btw op, kies dan "met Nederlandse btw".</p>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <Knop primair onClick={() => (onBevestigAlles ? onBevestigAlles([`verlegd|${b.naam}`]) : onBevestig(`verlegd|${b.naam}`))}>Klopt, factuur zonder btw</Knop>
+                <Knop onClick={() => (onBevestigAlles ? onBevestigAlles([`verlegd|${b.naam}`, `verlegdNL|${b.naam}`]) : onBevestig(`verlegdNL|${b.naam}`))}>Factuur was met Nederlandse btw</Knop>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
       {inclBtw.length > 0 && (
         <div>
           <h4 className="font-semibold text-slate-800 mb-1.5">Aanschafwaarde inclusief btw</h4>
@@ -282,14 +347,14 @@ function ExtraControles({ data, onBevestig, onVerplaats, onOpenLease, onVerwijde
   );
 }
 
-export default function AanvullendeControles({ data, onBevestig, onBevestigAlles, onToepassenTerugkerend, onToepassenTerugkerendAlle, onVerplaatsBijschrijvingen, onFactuurjaar, onFactuurjaarBoeking, onKostenVorigJaar, onOpenLease, onVerwijderDubbel, onActivaExcl }) {
+export default function AanvullendeControles({ data, onBevestig, onBevestigAlles, onToepassenTerugkerend, onToepassenTerugkerendAlle, onVerplaatsBijschrijvingen, onFactuurjaar, onFactuurjaarBoeking, onKostenVorigJaar, onOpenLease, onVerwijderDubbel, onActivaExcl, onKia }) {
   const [openOverride, setOpenOverride] = useState(null);
   if (!data) return null;
   const { dekking, terugkerend, sprongen } = data;
   const kostenIn = data.kostenIn || [];
   // 15V7: jaarverschillen (sprongen) zijn "inzicht" en tellen niet mee als punt om te bekijken.
   const totaal = (dekking.aantalVerdacht > 0 ? 1 : 0) + terugkerend.length + kostenIn.length + (data.grooteTeruggaven || []).length
-    + (data.uitgavenAlsOmzet || []).length + (data.dubbeleBetalingen || []).length + (data.leaseSignalen || []).length + (data.btwSchuld ? 1 : 0) + (data.activaInclBtw || []).length;
+    + (data.uitgavenAlsOmzet || []).length + (data.dubbeleBetalingen || []).length + (data.leaseSignalen || []).length + (data.btwSchuld ? 1 : 0) + (data.activaInclBtw || []).length + (data.buitenlandVerlegd || []).length + (data.korVerlegd || []).length + (data.kiaVragen || []).reduce((n, j) => n + j.open.length, 0);
   const gatenAlleen = !!data.gatenAlleen;
   const open = openOverride === null ? totaal > 0 : openOverride;
   const inzichtTekst = sprongen.length > 0 ? ` · inzicht: ${sprongen.length}` : "";
@@ -342,7 +407,7 @@ export default function AanvullendeControles({ data, onBevestig, onBevestigAlles
             <p className="text-xs text-slate-400">Groen = transacties · grijs = geen mutaties (saldo klopt) · amber = controleren · licht = buiten de geladen periode</p>
           </div>
 
-          <ExtraControles data={data} onBevestig={onBevestig} onVerplaats={onVerplaatsBijschrijvingen} onOpenLease={onOpenLease} onVerwijderDubbel={onVerwijderDubbel} onActivaExcl={onActivaExcl} />
+          <ExtraControles data={data} onBevestig={onBevestig} onBevestigAlles={onBevestigAlles} onVerplaats={onVerplaatsBijschrijvingen} onOpenLease={onOpenLease} onVerwijderDubbel={onVerwijderDubbel} onActivaExcl={onActivaExcl} onKia={onKia} />
 
           <FactuurjaarBlok overzicht={data.factuurjaar} uit={data.factuurjaarUit} onFactuurjaar={onFactuurjaar} onFactuurjaarBoeking={onFactuurjaarBoeking} />
 

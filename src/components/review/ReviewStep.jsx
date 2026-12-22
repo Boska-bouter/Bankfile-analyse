@@ -44,7 +44,7 @@ function ReviewRow({ item, defaultCategory, onMark, onConfirm, confirmButtonClas
         <BoekingenLijst txs={item.txs} className="mt-1" />
       </div>
       {/* release30V6 — één gegroepeerde keuzelijst (groep → soort) i.p.v. eerst groep, dan soort */}
-      <CategorieSelect value={category} onChange={(c) => apply(c, type)} className="rounded-lg border border-slate-300 px-2 py-1.5 text-xs max-w-[16rem]" />
+      <CategorieSelect value={category} rekening={item.rekeningSoort || null} onChange={(c) => apply(c, type)} className="rounded-lg border border-slate-300 px-2 py-1.5 text-xs max-w-[16rem]" />
       {/* beide-V3R0 — in een privédossier is alles privé: geen keuze zakelijk/privé */}
       {!getCategorieProfiel() && <select value={type} onChange={(e) => apply(category, e.target.value)} className="rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
         <option value="Prive">Privé</option>

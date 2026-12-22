@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { activaBtwSleutel } from "../tax/activaBtw.js";
+import { kiaSleutel } from "../tax/kia.js";
 import { INCOME_TRANSFER_CATEGORIES } from "../classification/categories.js";
 import { computeQuarterlyBtwForYear } from "../tax/btw.js";
 import { computeYearlySummary, computeYearlyOpenOB } from "../tax/yearlySummary.js";
@@ -89,7 +90,7 @@ export function useJaarBerekening(p) {
   // kaart mee in de winst — zelfde bedrag als in het BV-rapport (computeBvWinstInvoer in aangiftevoorstel-bv.js).
   const bvLeaseAutoWinstCorrectieActiveYear = useMemo(
     () => (activeYear && rechtsvorm === "bv" ? computeBvWinstInvoer(activeYear, classified, effectiveCategoryBtwRates, btwVerlegd, loanSummary, loanDetails, leaseSummary, leaseDetails, activaDetails, {}).leaseAutoWinstCorrectie : 0),
-    [activeYear, rechtsvorm, classified, effectiveCategoryBtwRates, btwVerlegd, loanSummary, loanDetails, leaseSummary, leaseDetails, activaDetails, activaBtwSleutel()]
+    [activeYear, rechtsvorm, classified, effectiveCategoryBtwRates, btwVerlegd, loanSummary, loanDetails, leaseSummary, leaseDetails, activaDetails, activaBtwSleutel(), kiaSleutel()]
   );
   const winstCorrectieActiveYear =
     (leaseAutoKostenForActiveYear?.winstCorrectie || 0) - (gedeeldeHuurForActiveYear?.nietAftrekbaarBedrag || 0) -
@@ -111,7 +112,7 @@ export function useJaarBerekening(p) {
   ].filter((d) => d && Math.abs(d.bedrag) >= 0.5);
   const yearlySummary = useMemo(
     () => (activeYear ? computeYearlySummary(classified, activeYear, effectiveCategoryBtwRates, btwVerlegd, fixedCategories, INCOME_TRANSFER_CATEGORIES, voorbelastingExcluded, renteAftrekbaarActiveYear, winstCorrectieActiveYear, categoryZakelijkPercentageEff, autoStatus, heeftLeaseAutoDossierBreed) : null),
-    [classified, activeYear, effectiveCategoryBtwRates, btwVerlegd, fixedCategories, voorbelastingExcluded, renteAftrekbaarActiveYear, winstCorrectieActiveYear, categoryZakelijkPercentageEff, autoStatus, heeftLeaseAutoDossierBreed, activaBtwSleutel()]
+    [classified, activeYear, effectiveCategoryBtwRates, btwVerlegd, fixedCategories, voorbelastingExcluded, renteAftrekbaarActiveYear, winstCorrectieActiveYear, categoryZakelijkPercentageEff, autoStatus, heeftLeaseAutoDossierBreed, activaBtwSleutel(), kiaSleutel()]
   );
   const yearlyOpenOB = useMemo(
     () => computeYearlyOpenOB(classified, effectiveCategoryBtwRates, btwVerlegd, voorbelastingExcluded, huurZakelijkPercentageStatus, categoryZakelijkPercentageEff, autoStatus, heeftLeaseAutoDossierBreed, energieZakelijkPercentageStatus, gemeentelijkeKostenZakelijkPercentageStatus),
@@ -119,11 +120,11 @@ export function useJaarBerekening(p) {
   );
   const ibEstimate = useMemo(
     () => (yearlySummary ? estimateIncomeTax(yearlySummary.winst, activeYear) : { belasting: 0, geëxtrapoleerd: false }),
-    [yearlySummary, activeYear, tariefOverrides, overigInkomenBox1]
+    [yearlySummary, activeYear, tariefOverrides, overigInkomenBox1, kiaSleutel()]
   );
   const zvwEstimate = useMemo(
     () => (yearlySummary ? estimateZvw(yearlySummary.winst, activeYear) : { bijdrage: 0, geëxtrapoleerd: false, grondslag: 0, gemaximeerd: false }),
-    [yearlySummary, activeYear, tariefOverrides, overigInkomenBox1]
+    [yearlySummary, activeYear, tariefOverrides, overigInkomenBox1, kiaSleutel()]
   );
   // beide-V1R8 (fase 5) — privédossier: budget en belastingindicatie per jaar (calc/prive, tax/prive).
   const priveOverzicht = usePriveOverzicht({ actief: modus.berekening === "prive", transacties: classified, jaren: years, vasteCategorieen: fixedCategories, antwoorden: priveAntwoorden, eenvoudig: eenvoudigActief, tarieven: tariefOverrides });

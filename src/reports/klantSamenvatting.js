@@ -33,7 +33,7 @@ export function buildKlantSamenvattingHtml({ klantNaam, jaren = [], rechtsvorm, 
   const heeftBelasting = jaren.some((j) => j.belasting);
   const heeftBtw = jaren.some((j) => j.belasting && j.belasting.btw != null);
   const totaalLabel = "Totaal IB en Zvw";
-  const deelWaarde = (d) => (d.aftrek ? `− ${eur(Math.abs(d.bedrag))}` : bedrag(d.bedrag));
+  const deelWaarde = (d) => (d.aftrek ? `− ${eur(Math.abs(d.bedrag))}` : d.bij ? `+ ${eur(Math.abs(d.bedrag))}` : bedrag(d.bedrag));
   const hkNoten = jaren.filter((j) => j.hkNoot);
   const hkNootHtml = hkNoten.length
     ? `<p class="noot">De heffingskorting (${hkNoten.map((j) => `${meer ? `${esc(j.jaar)}: ` : ""}${eur(j.hkNoot.totaal)}`).join(", ")}) is hoger dan de berekende IB. Een heffingskorting verlaagt de IB hooguit tot € 0; het restant wordt niet uitbetaald. Op de Zvw-bijdrage telt de heffingskorting niet.</p>`

@@ -116,7 +116,7 @@ export default function EenvoudigeApp({
   const maxTotaal = useRef({}); // vast totaal per jaar, zodat "Vraag x van y" niet verspringt // aantal beantwoorde vragen per jaar (voor de voortgangsbalk)
   const [anders, setAnders] = useState("");
   const bevestigd = useMemo(() => maakBevestigd(reviewedOverigKeys, reviewedPersonKeys), [reviewedOverigKeys, reviewedPersonKeys]);
-  const omzet = jaarSummary?.zakelijkeInkomstenNetto || 0;
+  const omzet = (jaarSummary?.zakelijkeInkomstenNetto || 0) - (jaarSummary?.verkoopOnderneming || 0); // V3R3 — verkoop onderneming is geen omzet
   // beide-V8R4 — met open basisvragen nooit "Betrouwbaar": die antwoorden kunnen de uitkomst nog flink veranderen.
   const b = useMemo(() => {
     const r = berekenBetrouwbaarheid(classified, jaar, bevestigd, omzet);
@@ -187,11 +187,11 @@ export default function EenvoudigeApp({
   const btwJaar = fis?.btw ? fis.btw.reduce((a, v) => a + v, 0) : null;
   const bruikbaar = b.oordeel !== "onzeker"; // nieuw-V3R4 — op het onzekere bedrag in euro's, zie calc/eenvoudig.js
   // nieuw-V1R09 — wat is er veranderd sinds je Eenvoudig verliet (door wijzigingen in Uitgebreid)?
-  const nu = { winst: Math.round(jaarSummary?.winst || 0), belasting: ibZvw != null ? Math.round(ibZvw) : null, btw: btwJaar != null ? Math.round(btwJaar) : null };
+  const nu = { winst: Math.round(jaarSummary?.winstWv ?? jaarSummary?.winst ?? 0), belasting: ibZvw != null ? Math.round(ibZvw) : null, btw: btwJaar != null ? Math.round(btwJaar) : null };
   const verschillen = gezien && !uitkomst ? [
     ["winst", "Winst"], ["belasting", "Belasting (IB + Zvw)"], ["btw", "BTW over het jaar"],
   ].filter(([k]) => gezien[k] != null && nu[k] != null && Math.abs(gezien[k] - nu[k]) >= 1).map(([k, t]) => ({ k, t, van: gezien[k], naar: nu[k] })) : [];
-  const overigeWinst = (jaarSummary?.winst || 0) - ((jaarSummary?.zakelijkeInkomstenNetto || 0) - (jaarSummary?.zakelijkeKostenNetto || 0));
+  const overigeWinst = (jaarSummary?.winstWv ?? jaarSummary?.winst ?? 0) - ((jaarSummary?.zakelijkeInkomstenNetto || 0) - (jaarSummary?.zakelijkeKostenNetto || 0));
 
 
   return (
@@ -405,8 +405,8 @@ export default function EenvoudigeApp({
           {uitkomst ? uitkomst({ bruikbaar, naarNakijken: () => setStap(2) }) : <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             <div className="rounded-2xl border border-slate-200 bg-white p-4">
               <p className="text-xs text-slate-500">Wat heeft het bedrijf verdiend?</p>
-              <p className="my-1 text-3xl font-extrabold">{r0(jaarSummary?.winst)}</p>
-              <Rij label="Ontvangen van klanten" waarde={r0(jaarSummary?.zakelijkeInkomstenNetto)} />
+              <p className="my-1 text-3xl font-extrabold">{r0(jaarSummary?.winstWv ?? jaarSummary?.winst)}</p>
+              <Rij label="Ontvangen van klanten" waarde={r0((jaarSummary?.zakelijkeInkomstenNetto || 0) - (jaarSummary?.verkoopOnderneming || 0))} />
               <Rij label="Kosten van het bedrijf" waarde={`− ${r0(jaarSummary?.zakelijkeKostenNetto)}`} />
               {Math.abs(overigeWinst) >= 1 && <Rij label={overigeDelen.length === 1 ? "Overige aftrek" : "Overige posten"} waarde={`${overigeWinst < 0 ? "− " : ""}${r0(Math.abs(overigeWinst))}`} />}
               {/* beide-V8R9 — waar de overige posten uit bestaan, met een link om het na te kijken. */}

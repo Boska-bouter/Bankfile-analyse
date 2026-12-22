@@ -1,6 +1,7 @@
 import { CATEGORY_ORDER, fiscalTreatmentOf, GEDEELDE_HUUR_CATEGORIE, GEDEELDE_ENERGIE_CATEGORIE, GEDEELDE_GEMEENTELIJKE_KOSTEN_CATEGORIE, TELECOM_SPLITSING } from "../classification/categories.js";
-import { effectiveZakelijkPercentage, rawBtw, btwBijTeruggave } from "./categorySplit.js";
+import { effectiveZakelijkPercentage, rawBtw, btwBijTeruggave, btwTariefVoor } from "./categorySplit.js";
 import { activaBtwBoekingen } from "./activaBtw.js";
+import { isVerlegdeInkoop, btw4bVan, verlegdRubriek, verlegdNietAftrekbaar } from "./buitenlandBtw.js";
 
 // Standaard BTW-percentage per categorie — het bedrag op de bank is altijd inclusief BTW.
 // Standaard 21%, met een vaste lijst uitzonderingen op 0%.
@@ -51,7 +52,7 @@ DEFAULT_BTW_RATES["Reiskosten (OV)"] = 9; // personenvervoer valt onder het lage
 DEFAULT_BTW_RATES["Privé - openbaar vervoer"] = 9;
 // beide-V16R5 — internationale vluchten: 0% btw (binnenlandse vluchten zijn zeldzaam).
 DEFAULT_BTW_RATES["Reiskosten (vliegtickets)"] = 0;
-DEFAULT_BTW_RATES["Reiskosten (hotel & verblijf)"] = 9; // logies t/m 2025 laag tarief (vanaf 2026 21%, per boeking aan te passen)
+DEFAULT_BTW_RATES["Reiskosten (hotel & verblijf)"] = 9; // logies t/m 2025 laag tarief; V2R8: boekingen vanaf 2026 rekenen met 21% (btwTariefVoor in categorySplit.js)
 DEFAULT_BTW_RATES["Privé - vliegtickets"] = 0;
 DEFAULT_BTW_RATES["Zakelijke inkoop voedingsmiddelen"] = 9; // nieuw-V3R7 — eten en drinken, laag tarief (vast, zie FIXED_BTW_RATE_CATEGORIES)
 DEFAULT_BTW_RATES["Zakelijke inkomsten 9%"] = 9; // voor wie zowel laag- als hoogbelaste diensten factureert
@@ -131,9 +132,10 @@ export function metActivaBtw(classified, year = null) {
 export function computeBtw(tx, categoryBtwRates, btwVerlegd) {
   if (fiscalTreatmentOf(tx.category) === "geen") return 0;
   if (tx.btwBedrag != null) return tx.amount < 0 ? -tx.btwBedrag : tx.btwBedrag; // V2R7 — tax/activaBtw.js
+  if (isVerlegdeInkoop(tx)) return 0; // V3R0 — buitenlandse dienst, btw verlegd (tax/buitenlandBtw.js)
   const effectiefVerlegd = tx.btwVerlegd != null ? tx.btwVerlegd : btwVerlegd;
   if (effectiefVerlegd && tx.category === "Zakelijke inkomsten") return 0;
-  const rate = categoryBtwRates[tx.category];
+  const rate = btwTariefVoor(tx, categoryBtwRates);
   if (!rate) return 0;
   const terug = btwBijTeruggave(tx, rate);
   if (terug != null) return terug;
@@ -197,10 +199,19 @@ export function computeQuarterlyBtwForYear(classified, year, categoryBtwRates, b
         omzetBruto9: 0, verschuldigdBtw9: 0,
         omzetBruto0: 0,
         omzetBrutoVerlegd: 0,
-        kostenBruto: 0, voorbelasting: 0,
+        kostenBruto: 0, voorbelasting: 0, omzet4a: 0, btw4a: 0, omzet4b: 0, btw4b: 0,
       };
     }
     const factor = percentage / 100;
+    // V3R0 — verlegde btw buitenlandse dienst: 4b (bedrag + btw) en dezelfde btw in 5b. Het saldo verandert daardoor niet; de velden
+    // omzet4b/btw4b zijn alleen voor de weergave (voorbelasting blijft zonder deze btw, zodat elk bestaand saldo klopt).
+    // V3R2 — 4a/4b altijd het volle bedrag; het niet-aftrekbare deel (uitgesloten categorie of zakelijk % < 100) gaat van de
+    // voorbelasting af, zodat 5b (= voorbelasting + btw4a + btw4b) alleen het aftrekbare deel bevat en het saldo stijgt.
+    if (isVerlegdeInkoop(tx)) {
+      const r = verlegdRubriek(tx) === "4a" ? "4a" : "4b";
+      map[key][`omzet${r}`] += -tx.amount; map[key][`btw${r}`] += btw4bVan(tx.amount);
+      map[key].voorbelasting -= verlegdNietAftrekbaar(tx, factor, voorbelastingExcluded.includes(tx.category));
+    }
     const btw = rawBtw(tx, categoryBtwRates, btwVerlegd) * factor;
     const isIncomeCategory = tx.category === "Zakelijke inkomsten" || tx.category === "Zakelijke inkomsten 0%" || tx.category === "Zakelijke inkomsten 9%" || tx.category === "Zakelijke inkomsten 21%";
     if (isIncomeCategory) {

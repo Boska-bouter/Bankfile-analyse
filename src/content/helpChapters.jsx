@@ -498,9 +498,9 @@ export const HELP_CHAPTERS = [
           (minimaal € 60), tot 10% van het inkomen. Alleen giften aan een ANBI tellen mee.
         </p>
         <p>
-          <strong>Investeringsaftrek (KIA)</strong> wordt hier automatisch voorgesteld op basis van wat er in het
-          Activa-paneel aan bedrijfsmiddel-investeringen dat jaar is ingevuld — niet elk bedrijfsmiddel telt mee
-          (personenauto's en grond meestal niet), dus dit is een mogelijke, geen definitieve aftrek.
+          <strong>Investeringsaftrek (KIA)</strong>: per bedrijfsmiddel kies je bij Controleren → Aanvullende controles
+          "Ja, telt mee" of "Nee". Alleen bij Ja gaat de KIA van de winst af. Nee bij bijvoorbeeld grond, een woning of iets
+          gekocht van partner of familie; een personenauto alleen bij 0 g CO2/km. Minder dan € 450 telt nooit mee.
         </p>
         <p className="text-xs text-slate-400">
           Dit paneel toont een snelle indicatie voor het actieve jaar alleen. Genereer het Indicatieve
