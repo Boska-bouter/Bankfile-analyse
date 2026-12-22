@@ -26,19 +26,21 @@ export default function JaaroverzichtCard({ year, summary, previousSummary, show
   // hele kaart uit het standaard-dashboard verdween. Nu tonen we altijd de kaart, met €0,00-
   // placeholders en zonder trend-badges wanneer er nog geen data is.
   const hasSummary = !!summary;
-  const omzet = summary?.zakelijkeInkomstenNetto ?? 0;
+  // V3R3 — controle 22-12 punt 2.7: de verkoop van de onderneming (goodwill) is geen omzet; apart getoond (telt wel in de winst).
+  const verkoop = summary?.verkoopOnderneming || 0;
+  const omzet = (summary?.zakelijkeInkomstenNetto ?? 0) - verkoop;
   const kosten = summary?.zakelijkeKostenNetto ?? 0;
-  const winst = summary?.winst ?? 0;
-  const prevOmzet = previousSummary?.zakelijkeInkomstenNetto;
+  const winst = summary?.winstWv ?? summary?.winst ?? 0;
+  const prevOmzet = previousSummary ? (previousSummary.zakelijkeInkomstenNetto ?? 0) - (previousSummary.verkoopOnderneming || 0) : undefined;
   const prevKosten = previousSummary?.zakelijkeKostenNetto;
-  const prevWinst = previousSummary?.winst;
+  const prevWinst = previousSummary?.winstWv ?? previousSummary?.winst;
   // Bruto omzet (incl. BTW) en het effectieve BTW-tarief dat daarop is toegepast — ontbrak hier
   // nog helemaal (alleen de nette omzet excl. BTW stond hierboven als "Omzet"). zakelijkeInkomsten
   // (bruto, incl. BTW) en verschuldigdBtw komen uit dezelfde computeYearlySummary-berekening als
   // "Omzet"/"Kosten"/"Winst" hierboven — geen nieuwe berekening. Bij BTW-verlegd of gemengde
   // tarieven (9%/21% door elkaar) is dit het GEWOGEN GEMIDDELDE tarief over de hele omzet van het
   // jaar, niet per se één van de twee wettelijke tarieven zelf.
-  const brutoOmzet = summary?.zakelijkeInkomsten ?? 0;
+  const brutoOmzet = (summary?.zakelijkeInkomsten ?? 0) - verkoop;
   const verschuldigdBtwOmzet = summary?.verschuldigdBtw ?? 0;
   const btwTariefPct = hasSummary && omzet > 0 ? Math.round((verschuldigdBtwOmzet / omzet) * 100) : null;
 
@@ -72,6 +74,12 @@ export default function JaaroverzichtCard({ year, summary, previousSummary, show
           {hasSummary && showTrend && <DeltaBadge pct={pctDelta(winst, prevWinst)} />}
         </div>
       </div>
+      {hasSummary && Math.abs(verkoop) >= 0.5 && (
+        <p className="-mt-1 text-xs text-slate-500">Verkoop onderneming <span className="font-semibold text-slate-700">{eur(verkoop)}</span>: niet in de omzet, wel in de winst.</p>
+      )}
+      {hasSummary && (summary?.kia || 0) >= 0.5 && (
+        <p className="-mt-1 text-xs text-slate-500">Investeringsaftrek (KIA) <span className="font-semibold text-slate-700">{eur(summary.kia)}</span>: gaat van de winst af voor de belasting.</p>
+      )}
       {hasSummary && (
         <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-2 text-xs text-slate-400">
           <span>

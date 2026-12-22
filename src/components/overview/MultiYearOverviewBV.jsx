@@ -80,7 +80,7 @@ export default function MultiYearOverviewBV({
                 if (!summary) return null;
                 const vpbEstimate = estimateVpb(summary.winst, year);
                 const kosten = kostenTotaalByYear?.[year] ?? summary.zakelijkeKostenNetto;
-                const resultaatNaVpb = summary.winst - vpbEstimate.belasting;
+                const resultaatNaVpb = (summary.winstWv ?? summary.winst) - vpbEstimate.belasting;
                 const rc = rcVerloop?.[year] || { mutatieDitJaar: 0, standEindJaar: 0 };
                 const ev = evVerloop?.[year] || { dividend: 0 };
                 const dgaSalaris = dgaSalarisByYear?.[year] || 0;
@@ -93,7 +93,7 @@ export default function MultiYearOverviewBV({
                     <td className="py-2 pr-3 font-medium">{year}</td>
                     <td className="py-2 px-3 text-right font-mono text-emerald-700 whitespace-nowrap">{eurTight(summary.zakelijkeInkomstenNetto)}</td>
                     <td className="py-2 px-3 text-right font-mono text-rose-700 whitespace-nowrap">-{eurTight(kosten)}</td>
-                    <td className="py-2 px-3 text-right font-mono font-medium whitespace-nowrap">{eurTight(summary.winst)}</td>
+                    <td className="py-2 px-3 text-right font-mono font-medium whitespace-nowrap">{eurTight(summary.winstWv ?? summary.winst)}</td>
                     <td className="py-2 px-3 text-right font-mono text-slate-500 whitespace-nowrap">
                       -{eurTight(vpbEstimate.belasting)}{vpbEstimate.geëxtrapoleerd ? "*" : ""}
                     </td>

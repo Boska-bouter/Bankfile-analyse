@@ -2,6 +2,7 @@
 import { computeBtwPrivegebruikAuto } from "../tax/btwPrivegebruikAuto.js";
 import { activaBtwSleutel } from "../tax/activaBtw.js";
 import { useMemo } from "react";
+import { kiaSleutel } from "../tax/kia.js";
 import { INCOME_TRANSFER_CATEGORIES } from "../classification/categories.js";
 import { combineAutoKosten, metBtwPrivegebruik, computeAutoActivaKostenVoorJaar } from "../tax/autoActiva.js";
 import { computeActivaAfschrijvingForYear } from "../tax/activa.js";
@@ -56,5 +57,5 @@ export function useYearlySummaries(p) {
     }
     return map;
   // eenvoudigLease: de opgegeven leaserente (beide-V10R5) wordt via tax/eenvoudigLease.js gelezen
-  }, [eenvoudigLease, years, classified, effectiveCategoryBtwRates, btwVerlegd, fixedCategories, voorbelastingExcluded, loanSummary, loanDetails, leaseSummary, leaseDetails, rechtsvorm, huurZakelijkPercentageStatus, energieZakelijkPercentageStatus, gemeentelijkeKostenZakelijkPercentageStatus, categoryZakelijkPercentageEff, autoStatus, heeftLeaseAutoDossierBreed, autoActivaDetails, autoWizardStatus, kmVergoedingDetails, activaSummary, activaDetails, activaBtwSleutel()]);
+  }, [eenvoudigLease, years, classified, effectiveCategoryBtwRates, btwVerlegd, fixedCategories, voorbelastingExcluded, loanSummary, loanDetails, leaseSummary, leaseDetails, rechtsvorm, huurZakelijkPercentageStatus, energieZakelijkPercentageStatus, gemeentelijkeKostenZakelijkPercentageStatus, categoryZakelijkPercentageEff, autoStatus, heeftLeaseAutoDossierBreed, autoActivaDetails, autoWizardStatus, kmVergoedingDetails, activaSummary, activaDetails, activaBtwSleutel(), kiaSleutel()]);
 }

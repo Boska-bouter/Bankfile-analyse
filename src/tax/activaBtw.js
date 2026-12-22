@@ -1,3 +1,4 @@
+import { buitenlandSleutel } from "./buitenlandBtw.js";
 // V2R7 — Boska 18-12: btw op bedrijfsmiddelen.
 // Bankaankoop ("Zakelijk - apparatuur/machines"): de btw zit in het bankbedrag en telt via het categorietarief als voorbelasting;
 // de aanschafwaarde is het bedrag excl. btw. Handmatig bedrijfsmiddel (zonder bankbetaling): de opgegeven "betaalde btw"
@@ -59,5 +60,6 @@ export function lijktInclusiefBtw(activum, details, categoryBtwRates) {
 
 // Sleutel voor useMemo-afhankelijkheden: verandert als de btw van een handmatig bedrijfsmiddel verandert.
 export function activaBtwSleutel() {
-  return activaBtwBoekingen().map((t) => `${t.id}:${t.month}:${t.btwBedrag}:${t.amount}`).join("|");
+  // V3R0 — ook de keuzes "toch met Nederlandse btw" bij buitenlandse leveranciers (tax/buitenlandBtw.js).
+  return activaBtwBoekingen().map((t) => `${t.id}:${t.month}:${t.btwBedrag}:${t.amount}`).join("|") + "#" + buitenlandSleutel();
 }

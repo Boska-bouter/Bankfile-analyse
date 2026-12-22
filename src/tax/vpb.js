@@ -49,7 +49,7 @@ export const BOX2_TARIEVEN_BY_YEAR = {
   2024: { brackets: [{ tot: 67000, tarief: 0.245 }, { tot: Infinity, tarief: 0.33 }] },
   2025: { brackets: [{ tot: 67804, tarief: 0.245 }, { tot: Infinity, tarief: 0.31 }] },
   2026: { brackets: [{ tot: 68843, tarief: 0.245 }, { tot: Infinity, tarief: 0.31 }] },
-  2027: { brackets: [{ tot: 69607, tarief: 0.245 }, { tot: Infinity, tarief: 0.31 }] }, // voorlopig (Belastingplan 2027)
+  2027: { brackets: [{ tot: 68843, tarief: 0.235 }, { tot: Infinity, tarief: 0.29 }] }, // V2R8 — gelijk aan tarievenbestand 2026-12-05
 };
 
 // dividendBedrag is het bedrag dat de DGA in dit jaar privé ontvangt (dus ná een eventuele

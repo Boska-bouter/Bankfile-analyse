@@ -194,7 +194,7 @@ export function useJaarGroepen(invoer) {
     const resultaatNaVpbPerJaar = {};
     for (const y of years) {
       const s = yearlySummaries[y];
-      if (s) resultaatNaVpbPerJaar[y] = s.winst - estimateVpb(s.winst, y).belasting;
+      if (s) resultaatNaVpbPerJaar[y] = (s.winstWv ?? s.winst) - estimateVpb(s.winst, y).belasting; // V3R3 — KIA alleen in de Vpb
     }
     return computeEigenVermogenVerloop(classified, years, resultaatNaVpbPerJaar);
   }, [classified, years, yearlySummaries]);

@@ -720,15 +720,14 @@ function LeaseContractSection({ form, onChange, segmentTransactions, title, canR
                     onChange={(e) => onChange({ ...form, kiaStatus: e.target.value === "controleren" ? "" : e.target.value })}
                     className="w-full rounded-lg border border-slate-300 px-2 py-1.5"
                   >
-                    <option value="controleren">Handmatig controleren (standaard)</option>
-                    <option value="kwalificeert">Waarschijnlijk kwalificerend</option>
-                    <option value="uitgesloten">Niet meegenomen (sluit uit van KIA)</option>
+                    <option value="controleren">Nog niet beantwoord (telt niet mee)</option>
+                    {form.kiaStatus === "kwalificeert" && <option value="kwalificeert">Eerder: waarschijnlijk kwalificerend (nog bevestigen)</option>}
+                    <option value="ja">Ja, telt mee voor de KIA</option>
+                    <option value="uitgesloten">Nee, telt niet mee</option>
                   </select>
                 </label>
                 <p className="text-xs text-slate-400 mt-1">
-                  Niet elk bedrijfsmiddel kwalificeert (bijv. een drempelbedrag per object, of grond) —
-                  deze app kent die uitzonderingen niet uit bankgegevens, dus controleer dit zelf.
-                  "Niet meegenomen" sluit dit object uit van het KIA-bedrag in het aangiftevoorstel.
+                  Alleen bij "Ja" telt de investeringsaftrek mee in de winst en de aangifte. Minder dan € 450 telt nooit mee.
                 </p>
               </>
             )}

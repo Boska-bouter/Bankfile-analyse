@@ -15,7 +15,7 @@ export const AOW_SCHIJF_BY_YEAR = {
   2024: { tot: 38098, tarief: 0.1907 },
   2025: { tot: 38441, tarief: 0.1792 },
   2026: { tot: 38883, tarief: 0.1785 },
-  2027: { tot: 39247, tarief: 0.1833 },
+  2027: { tot: 39337, tarief: 0.1794 }, // V2R8 — gelijk aan tarievenbestand 2026-12-05
 };
 
 // Heffingskortingen voor AOW-gerechtigden: de algemene heffingskorting en arbeidskorting zijn ongeveer de helft
@@ -29,7 +29,7 @@ export const OUDERENKORTING_BY_YEAR = {
   2024: { max: 2010, grens: 44770, afbouwPct: 15 },
   2025: { max: 2035, grens: 45308, afbouwPct: 15 },
   2026: { max: 2067, grens: 46002, afbouwPct: 15 },
-  2027: { max: 1993, grens: 46557, afbouwPct: 15 },
+  2027: { max: 2100, grens: 46718, afbouwPct: 15 }, // V2R8 — gelijk aan tarievenbestand 2026-12-05
 };
 
 // Eigen woning: forfait als percentage van de WOZ-waarde, daarboven (villagrens) een hoger percentage;
@@ -56,7 +56,7 @@ export const BOX3_BY_YEAR = {
   2025: { heffingsvrij: 57684, sparenPct: 1.37, beleggenPct: 5.88, schuldenPct: 2.7, schuldendrempel: 3800, tariefPct: 36 },
   // beide-V6R6 — heffingsvrij 2026 gecorrigeerd: was 51.396, moet 59.357 zijn.
   2026: { heffingsvrij: 59357, sparenPct: 1.28, beleggenPct: 6.0, schuldenPct: 2.7, schuldendrempel: 3800, tariefPct: 36 },
-  2027: { heffingsvrij: 60098, sparenPct: 1.27, beleggenPct: 6.37, schuldenPct: 2.7, schuldendrempel: 3800, tariefPct: 36 },
+  2027: { heffingsvrij: 60280, sparenPct: 1.27, beleggenPct: 6.38, schuldenPct: 2.85, schuldendrempel: 3800, tariefPct: 36 }, // V2R8 — gelijk aan tarievenbestand 2026-12-05
 };
 
 // Persoonsgebonden aftrek. Giften: drempel 1% van het drempelinkomen (minimaal € 60), maximaal 10%.
@@ -69,6 +69,7 @@ export const AFTREK_BY_YEAR = {
   2024: { giftenMin: 60, giftenPct: 1, giftenMaxPct: 10, zorgVast: 154, zorgLaag: 9344, zorgPct: 1.65, zorgHoog: 49647, zorgExtraPct: 5.75 },
   2025: { giftenMin: 60, giftenPct: 1, giftenMaxPct: 10, zorgVast: 159, zorgLaag: 9631, zorgPct: 1.65, zorgHoog: 51168, zorgExtraPct: 5.75 },
   2026: { giftenMin: 60, giftenPct: 1, giftenMaxPct: 10, zorgVast: 166, zorgLaag: 9680, zorgPct: 1.65, zorgHoog: 51411, zorgExtraPct: 5.75 },
+  2027: { giftenMin: 60, giftenPct: 1, giftenMaxPct: 10, zorgVast: 166, zorgLaag: 9680, zorgPct: 1.7, zorgHoog: 51411, zorgExtraPct: 6.5 }, // V2R8 — gelijk aan tarievenbestand 2026-12-05
 };
 
 const TABELLEN = { aow: AOW_SCHIJF_BY_YEAR, ouderen: OUDERENKORTING_BY_YEAR, woning: EIGEN_WONING_BY_YEAR, box3: BOX3_BY_YEAR, aftrek: AFTREK_BY_YEAR };

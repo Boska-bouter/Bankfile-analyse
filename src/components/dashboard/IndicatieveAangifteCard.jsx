@@ -84,7 +84,9 @@ export default function IndicatieveAangifteCard({ year, winst, indicatie, breakd
         </div>
         <div className="flex flex-col gap-1.5 border-t border-slate-100 pt-3">
           <Regel label={(indicatie.ib?.giftenAftrek || 0) > 0 ? "IB over belastbare winst min giften" : "IB over de belastbare winst"} waarde={eur(ibVoor)} />
-          <Regel label={hkRest > 0.005 ? `Heffingskorting (van ${eur(heffingskortingTotaal)})` : "Heffingskorting"} waarde={`− ${eur(hkToegepast)}`} />
+          {heffingskortingTotaal < -0.5
+            ? <Regel label="Heffingskorting lager door de winst" waarde={`+ ${eur(Math.abs(heffingskortingTotaal))}`} />
+            : <Regel label={hkRest > 0.005 ? `Heffingskorting (van ${eur(heffingskortingTotaal)})` : "Heffingskorting"} waarde={`− ${eur(hkToegepast)}`} />}
           <Regel label="IB te betalen" waarde={eur(ibNaHeffingskorting)} sterk />
           <Regel label="Zvw-bijdrage" waarde={eur(indicatie.zvw?.bijdrage || 0)} />
         </div>

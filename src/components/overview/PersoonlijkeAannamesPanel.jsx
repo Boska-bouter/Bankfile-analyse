@@ -9,6 +9,7 @@ import {
 } from "../../tax/incomeTax.js";
 import { computeInvesteringenForYear } from "../../tax/activa.js";
 import { computeLeaseInvesteringenForYear } from "../../tax/autoBijtelling.js";
+import { kiaVoorJaar } from "../../tax/kia.js";
 import { eur } from "../../utils/amounts.js";
 import HelpHint from "../shared/HelpHint.jsx";
 import { useOpenOnJump } from "../shared/useOpenOnJump.js";
@@ -137,6 +138,7 @@ export default function PersoonlijkeAannamesPanel({
   const totaalInvestering = activaInvestering.totaalInvestering + leaseInvestering.totaalInvestering;
   const activaOnvolledig = activaInvestering.onvolledig + leaseInvestering.onvolledig;
   const mogelijkeKia = totaalInvestering > 0 ? computeMogelijkeKia(totaalInvestering, activeYear) : 0;
+  void mogelijkeKia; // V3R3 — tekst gebruikt nu kiaVoorJaar
 
   const huurPercentageRaw = huurZakelijkPercentageStatus?.[activeYear];
   const huurBtwTarief = categoryBtwRates?.["Huur (deels zakelijk)"] || 0;
@@ -234,8 +236,31 @@ export default function PersoonlijkeAannamesPanel({
             />
             <p className="mt-1.5 text-xs text-slate-400">
               Bepaalt in welke schijf de winst valt en hoeveel heffingskorting daarbovenop nog meetelt. Is er geen ander
-              inkomen, laat dit dan leeg. Pensioen of ander niet-arbeidsinkomen: de arbeidskorting is dan te hoog geschat.
+              inkomen, laat dit dan leeg.
             </p>
+            {(overigInkomenBox1?.[activeYear] || 0) > 0 && (() => {
+              // V2R9 — Boska 22-12: loon of uitkering/pensioen. Een uitkering of pensioen telt niet mee voor de arbeidskorting.
+              const soort = tariefOverrides?.[activeYear]?.overigSoort === "uitkering" ? "uitkering" : "loon";
+              const zetSoort = (v) => {
+                const next = { ...(tariefOverrides || {}) };
+                const rest = { ...(next[activeYear] || {}) };
+                if (v === "uitkering") rest.overigSoort = "uitkering"; else delete rest.overigSoort;
+                if (Object.keys(rest).length) next[activeYear] = rest; else delete next[activeYear];
+                onSetTariefOverrides(next);
+              };
+              return (
+                <div className="mt-3">
+                  <label className="text-sm font-medium text-slate-700 block mb-1">Wat voor inkomen is dit?</label>
+                  <select value={soort} onChange={(e) => zetSoort(e.target.value)} className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm">
+                    <option value="loon">Loon uit werk</option>
+                    <option value="uitkering">Uitkering of pensioen</option>
+                  </select>
+                  <p className="mt-1.5 text-xs text-slate-400">
+                    Een uitkering of pensioen telt niet mee voor de arbeidskorting. Zijn het beide, kies dan "Loon uit werk" (voorzichtige schatting).
+                  </p>
+                </div>
+              );
+            })()}
             {(overigInkomenBox1?.[activeYear] || 0) > 0 && (() => {
               // nieuw-V4R4 — wens Boska 13-11: vragen over welk inkomen de heffingskorting wordt toegepast.
               const keuze = tariefOverrides?.[activeYear]?.kortingOp || "";
@@ -257,7 +282,7 @@ export default function PersoonlijkeAannamesPanel({
                   </select>
                   <p className="mt-1.5 text-xs text-slate-400">
                     De heffingskorting krijg je maar één keer. Meestal wordt die toegepast op het hoogste inkomen. Kies "overig inkomen"
-                    als de werkgever of uitkeringsinstantie de loonheffingskorting toepast; dan telt er voor de winst geen korting meer mee.
+                    als de werkgever of uitkeringsinstantie de loonheffingskorting toepast; dan telt er voor de winst geen korting meer mee{tariefOverrides?.[activeYear]?.overigSoort === "uitkering" ? ", behalve de arbeidskorting: die krijgt de winst wel, want een uitkering telt daar niet voor mee" : ""}.
                   </p>
                 </div>
               );
@@ -312,25 +337,27 @@ export default function PersoonlijkeAannamesPanel({
             {(overigInkomenBox1?.[activeYear] || 0) > 0 && (
               <p className="text-slate-500">
                 Overig inkomen {eur(overigInkomenBox1[activeYear])} is meegenomen: de belasting is het verschil met en zonder winst.
-                Heffingskorting toegepast op {heffingskortingen.kortingOp === "overig" ? "het overig inkomen, dus niet op de winst" : "de winst"}.
+                Heffingskorting toegepast op {heffingskortingen.kortingOp === "overig" ? "het overig inkomen, dus niet op de winst" : "de winst"}. De hoogte hangt af van winst en overig inkomen samen{heffingskortingen.totaal < -0.5 ? `: door de winst wordt de korting ${eur(Math.abs(heffingskortingen.totaal))} lager en de IB dus hoger` : ""}.
               </p>
             )}
             <p>
-              Mogelijke investeringsaftrek (KIA) {activeYear}: {totaalInvestering > 0 ? (
-                <strong>{eur(mogelijkeKia)}</strong>
-              ) : (
-                <span className="text-slate-400">€0,00 (geen investeringen in bedrijfsmiddelen gevonden dit jaar in het Activa-paneel of bij financiële lease)</span>
-              )}
-              {activaOnvolledig > 0 && (
-                <span className="block mt-1 text-amber-700">
-                  ⚠ {activaOnvolledig} bedrijfsmiddel(en)/leaseobject(en) nog niet (volledig) ingevuld — de KIA hierboven is daardoor mogelijk te laag.
-                </span>
-              )}
-              {totaalInvestering > 0 && (
-                <span className="block mt-1 text-slate-400">
-                  Een geleasede personenauto telt hier al niet mee (KIA geldt daar fiscaal niet voor); overige uitzonderingen (bijv. grond) kent deze app niet — controleer per bedrijfsmiddel de "KIA-beoordeling". Dit is een mogelijke, geen definitieve aftrek.
-                </span>
-              )}
+              {(() => { // V3R3 — controle 2.5: KIA bij "Ja" zit in de winst; open vragen staan bij Aanvullende controles.
+                const k = kiaVoorJaar(activeYear);
+                return (<>
+                  Investeringsaftrek (KIA) {activeYear}: {k.items.length > 0 ? <strong>{eur(k.kiaJa)}</strong> : <span className="text-slate-400">€0,00 (geen investeringen in bedrijfsmiddelen gevonden dit jaar in het Activa-paneel of bij financiële lease)</span>}
+                  {k.kiaJa > 0 && <span className="text-slate-500"> (bedrijfsmiddelen met Ja, al in de winst)</span>}
+                  {k.open.length > 0 && (
+                    <span className="block mt-1 text-amber-700">
+                      {k.open.length} bedrijfsmiddel{k.open.length === 1 ? "" : "en"} nog niet beoordeeld{k.kiaAlsOpenJa !== k.kiaJa ? ` (als ${k.open.length === 1 ? "dit meetelt" : "deze meetellen"}: KIA ${eur(k.kiaAlsOpenJa)})` : ""}: zie Controleren → Aanvullende controles.
+                    </span>
+                  )}
+                  {activaOnvolledig > 0 && (
+                    <span className="block mt-1 text-amber-700">
+                      ⚠ {activaOnvolledig} bedrijfsmiddel(en)/leaseobject(en) nog niet (volledig) ingevuld: die tellen nog niet mee voor de KIA.
+                    </span>
+                  )}
+                </>);
+              })()}
             </p>
             <p className="pt-1.5 border-t border-slate-200 text-slate-400">
               Dit is een snelle indicatie voor {activeYear} alleen — startersaftrek en verrekening van

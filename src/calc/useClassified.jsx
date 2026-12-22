@@ -2,7 +2,8 @@
 import { useMemo } from "react";
 import { SPLIT_CATEGORY_NAMES } from "../classification/categories.js";
 import { ibansMatch } from "../utils/normalization.js";
-import { detectOwnAccountTransfer, eigenRekeningVast, resolveClassification, overrideSleutel } from "../classification/classify.js";
+import { detectOwnAccountTransfer, eigenRekeningVast, resolveClassification, overrideSleutel, betaaldienstVoorstel } from "../classification/classify.js";
+import { counterpartyKey, ibanKey } from "../utils/normalization.js";
 import { koppelDoorsluisOverboekingen } from "../classification/doorsluis.js";
 import { scoreClassification } from "../classification/confidence.js";
 import { percentagesMetWerkruimte } from "../tax/werkruimte.js";
@@ -19,6 +20,7 @@ export function useClassified(p) {
     ZAKELIJKE_SPIEGEL_CATEGORIEEN, accountTypeByFile, businessExpenseKeywords, businessKeywords, categoryRules,
     eigenNamenKeywords, overridesByCounterparty, overridesByRow, ownAccountsElsewhereByFile: ownAccountsElsewhereByFile0, parsedFiles,
     transactions, zakelijkeSpaarKeywords, categoryZakelijkPercentage, werkruimteStatus, herkenning = null,
+    reviewedOverigKeys = null, // V3R3 — door de gebruiker als "Overig klopt zo" bevestigd
     leaseSoortWizard = null, // beide-V10R5 — "financial": automatisch herkende lease wordt financiële lease
     kostenVorigJaarNiet = null, // nieuw-V3R0 — [ids] automatisch verschoven teruggaven die toch in het jaar van ontvangst tellen
     kostenVorigJaar = null, // nieuw-V3R0 — [ids] teruggaven in een kostencategorie die bij het vorige jaar horen
@@ -149,7 +151,13 @@ export function useClassified(p) {
         const v = leerVoorstel(model, t, accountTypeByFile[t.source], t.category, { eigenNamen: eigenNamenKeywords });
         return v ? { ...t, category: v.categorie, geleerd: v, confidence: { level: "heuristic", label: leerLabel(v, t), geleerd: true } } : t;
       });
-    })();
+    })().map((t) => {
+      // V3R3 — controle 3.4: na het leren, Overig via betaaldienst/webwinkel op de zakelijke rekening → voorstel Zakelijke inkoop (geel).
+      if (t.transferLocked || t.confidence?.level === "override") return t;
+      if (reviewedOverigKeys?.length && (reviewedOverigKeys.includes(counterpartyKey(t.counterparty || t.description, t.amount)) || (t.counterpartyIban && reviewedOverigKeys.includes(ibanKey(t.counterpartyIban, t.amount))))) return t;
+      const c = betaaldienstVoorstel(t, accountTypeByFile[t.source], t.category);
+      return c ? { ...t, category: c, type: "Zakelijk", confidence: { level: "heuristic", label: "Betaling via een betaaldienst of webwinkel vanaf de zakelijke rekening: waarschijnlijk zakelijke inkoop, graag controleren" } } : t;
+    });
     // beide-V5R1 — privé: dezelfde eigen rekening in beide richtingen dezelfde soort (sparen/beleggen), zie herkenning.js.
     const vasteSoortIbans = new Set(Object.values(ownAccountsElsewhereByFile).flat().filter((o) => o?.soort).map((o) => String(o.iban).replace(/\s+/g, "").toUpperCase()));
     const base0a = herkenTerugbetalingen(personenViaIban(base00)); // beide-V8R4 — terugbetaling is geen omzet; nieuw-V1R8 — persoon via rekeningnummer
@@ -228,5 +236,5 @@ export function useClassified(p) {
     return result.map((tx) =>
       !tx.isMirror && tx.viewType !== "Zakelijk" && ZAKELIJKE_SPIEGEL_CATEGORIEEN.includes(tx.category) ? { ...tx, viewType: "Zakelijk" } : tx
     );
-  }, [transactions, categoryZakelijkPercentage, werkruimteStatus, categoryRules, businessKeywords, businessExpenseKeywords, accountTypeByFile, overridesByCounterparty, overridesByRow, ownAccountsElsewhereByFile, eigenNamenKeywords, zakelijkeSpaarKeywords, parsedFiles, herkenning, leaseSoortWizard, factuurjaar, kostenVorigJaar, kostenVorigJaarNiet, verkoopJaar, gedeeldeNamenVersie]);
+  }, [transactions, categoryZakelijkPercentage, werkruimteStatus, categoryRules, businessKeywords, businessExpenseKeywords, accountTypeByFile, overridesByCounterparty, overridesByRow, ownAccountsElsewhereByFile, eigenNamenKeywords, zakelijkeSpaarKeywords, parsedFiles, herkenning, leaseSoortWizard, factuurjaar, kostenVorigJaar, kostenVorigJaarNiet, verkoopJaar, gedeeldeNamenVersie, reviewedOverigKeys]);
 }

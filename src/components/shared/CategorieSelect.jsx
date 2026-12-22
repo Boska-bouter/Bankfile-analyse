@@ -10,7 +10,7 @@ import { keuzeGroepen, keuzeWaarde } from "../../classification/categories.js";
 // die letters voorkomen. Enter kiest de eerste, Esc sluit. Niet sluiten bij resize: het iPad-toetsenbord verandert de hoogte. Een gewone <select> kan op de iPad niet zoeken, daarom een eigen lijst.
 const zonderAccent = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export default function CategorieSelect({ value, onChange, className = "", placeholder = null, startOpen = false, onSluit = null }) {
+export default function CategorieSelect({ value, onChange, className = "", placeholder = null, startOpen = false, onSluit = null, rekening = null }) {
   const [open, setOpen] = useState(false);
   const [zoek, setZoek] = useState("");
   const [plek, setPlek] = useState(null);
@@ -19,7 +19,7 @@ export default function CategorieSelect({ value, onChange, className = "", place
   const zoekRef = useRef(null);
 
   const { groepen, huidig } = useMemo(() => {
-    let groepen = keuzeGroepen(value || null);
+    let groepen = keuzeGroepen(value || null, rekening); // V3R4 — 3.3: met rekening één soort per paar
     let huidig = value ? keuzeWaarde(value) : "";
     // release30V8 — valt de huidige categorie onder een groep zonder eigen soorten (bijv. "Overboekingen aan
     // personen" onder "Privé kosten algemeen"), toon dan die categorie zelf, zodat je ziet wat er nu staat.
@@ -35,7 +35,7 @@ export default function CategorieSelect({ value, onChange, className = "", place
       huidig = value;
     }
     return { groepen, huidig };
-  }, [value]);
+  }, [value, rekening]);
 
   const huidigLabel = useMemo(() => {
     for (const g of groepen) for (const o of g.opties) if (o.value === huidig) return o.label;

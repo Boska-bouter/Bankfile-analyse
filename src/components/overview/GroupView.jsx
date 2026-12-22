@@ -2,8 +2,9 @@ import BoekingenLijst from "../shared/BoekingenLijst.jsx";
 import { useToonFijn } from "../../utils/useToonFijn.js";
 import { useEffect, useMemo, useRef, useState, Fragment, memo } from "react";
 import { ChevronRight, ChevronDown, Pencil, Check, X, Lock } from "lucide-react";
-import { CATEGORY_COLOR, mainCategoryOf, subtypesForMainCategory, displayCategory, subtypeChoicesFor, getToonFijn, setToonFijn, storedCategoryForChoice, categoryForMainChange, soortenVoor, hoofdcategorieen, hoofdcategorieenAlfa, hoofdKleur, keuzeLabel } from "../../classification/categories.js";
+import { CATEGORY_COLOR, mainCategoryOf, subtypesForMainCategory, displayCategory, subtypeChoicesFor, getToonFijn, setToonFijn, storedCategoryForChoice, categoryForMainChange, soortenVoor, hoofdcategorieen, hoofdcategorieenAlfa, hoofdKleur, keuzeLabel, teltAlsPriveOpname, PRIVE_OPNAME_WEERGAVE } from "../../classification/categories.js";
 import CategorieSelect from "../shared/CategorieSelect.jsx";
+import TochKnop from "../shared/TochKnop.jsx";
 import { computeBtw } from "../../tax/btw.js";
 import { eur } from "../../utils/amounts.js";
 import SearchInput from "../shared/SearchInput.jsx";
@@ -25,38 +26,41 @@ export function CategorySummaryCard({ group, categoryBtwRates, btwVerlegd, onOpe
     if (!eigenPriveIbans) return null;
     const t = {};
     for (const tx of group.items) {
-      if (tx.category !== "Privé opnames" || !(tx.amount < 0)) continue;
+      if (!(tx.category === "Privé opnames" || teltAlsPriveOpname(tx)) || !(tx.amount < 0)) continue;
       const s = soortPriveOpname(tx, eigenPriveIbans);
       const r = (t[s] ||= { bedrag: 0, n: 0, txs: [] });
       r.bedrag += tx.amount; r.n += 1; r.txs.push(tx);
     }
     const lijst = Object.entries(t).map(([soort, r]) => ({ soort, ...r })).sort((a, b) => a.bedrag - b.bedrag);
     return lijst.length ? lijst : null;
-  }, [group.items, ibansKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [group.items, ibansKey, toonFijn]); // eslint-disable-line react-hooks/exhaustive-deps
   // nieuw-V5R4 — teruggestort van privé, zodat de bedragen op deze pagina op elkaar aansluiten (Boska 15-11).
   const terugVanPrive = useMemo(() => {
     if (!eigenPriveIbans) return 0;
-    return Math.round(group.items.filter((tx) => (tx.category === "Privé opnames" && tx.amount > 0) || tx.category === "Terugboeking van privé").reduce((a, tx) => a + tx.amount, 0) * 100) / 100;
-  }, [group.items, ibansKey]); // eslint-disable-line react-hooks/exhaustive-deps
+    return Math.round(group.items.filter((tx) => ((tx.category === "Privé opnames" || teltAlsPriveOpname(tx)) && tx.amount > 0) || tx.category === "Terugboeking van privé").reduce((a, tx) => a + tx.amount, 0) * 100) / 100;
+  }, [group.items, ibansKey, toonFijn]); // eslint-disable-line react-hooks/exhaustive-deps
   const [opnamesOpen, setOpnamesOpen] = useState(false);
+  // V3R1 — privé-uitgaven op de zakelijke rekening als één regel "Privé (opname)" (controle 3.2, alleen weergave).
+  const sleutel = (tx) => (teltAlsPriveOpname(tx) ? PRIVE_OPNAME_WEERGAVE : tx.category);
+  const hoofdVan = (k) => (k === PRIVE_OPNAME_WEERGAVE ? "Privé" : mainCategoryOf(k));
   const totals = useMemo(() => {
     const t = {};
-    for (const tx of group.items) t[tx.category] = (t[tx.category] || 0) + tx.amount;
+    for (const tx of group.items) { const k = sleutel(tx); t[k] = (t[k] || 0) + tx.amount; }
     return t;
-  }, [group.items]);
+  }, [group.items, toonFijn]); // eslint-disable-line react-hooks/exhaustive-deps
   const btwByCategory = useMemo(() => {
     const t = {};
-    for (const tx of group.items) t[tx.category] = (t[tx.category] || 0) + computeBtw(tx, categoryBtwRates, btwVerlegd);
+    for (const tx of group.items) { const k = sleutel(tx); t[k] = (t[k] || 0) + computeBtw(tx, categoryBtwRates, btwVerlegd); }
     return t;
-  }, [group.items, categoryBtwRates, btwVerlegd]);
+  }, [group.items, categoryBtwRates, btwVerlegd, toonFijn]); // eslint-disable-line react-hooks/exhaustive-deps
   const mainTotals = useMemo(() => {
     const t = {};
-    for (const [subtype, amount] of Object.entries(totals)) t[mainCategoryOf(subtype)] = (t[mainCategoryOf(subtype)] || 0) + amount;
+    for (const [subtype, amount] of Object.entries(totals)) t[hoofdVan(subtype)] = (t[hoofdVan(subtype)] || 0) + amount;
     return t;
   }, [totals]);
   const mainBtwTotals = useMemo(() => {
     const t = {};
-    for (const [subtype, amount] of Object.entries(btwByCategory)) t[mainCategoryOf(subtype)] = (t[mainCategoryOf(subtype)] || 0) + amount;
+    for (const [subtype, amount] of Object.entries(btwByCategory)) t[hoofdVan(subtype)] = (t[hoofdVan(subtype)] || 0) + amount;
     return t;
   }, [btwByCategory]);
   const grandTotal = Object.values(totals).reduce((a, b) => a + b, 0);
@@ -96,8 +100,9 @@ export function CategorySummaryCard({ group, categoryBtwRates, btwVerlegd, onOpe
           {hoofdcategorieen().filter((c) => c in mainTotals).map((c) => {
             // V76 — privé-subtypes worden samengevoegd tot hun weergavenaam (9 i.p.v. 29 rijen).
             const subRows = {};
-            for (const s of subtypesForMainCategory(c).filter((x) => x in totals)) {
-              const d = displayCategory(s);
+            for (const s of [...(c === "Privé" && PRIVE_OPNAME_WEERGAVE in totals ? [PRIVE_OPNAME_WEERGAVE] : []), ...subtypesForMainCategory(c).filter((x) => x in totals)]) {
+              // V3R1 — naast "Privé (opname)" de overige privéregels met hun eigen naam (anders "Privé kosten algemeen" voor alleen personen/toeslagen).
+              const d = s === PRIVE_OPNAME_WEERGAVE || (PRIVE_OPNAME_WEERGAVE in totals && c === "Privé") ? s : displayCategory(s);
               const r = (subRows[d] ||= { amount: 0, btw: 0 });
               r.amount += totals[s]; r.btw += btwByCategory[s] || 0;
             }
@@ -124,7 +129,7 @@ export function CategorySummaryCard({ group, categoryBtwRates, btwVerlegd, onOpe
                   subtypesPresent.map((s) => (
                     <tr key={`${c}__${s}`} className="border-b border-slate-50 bg-slate-50/60">
                       <td className="py-1 pl-6">
-                        <span className={`inline-block rounded-md px-1.5 py-0.5 text-[11px] font-medium truncate max-w-[16rem] ${CATEGORY_COLOR[s] || "bg-slate-200 text-slate-700"}`}>{s}</span>
+                        <span className={`inline-block rounded-md px-1.5 py-0.5 text-[11px] font-medium truncate max-w-[16rem] ${CATEGORY_COLOR[s === PRIVE_OPNAME_WEERGAVE ? "Privé opnames" : s] || "bg-slate-200 text-slate-700"}`} title={s === PRIVE_OPNAME_WEERGAVE ? "Alles wat privé van de zakelijke rekening is betaald (opnames, boodschappen, winkels, vrije tijd, wonen, telecom, verzekeringen, schulden). De losse soorten zie je met \"alle soorten tonen\"." : undefined}>{s}</span>
                       </td>
                       <td className="py-1 px-2 text-right font-mono text-xs whitespace-nowrap text-slate-500">{eur(subRows[s].amount)}</td>
                       {!zonderBtw && <td className="py-1 px-2 text-right font-mono text-xs whitespace-nowrap text-slate-400">{eur(subRows[s].btw)}</td>}
@@ -148,12 +153,12 @@ export function CategorySummaryCard({ group, categoryBtwRates, btwVerlegd, onOpe
         <div className="mt-3 rounded-lg border border-slate-200">
           <button type="button" onClick={() => setOpnamesOpen((v) => !v)} className="w-full flex items-center gap-1 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
             {opnamesOpen ? <ChevronDown className="h-3 w-3 text-slate-400" /> : <ChevronRight className="h-3 w-3 text-slate-400" />}
-            Privé opnames uitgesplitst
+            {toonFijn ? "Privé opnames uitgesplitst" : `${PRIVE_OPNAME_WEERGAVE} uitgesplitst`}
             <span className="ml-auto font-mono font-normal">{eur(opnames.reduce((a, r) => a + r.bedrag, 0))}</span>
           </button>
           {terugVanPrive !== 0 && (
             <p className="px-3 pb-2 -mt-1 text-[11px] text-slate-500">
-              Opgenomen {eur(opnames.reduce((a, r) => a + r.bedrag, 0))}, teruggestort {eur(terugVanPrive)}: netto naar privé {eur(opnames.reduce((a, r) => a + r.bedrag, 0) + terugVanPrive)}. Dat nettobedrag staat bij de controle zakelijk ↔ privé.{(() => { const ov = Math.round((group.items.filter((t) => mainCategoryOf(t.category) === "Privé").reduce((a, t) => a + t.amount, 0) - (opnames.reduce((a, r) => a + r.bedrag, 0) + terugVanPrive)) * 100) / 100; return Math.abs(ov) >= 0.01 ? ` De regel Privé in de tabel bevat daarnaast ${eur(ov)} aan andere privéboekingen.` : ""; })()}
+              Opgenomen {eur(opnames.reduce((a, r) => a + r.bedrag, 0))}, {toonFijn ? "teruggestort" : "teruggestort of terugbetaald"} {eur(terugVanPrive)}: netto naar privé {eur(opnames.reduce((a, r) => a + r.bedrag, 0) + terugVanPrive)}. {toonFijn ? "Dat nettobedrag staat bij de controle zakelijk ↔ privé." : ` De controle zakelijk ↔ privé telt alleen de soort Privé opnames en terugboekingen: ${eur(Math.round(group.items.filter((t) => !t.isMirror && (t.category === "Privé opnames" || t.category === "Terugboeking van privé")).reduce((x, t) => x + t.amount, 0) * 100) / 100)}.`}{(() => { const ov = Math.round((group.items.filter((t) => mainCategoryOf(t.category) === "Privé" || teltAlsPriveOpname(t)).reduce((a, t) => a + t.amount, 0) - (opnames.reduce((a, r) => a + r.bedrag, 0) + terugVanPrive)) * 100) / 100; return Math.abs(ov) >= 0.01 ? ` De regel Privé in de tabel bevat daarnaast ${eur(ov)} aan andere privéboekingen.` : ""; })()}
             </p>
           )}
           {opnamesOpen && (
@@ -222,9 +227,11 @@ const DetailRij = memo(function DetailRij({ t, cpOpen, descOpen, bewerken, noteD
         {/* beide-V5R1 / V9R3 — één keuzelijst met alle categorieën per groep (wens Boska 25-10), i.p.v. groep + soort apart. */}
         <CategorieSelect
           value={t.category}
+          rekening={t.accountType || null}
           onChange={(v) => acties.call("applyChange", t, { category: v, type: t.type })}
           className={`block max-w-[13rem] rounded-md px-1.5 py-0.5 text-xs font-medium border-0 focus:outline-none focus:ring-2 focus:ring-emerald-500 ${hoofdKleur(mainCategoryOf(t.category))}`}
         />
+        <TochKnop tx={t} onKies={(tx, patch) => acties.call("applyChange", tx, patch)} className="mt-1" />
         </>)}
       </td>
       <td className="px-4 py-2">

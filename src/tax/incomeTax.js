@@ -20,8 +20,8 @@ export const IB_TARIEVEN_BY_YEAR = {
   2024: { brackets: [{ tot: 75518, tarief: 0.3697 }, { tot: Infinity, tarief: 0.495 }], zelfstandigenaftrek: 3750, mkbPct: 13.31, aftrekBeperkingPct: 36.97 },
   2025: { brackets: [{ tot: 38441, tarief: 0.3582 }, { tot: 76817, tarief: 0.3748 }, { tot: Infinity, tarief: 0.495 }], zelfstandigenaftrek: 2470, mkbPct: 12.7, aftrekBeperkingPct: 37.48 },
   2026: { brackets: [{ tot: 38883, tarief: 0.3575 }, { tot: 78426, tarief: 0.3756 }, { tot: Infinity, tarief: 0.495 }], zelfstandigenaftrek: 1200, mkbPct: 12.7, aftrekBeperkingPct: 37.56 },
-  // beide-V6R6 — 2027 voorlopig (Belastingplan 2027, Prinsjesdag 2026; nog niet door het parlement).
-  2027: { brackets: [{ tot: 39247, tarief: 0.3623 }, { tot: 78426, tarief: 0.3816 }, { tot: Infinity, tarief: 0.495 }], zelfstandigenaftrek: 900, mkbPct: 12.7, aftrekBeperkingPct: 38.16 },
+  // beide-V6R6 — 2027 voorlopig. V2R8: cijfers Belastingplan 2027 zoals aangenomen (tarievenbestand 2026-12-05).
+  2027: { brackets: [{ tot: 39337, tarief: 0.3584 }, { tot: 80819, tarief: 0.3802 }, { tot: Infinity, tarief: 0.495 }], zelfstandigenaftrek: 900, mkbPct: 12.7, aftrekBeperkingPct: 38.02 }, // V2R8 — gelijk aan tarievenbestand 2026-12-05
 };
 // beide-V6R6 — jaren waarvan de tarieven wel zijn ingevuld, maar nog voorlopig zijn (wetsvoorstel,
 // kan nog wijzigen). Status "voorlopig" in plaats van "standaard"; na vaststelling uit deze lijst halen.
@@ -112,6 +112,10 @@ export function stakingsaftrekVoor(year, keuze = getStakingKeuze(year), verkoopp
   const eerder = keuze.eerderGebruikt === "ja" ? Math.max(0, Number(keuze.eerderBedrag) || 0) : 0;
   return { status: "toegepast", bedrag: Math.min(stakingswinst, Math.max(0, STAKINGSAFTREK_MAX - eerder)), ...basis, eerder };
 }
+// V2R9 — Boska 22-12: soort overig inkomen per jaar (tariefOverrides[jaar].overigSoort). "uitkering" (ook pensioen) is geen
+// arbeidsinkomen (art. 8.11 Wet IB 2001) en telt dus niet mee voor de arbeidskorting. Zonder keuze: loon (zoals voorheen).
+export function getOverigSoort(year) { return _overrides?.[year]?.overigSoort === "uitkering" ? "uitkering" : "loon"; }
+export function getOverigArbeidsinkomen(year) { return getOverigSoort(year) === "uitkering" ? 0 : getOverigInkomenBox1(year); }
 export function getOverigInkomenBox1(year) {
   const v = Number(_overigInkomen?.[year]);
   return Number.isFinite(v) && v > 0 ? v : 0;
@@ -249,10 +253,10 @@ export const ZVW_TARIEVEN_BY_YEAR = {
   2021: { pct: 5.75, maxBijdrageInkomen: 58311 },
   2022: { pct: 5.5, maxBijdrageInkomen: 59706 },
   2023: { pct: 5.43, maxBijdrageInkomen: 66956 },
-  2024: { pct: 5.32, maxBijdrageInkomen: 71624 },
+  2024: { pct: 5.32, maxBijdrageInkomen: 71628 }, // V2R8 — was 71.624 (Belastingdienst fisin2024: € 71.628)
   2025: { pct: 5.26, maxBijdrageInkomen: 75864 },
   2026: { pct: 4.85, maxBijdrageInkomen: 79409 },
-  2027: { pct: 5.02, maxBijdrageInkomen: 82547 },
+  2027: { pct: 5.02, maxBijdrageInkomen: 82543 }, // V2R8 — gelijk aan tarievenbestand 2026-12-05
 };
 
 function zvwBerekening(belastbaarRuw, year) {
@@ -401,9 +405,8 @@ export function estimateZvwMetOndernemersaftrek(winst, year, ondernemersaftrekBe
 
 // Heffingskortingen over de winst, rekening houdend met overig inkomen box 1 (wizard): de korting
 // is het verschil tussen de kortingen over winst + overig inkomen en over het overige inkomen
-// alleen (dat al via de loonheffing is verrekend). Het overige inkomen telt hier als arbeidsinkomen
-// (loon/uitkering) — bij pensioen of ander niet-arbeidsinkomen is de arbeidskorting dus te hoog
-// ingeschat. Heeft de gebruiker de werkelijke heffingskorting ingevuld (tariefOverrides[jaar]
+// alleen (dat al via de loonheffing is verrekend). Het overige inkomen telt als arbeidsinkomen als het
+// loon is; bij een uitkering of pensioen (tariefOverrides[jaar].overigSoort = "uitkering", V2R9) niet. Heeft de gebruiker de werkelijke heffingskorting ingevuld (tariefOverrides[jaar]
 // .werkelijkeHeffingskorting), dan vervangt die het totaal.
 // "winst" of "overig": over welk inkomen de heffingskortingen worden toegepast. Zonder keuze: het hoogste inkomen.
 export function kortingOpVoor(year, winst) {
@@ -415,6 +418,7 @@ export function kortingOpVoor(year, winst) {
 }
 function heffingskortingenVoor(winst, belastbaarInkomen, year) {
   const overig = getOverigInkomenBox1(year);
+  const overigArbeid = getOverigArbeidsinkomen(year); // V2R9 — uitkering/pensioen telt niet voor de arbeidskorting
   const bi = Math.max(0, belastbaarInkomen);
   // nieuw-V4R4 — wens Boska 13-11: de heffingskortingen krijg je maar één keer. De gebruiker kiest over welk inkomen
   // ze worden toegepast (tariefOverrides[jaar].kortingOp = "winst" | "overig"); standaard het hoogste inkomen.
@@ -422,20 +426,39 @@ function heffingskortingenVoor(winst, belastbaarInkomen, year) {
   // loon/de uitkering gebruikt (nooit meer dan de belasting daarover) en blijft er voor de winst niets over.
   const kortingOp = kortingOpVoor(year, winst);
   let algemeneHeffingskorting = 0, arbeidskorting = 0, gebruiktOpOverig = 0;
+  // V2R8 — controle 22-12: de afbouw van de kortingen gaat over het HELE inkomen. De algemene heffingskorting bouwt af over
+  // winst + overig inkomen samen, de arbeidskorting over het arbeidsinkomen samen (winst + loon/uitkering). Voorheen rekende
+  // de app bij overig inkomen alleen met de winst, waardoor de korting te hoog en de IB te laag uitkwam.
+  const stakingAfTrekken = getStakingKeuze(year).gestaakt === "ja" ? getStakingswinstNetto(year) : 0;
+  const arbeidWinst = Math.max(0, winst - stakingAfTrekken);
   if (kortingOp === "overig") {
+    // De korting is al via de loonheffing op het loon/de uitkering gebruikt (nooit meer dan de belasting daarover). Door de
+    // winst wordt het inkomen hoger en bouwen de kortingen verder af: dat verschil (meestal negatief = minder korting) telt hier.
     const { waarde: t } = resolveTariefGroep("ib", year);
-    gebruiktOpOverig = Math.min(computeAlgemeneHeffingskorting(overig, year) + computeArbeidskorting(overig, year), belastingOverSchijvenVoor(overig, t));
+    gebruiktOpOverig = Math.min(computeAlgemeneHeffingskorting(overig, year) + computeArbeidskorting(overigArbeid, year), belastingOverSchijvenVoor(overig, t));
+    // Review V2R8: de AHK-afbouw gaat over het inkomen NA giften en persoonsgebonden aftrek (art. 8.10); de AK-afbouw over het
+    // arbeidsinkomen, ook als de belastbare winst door ondernemersaftrek op € 0 uitkomt.
+    if (bi > 0) {
+      const giften = getGiften(year);
+      const gAftrek = giften > 0 ? giftenAftrek(giften, bi + overig, year) : 0;
+      const biNa = Math.max(0, bi - gAftrek - getPersoonsgebondenAftrek(year));
+      algemeneHeffingskorting = Math.min(0, computeAlgemeneHeffingskorting(biNa + overig, year) - computeAlgemeneHeffingskorting(overig, year));
+    }
+    // V2R9 — bij een uitkering of pensioen is via de loonheffing geen arbeidskorting gebruikt: die krijgt de winst dan volledig.
+    if (arbeidWinst > 0) arbeidskorting = overigArbeid > 0
+      ? Math.min(0, computeArbeidskorting(arbeidWinst + overigArbeid, year) - computeArbeidskorting(overigArbeid, year))
+      : computeArbeidskorting(arbeidWinst, year);
   } else {
     // nieuw-V11R0 — de algemene heffingskorting gaat uit van het inkomen NA persoonsgebonden aftrek (giften en opgegeven aftrek).
     const giften = getGiften(year);
     const gAftrek = giften > 0 ? giftenAftrek(giften, bi + overig, year) : 0;
     const biNa = Math.max(0, bi - gAftrek - getPersoonsgebondenAftrek(year));
-    algemeneHeffingskorting = computeAlgemeneHeffingskorting(biNa, year);
+    // Besluit 13-11: de korting gaat alleen over de winst. Het overig inkomen telt hier alleen mee voor de AFBOUW, nooit voor de opbouw.
+    algemeneHeffingskorting = Math.min(computeAlgemeneHeffingskorting(biNa, year), computeAlgemeneHeffingskorting(biNa + overig, year));
     // V1R1 — stakingswinst telt niet als arbeidsinkomen (art. 8.11 Wet IB 2001).
     // V2R2 — alleen bij staking ("helemaal gestaakt of verkocht": ja). Bij "nee" telt de verkoopprijs als gewone winst,
     // ook voor de arbeidskorting (proefaangifte OLA 9-12: arbeidskorting over de hele winst).
-    const stakingAfTrekken = getStakingKeuze(year).gestaakt === "ja" ? getStakingswinstNetto(year) : 0;
-    arbeidskorting = computeArbeidskorting(Math.max(0, winst - stakingAfTrekken), year);
+    arbeidskorting = Math.min(computeArbeidskorting(arbeidWinst, year), computeArbeidskorting(arbeidWinst + overigArbeid, year));
   }
   const werkelijk = Number(_overrides?.[year]?.werkelijkeHeffingskorting);
   const heeftWerkelijk = _overrides?.[year]?.werkelijkeHeffingskorting != null && _overrides?.[year]?.werkelijkeHeffingskorting !== "" && Number.isFinite(werkelijk) && werkelijk >= 0;
@@ -482,7 +505,7 @@ export const ALGEMENE_HEFFINGSKORTING_BY_YEAR = {
   2024: { max: 3362, afbouwGrens: 24812, afbouwPct: 6.63 },
   2025: { max: 3068, afbouwGrens: 28406, afbouwPct: 6.337 },
   2026: { max: 3115, afbouwGrens: 29736, afbouwPct: 6.398 },
-  2027: { max: 3154, afbouwGrens: 30910, afbouwPct: 6.638 },
+  2027: { max: 3164, afbouwGrens: 30910, afbouwPct: 6.34 }, // V2R8 — gelijk aan tarievenbestand 2026-12-05
 };
 
 // Grondslag: belastbaar inkomen uit werk en woning (= dezelfde belastbare winst als bij de
@@ -570,16 +593,8 @@ export const ARBEIDSKORTING_BY_YEAR = {
     afbouwVanaf: 45592,
     afbouwPct: 6.51,
   },
-  2027: {
-    opbouw: [
-      { tot: 12438, pct: 9.503 },
-      { tot: 26866, van: 12438, basis: 1182, pct: 30.205 },
-      { tot: 47834, van: 26866, basis: 5540, pct: 1.855 },
-    ],
-    max: 5929,
-    afbouwVanaf: 47834,
-    afbouwPct: 6.51,
-  },
+  // V2R8 — gelijk aan tarievenbestand 2026-12-05 (Belastingplan 2027, aangenomen 15-12).
+  2027: { opbouw: [{ tot: 12438, pct: 8.273 }, { tot: 26865, van: 12438, basis: 1029, pct: 30.297 }, { tot: 47784, van: 26865, basis: 5400, pct: 1.869 }], max: 5791, afbouwVanaf: 47784, afbouwPct: 6.51 },
 };
 
 // Grondslag: arbeidsinkomen — voor een zzp'er/eenmanszaak is dit de winst uit onderneming vóór

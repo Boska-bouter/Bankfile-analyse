@@ -1,6 +1,9 @@
 import { fiscalTreatmentOf, GEDEELDE_HUUR_CATEGORIE, GEDEELDE_ENERGIE_CATEGORIE, GEDEELDE_GEMEENTELIJKE_KOSTEN_CATEGORIE } from "../classification/categories.js";
 import { effectiveZakelijkPercentage, rawBtw } from "./categorySplit.js";
 import { activaBtwBoekingen } from "./activaBtw.js";
+import { verlegdNietAftrekbaar } from "./buitenlandBtw.js";
+const VERKOOP_ONDERNEMING = "Verkoop onderneming (goodwill)"; // zelfde naam als incomeTax.js (geen import: voorkomt een kringverwijzing)
+import { kiaVoorJaar } from "./kia.js";
 import { eur } from "../utils/amounts.js";
 
 // Winst uit onderneming (bruto) voor één jaar = Zakelijke inkomsten min BTW min de overige
@@ -49,6 +52,7 @@ export function computeYearlySummary(classified, year, categoryBtwRates, btwVerl
   // "uitkeringenAanPrive" (net als een gewone "Privé opnames"), zodat het bedrag zichtbaar blijft in
   // Tekort/Over — puur als bedrag, zonder de vertrouwelijke details verder te tonen.
   let persoonlijkVanZakelijkeRekening = 0;
+  let verkoopOnderneming = 0; // V3R3 — controle 2.7: verkoop onderneming apart van de omzet-tegels
   for (const tx of classified) {
     if (tx.type === "Prive" && !tx.isMirror && tx.amount < 0 && tx.year === year) {
       // "Terugboeking van privé" (en de andere incomeTransferCategories) zijn geen persoonlijke
@@ -152,6 +156,7 @@ export function computeYearlySummary(classified, year, categoryBtwRates, btwVerl
     }
     if (behandeling === "omzet") {
       zakelijkeInkomsten += bedrag;
+      if (tx.category === VERKOOP_ONDERNEMING) verkoopOnderneming += bedrag - btw; // netto, zoals zakelijkeInkomstenNetto
       const effectiefVerlegd = tx.btwVerlegd != null ? tx.btwVerlegd : btwVerlegd;
       if (!effectiefVerlegd) verschuldigdBtw += btw;
     } else {
@@ -161,6 +166,7 @@ export function computeYearlySummary(classified, year, categoryBtwRates, btwVerl
       // aanschaf — dat is een apart mechanisme (BTW-teruggave in het kwartaal van aanschaf) dat los
       // staat van de afschrijving over meerdere jaren voor de IB (zie hierboven).
       if (!voorbelastingExcluded.includes(tx.category)) voorbelasting += -btw;
+      voorbelasting -= verlegdNietAftrekbaar(tx, factor, voorbelastingExcluded.includes(tx.category)); // V3R2 — zie btw.js
       // Netto (exclusief BTW) zakelijke kosten — dezelfde "bedrag min BTW"-correctie als bij de
       // omzet hierboven, en dezelfde definitie als in het Aangiftevoorstel (computeIbBoxMapping) —
       // exclusief financiering én exclusief een apparatuur/machine-aanschaf (die tellen hier bewust
@@ -175,14 +181,17 @@ export function computeYearlySummary(classified, year, categoryBtwRates, btwVerl
   }
   // V2R7 — btw van handmatige bedrijfsmiddelen (tax/activaBtw.js) is voorbelasting.
   if (!voorbelastingExcluded.includes("Zakelijk - apparatuur/machines")) for (const t of activaBtwBoekingen(year)) voorbelasting += t.btwBedrag;
+  const winstWv = zakBruto - zakBtwTotaal - renteAftrekbaar - leaseAutoWinstCorrectie;
+  const kia = kiaVoorJaar(year).kiaJa;
   return {
     zakBruto, zakBtwTotaal, zakelijkeInkomsten, uitkeringenAanPrive, priUitgegeven,
-    winst: zakBruto - zakBtwTotaal - renteAftrekbaar - leaseAutoWinstCorrectie, zakVast, zakVariabel, priVast, priVariabel,
+    // V3R3 — controle 2.5: winst = ná KIA over bedrijfsmiddelen met "Ja" (tax/kia.js); winstWv = saldo winst-en-verliesrekening.
+    winst: winstWv - kia, winstWv, kia, zakVast, zakVariabel, priVast, priVariabel,
     zakelijkeUitgaven, alBetaaldeZvwIh, verschuldigdBtw, voorbelasting, zakelijkVanPriveRekening, persoonlijkVanZakelijkeRekening,
     // Netto omzet = zakelijke inkomsten min de daarover verschuldigde BTW — zelfde bedrag als
     // "1. Opbrengsten" in het Aangiftevoorstel. zakelijkeKostenNetto is netto zakelijke kosten
     // (excl. financiering/rente, die apart als renteAftrekbaar wordt afgetrokken in "winst").
-    zakelijkeInkomstenNetto: zakelijkeInkomsten - verschuldigdBtw,
+    zakelijkeInkomstenNetto: zakelijkeInkomsten - verschuldigdBtw, verkoopOnderneming,
     zakelijkeKostenNetto,
   };
 }
@@ -218,15 +227,15 @@ export function computeBusinessAdvies(activeYear, summary, openOB, ibEstimate, p
   // opleverde.
   const effectievePriveUitgegeven =
     (summary.priUitgegeven > 0 ? summary.priUitgegeven : summary.uitkeringenAanPrive) + (summary.persoonlijkVanZakelijkeRekening || 0);
-  const verschil = summary.winst - effectievePriveUitgegeven - openOB - ibBelastingEffectief;
+  const verschil = (summary.winstWv ?? summary.winst) - effectievePriveUitgegeven - openOB - ibBelastingEffectief;
 
   let niveau, tekst;
   if (verschil < 0) {
     niveau = "negatief";
-    tekst = `Er is in totaal een negatief resultaat: winst ${eur(summary.winst)}, maar de privé-uitgaven (of het bedrag dat is overgemaakt/opgenomen naar privé) en de belastingen samen zijn hoger dan wat de winst dekt (tekort ${eur(Math.abs(verschil))}).`;
+    tekst = `Er is in totaal een negatief resultaat: winst ${eur(summary.winstWv ?? summary.winst)}, maar de privé-uitgaven (of het bedrag dat is overgemaakt/opgenomen naar privé) en de belastingen samen zijn hoger dan wat de winst dekt (tekort ${eur(Math.abs(verschil))}).`;
   } else {
     niveau = "positief";
-    tekst = `Er is in totaal een positief resultaat: winst ${eur(summary.winst)}, en de uitgaven/belastingen worden gedekt (over ${eur(verschil)}).`;
+    tekst = `Er is in totaal een positief resultaat: winst ${eur(summary.winstWv ?? summary.winst)}, en de uitgaven/belastingen worden gedekt (over ${eur(verschil)}).`;
   }
   const heeftTypischePriveUitgaven = priItems.some((tx) => !tx.isMirror && TYPISCHE_PRIVE_CATEGORIEEN.includes(tx.category));
   if (summary.uitkeringenAanPrive > 0 && !heeftTypischePriveUitgaven) {
@@ -284,6 +293,7 @@ export function computeYearlyOpenOB(classified, categoryBtwRates, btwVerlegd, vo
         : 100;
       perQuarter[key].voorbelasting += -btw * (gedeeldeHuisvestingPercentage / 100);
     }
+    perQuarter[key].voorbelasting -= verlegdNietAftrekbaar(tx, factor, voorbelastingExcluded.includes(tx.category)); // V3R2 — zie btw.js
   }
   const result = {};
   for (const q of Object.values(perQuarter)) {

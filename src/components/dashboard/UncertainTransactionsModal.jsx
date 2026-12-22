@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { X, Check, Lock, Sparkles, ChevronDown, ChevronRight } from "lucide-react";
 import { mainCategoryOf, displayCategory, subtypeChoicesFor, storedCategoryForChoice, categoryForMainChange, soortenVoor, hoofdcategorieenAlfa, hoofdKleur, keuzeLabel } from "../../classification/categories.js";
 import CategorieSelect from "../shared/CategorieSelect.jsx";
+import TochKnop from "../shared/TochKnop.jsx";
 import { korteJaren, counterpartyKey } from "../../utils/normalization.js";
 import { eur } from "../../utils/amounts.js";
 import ExpandableDescription from "../shared/ExpandableDescription.jsx";
@@ -168,9 +169,11 @@ export default function UncertainTransactionsModal({
           {/* beide-V5R1 / V9R3 — één keuzelijst met alle categorieën per groep (wens Boska 25-10), i.p.v. groep + soort apart. */}
         <CategorieSelect
           value={tx.category}
+          rekening={tx.accountType || null}
           onChange={(v) => (g && !compact ? wijzigGroep(g, { category: v, type: tx.type }) : onChangeGroup ? (setGekozen((k) => ({ ...k, [tx.id]: v })), onChangeGroup([tx], { category: v, type: tx.type })) : onRequestChange(tx, { category: v, type: tx.type }))}
           className={`shrink-0 max-w-[14rem] rounded-md px-1.5 py-1 text-xs font-medium border-0 focus:outline-none focus:ring-2 focus:ring-emerald-500 ${hoofdKleur(mainCategoryOf(tx.category))}`}
         />
+        <TochKnop tx={tx} onKies={(tx, patch) => ((g && !compact ? wijzigGroep(g, patch) : onChangeGroup ? (setGekozen((k) => ({ ...k, [tx.id]: patch.category })), onChangeGroup([tx], patch)) : onRequestChange(tx, patch)))} />
         </>)}
         <span
           className={`shrink-0 inline-flex items-center rounded-md px-1.5 py-1 text-xs font-medium cursor-help ${(tx.accountType || tx.type) === "Zakelijk" ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}`}

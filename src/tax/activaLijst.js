@@ -85,7 +85,7 @@ function leesStaat(v) {
 function leesKia(v) {
   const t = plat(v);
   if (!t) return "";
-  if (/^(ja|j|yes|y|1|waar|true|x)$/.test(t)) return "kwalificeert";
+  if (/^(ja|j|yes|y|1|waar|true|x)$/.test(t)) return "ja"; // V3R3 — Ja telt mee in de winst (tax/kia.js)
   if (/^(nee|n|no|0|onwaar|false|uitgesloten)$/.test(t)) return "uitgesloten";
   return "?";
 }
@@ -212,7 +212,7 @@ export function activaNaarRijen(activaSummary = [], activaDetails = {}) {
     rijen.push([
       d.naam || a.naam, d.aanschafdatum || dag(a.tx?.date), d.aanschafwaarde ?? Math.abs(Number(a.tx?.amount) || 0),
       d.afschrijvingstermijnJaren ?? "", d.restwaarde ?? "", d.staat || "", d.einddatum || "",
-      d.kiaStatus === "kwalificeert" ? "ja" : d.kiaStatus === "uitgesloten" ? "nee" : "",
+      d.kiaStatus === "ja" ? "ja" : d.kiaStatus === "uitgesloten" ? "nee" : "",
     ]);
   }
   return rijen;

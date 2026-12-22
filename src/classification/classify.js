@@ -576,9 +576,11 @@ export function autoClassify(tx, rules, businessKeywords, businessExpenseKeyword
       // trefwoord op een gewone "kosten"-categorie past (Marketing, OV, boekhouder, ...). Auto-,
       // lening- en lease-categorieën blijven buiten schot: daar bepaalt de wizard/de aparte
       // berekening wat zakelijk is.
-      if (!isBizExpense && accountType === "Prive" && categoryName === rule.name && fiscalTreatmentOf(categoryName) === "kosten" && !PRIVE_REKENING_BEHOUD_CATEGORIEEN.includes(categoryName)) {
+      if (!isBizExpense && accountType === "Prive" && categoryName === rule.name && fiscalTreatmentOf(categoryName) === "kosten" && categoryName !== "Belastingen: OB" && !PRIVE_REKENING_BEHOUD_CATEGORIEEN.includes(categoryName)) { // V3R2 — OB onder de KOR blijft OB
         categoryName = "Privé - overige kosten";
       }
+      // V3R3 — controle 22-12 punt 3.5: een verzekering vanaf de zakelijke rekening (rechtsbijstand, bedrijfspakket bij
+      // Centraal Beheer/Interpolis e.d.) is meestal zakelijk. Zorg-, woon-, reis-, uitvaart- en levensverzekeringen blijven privé.
       return { category: categoryName, type };
     }
   }
@@ -907,6 +909,19 @@ function telecomSoort(tx) {
 // beide-V10R8 — ook "FCT 2026…", "F236112", "klantnr./klant nr." (wens Boska 28-10). Kale nummers en datums bewust niet.
 export const FACTUUR_BETALING = /\bfa[ck]t?(uur)?\.? ?(nr|nummer|no)\b|\bfactuur|\bfacturen\b|\bfact?\.\s?\d|\bfactnr|\bdb\.\s?nr|\bfct\b|\bF\d{4,}\b|\bklant ?nr\b|\bklant ?nummer\b/i;
 const ONBEKEND_UIT = new Set(["Overig", "Overboekingen aan personen"]);
+// Review V3R3: geen "ccv" (pinterminals), adyen en stripe (ook Uber, Booking, Spotify); webadres alleen in de naam (vóór " via "), geen e-mailadres.
+const BETAALDIENST = /\b(mollie|multisafepay|ingenico|buckaroo|pay\.nl)\b/i;
+const WEBWINKEL_NAAM = /\bwww\.|[a-z0-9-]\.(nl|com|eu|de|be|shop|store)\b/i;
+// V3R3 — controle 22-12 punt 3.4: Overig vanaf de zakelijke rekening via een betaaldienst of webwinkel (webadres in de naam)
+// → voorstel Zakelijke inkoop, altijd te controleren (geel). Pas NA het leren van eigen keuzes (useClassified), zodat dat voorgaat.
+export const BETAALDIENST_VOORSTEL = "Zakelijke inkoop non-voedingsmiddelen";
+export function betaaldienstVoorstel(tx, accountType, category) {
+  if (category !== "Overig" || accountType !== "Zakelijk" || !(Number(tx?.amount) < 0) || getCategorieProfiel()) return null;
+  const naam = String(tx.counterparty || "");
+  const eigenNaam = naam.split(/\s+(via|by)\s+/i)[0];
+  if (BETAALDIENST.test(naam)) return BETAALDIENST_VOORSTEL;
+  return !eigenNaam.includes("@") && WEBWINKEL_NAAM.test(eigenNaam) ? BETAALDIENST_VOORSTEL : null;
+}
 // beide-V11R6 — een tegenpartij met een bedrijfsnaam (rechtsvorm of branchewoord) die vanaf de zakelijke rekening wordt betaald, is
 // bijna altijd een leverancier (test Koenders: € 13.000–56.000 per jaar bleef in Overig/personen, bijv. "Houthandel Smetsers",
 // "Container Nederland BV", "Kwekerij Muijderman"). Alleen de naam telt (vóór " via "), niet de omschrijving; banken, verzekeraars,

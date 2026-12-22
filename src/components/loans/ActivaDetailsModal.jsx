@@ -154,14 +154,14 @@ export default function ActivaDetailsModal({ activum, details, btwTarief = 0, ko
               onChange={(e) => setForm((prev) => ({ ...prev, kiaStatus: e.target.value === "controleren" ? "" : e.target.value }))}
               className="w-full rounded-lg border border-slate-300 px-2 py-1.5"
             >
-              <option value="controleren">Handmatig controleren (standaard)</option>
-              <option value="kwalificeert">Waarschijnlijk kwalificerend</option>
-              <option value="uitgesloten">Niet meegenomen (sluit uit van KIA)</option>
+              <option value="controleren">Nog niet beantwoord (telt niet mee)</option>
+              {form.kiaStatus === "kwalificeert" && <option value="kwalificeert">Eerder: waarschijnlijk kwalificerend (nog bevestigen)</option>}
+              <option value="ja">Ja, telt mee voor de KIA</option>
+              <option value="uitgesloten">Nee, telt niet mee</option>
             </select>
             <span className="block text-xs text-slate-400 mt-1">
-              Niet elk bedrijfsmiddel kwalificeert voor KIA (bijv. een personenauto, grond, of een te laag
-              aanschafbedrag) — deze app kent dat onderscheid niet uit bankgegevens. "Niet meegenomen"
-              sluit dit bedrijfsmiddel uit van het KIA-bedrag in het aangiftevoorstel.
+              Alleen bij "Ja" telt de investeringsaftrek mee in de winst en de aangifte. Nee bij bijvoorbeeld een personenauto (behalve 0 g CO2/km),
+              grond, een woning of iets gekocht van je partner of familie. Minder dan € 450 telt nooit mee.
             </span>
           </label>
         </div>
