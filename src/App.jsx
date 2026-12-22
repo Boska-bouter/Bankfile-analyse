@@ -11,7 +11,8 @@ import { INTRA_FILE_BALANCE_THRESHOLD, classifyContinuityGap, saldoControleSleut
 import TabPijlen from "./components/shared/TabPijlen.jsx";
 import OnverklaardeOverboekingenModal from "./components/dashboard/OnverklaardeOverboekingenModal.jsx";
 import { categorieLabel, mainCategoryOf, DEFAULT_RULES, DEFAULT_FIXED_CATEGORIES, MAIN_CATEGORY_ORDER, subtypesForMainCategory, setActieveRechtsvorm, fiscalTreatmentOf, setKorFiscaal } from "./classification/categories.js";
-import { DEFAULT_BTW_RATES, EMPTY_BTW_RATES, DEFAULT_VOORBELASTING_EXCLUDED, FIXED_BTW_RATE_CATEGORIES } from "./tax/btw.js";
+import { registerKorPeriode, korPeriodeSleutel, heeftKorPeriode, korOpDatum, korOpDag, korVoorObBetaling, korHeelJaar, korInKwartaal, korGrensOverschrijding } from "./tax/korPeriode.js";
+import { DEFAULT_BTW_RATES, EMPTY_BTW_RATES, DEFAULT_VOORBELASTING_EXCLUDED, FIXED_BTW_RATE_CATEGORIES, computeBtw } from "./tax/btw.js";
 import { registerActivaBtw, lijktInclusiefBtw } from "./tax/activaBtw.js";
 import { registerKia, kiaVoorJaar, kiaJaren, kiaSleutel } from "./tax/kia.js";
 import { registerBuitenlandBtw, buitenlandOverzicht, korVerlegdOverzicht } from "./tax/buitenlandBtw.js";
@@ -187,6 +188,8 @@ export default function App() {
   const [categoryBtwRates, setCategoryBtwRates] = useState(DEFAULT_BTW_RATES);
   const [btwVerlegd, setBtwVerlegd] = useState(null); // null = nog niet gevraagd
   const [korRegeling, setKorRegeling] = useState(null); // null = nog niet gevraagd
+  // V3R5 — KOR per periode (tax/korPeriode.js): null = geen periode opgegeven (KOR geldt dan voor alle jaren, zoals vóór V3R5).
+  const [korPeriode, setKorPeriode] = useState(null);
   // null = nog niet gevraagd (nieuw project); "zzp" | "bv". Bij het laden van bestaande
   // instellingen/dossierbestanden die dit veld nog niet kennen (van vóór deze functie), wordt dit
   // altijd direct op "zzp" gezet — nooit null — zodat bestaande zzp-gebruikers deze vraag nooit te
@@ -721,12 +724,19 @@ export default function App() {
   // scrollt hij naar een sectie die nog display:none staat.
   const [pendingScrollRef, setPendingScrollRef] = useState(null);
 
-  const effectiveCategoryBtwRates = korRegeling ? EMPTY_BTW_RATES : categoryBtwRates;
-  setKorFiscaal(!!korRegeling); // V3R2 — onder de KOR is betaalde omzetbelasting een kostenpost (categories.js)
+  registerKorPeriode({ korRegeling, korPeriode }); // V3R5 — KOR per periode (tax/korPeriode.js)
+  const korPeriodeKey = korPeriodeSleutel();
+  // Met een periode rekent elke boeking zelf (btwTariefVoor in categorySplit.js); een nieuw object bij elke andere periode zorgt dat
+  // alle berekeningen die van de tarieven afhangen opnieuw lopen.
+  const tarievenMetKorPeriode = useMemo(() => ({ ...categoryBtwRates }), [categoryBtwRates, korPeriodeKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const effectiveCategoryBtwRates = korRegeling ? (heeftKorPeriode() ? tarievenMetKorPeriode : EMPTY_BTW_RATES) : categoryBtwRates;
+  setKorFiscaal(!!korRegeling, heeftKorPeriode() ? korVoorObBetaling : null); // V3R2 — onder de KOR is betaalde omzetbelasting een kostenpost (categories.js); V3R5 per boeking
+  // V3R5 — KOR voor het actieve jaar (true alleen als het hele jaar onder de KOR valt); null/false blijven zoals ze zijn.
+  const korJaarActief = korRegeling === true ? (heeftKorPeriode() ? korHeelJaar(activeYear) : true) : korRegeling;
   registerActivaBtw({ activaDetails, korRegeling }); // V2R7 — btw handmatige bedrijfsmiddelen (tax/activaBtw.js)
   registerBuitenlandBtw(bevestigdeControles); // V3R0 — buitenlandse diensten: btw verlegd, tenzij gezet op "met NL-btw"
 
-  const { applyCategoryPercentageToYears, applySettingsToState, pendingCategoryPercentage, requestPercentageScope, requestSetCategoryZakelijkPercentage, requestSetRekeningPercentage, seedAutoStatusForAllYears, seedStartersaftrekStatus, seedZelfstandigenaftrekMap, seedZelfstandigenaftrekStatusForAllYears, setAutoActivaDetailsField, setAutoStatus, setCategoryZakelijkPercentage, setEnergieZakelijkPercentageStatus, setGemeentelijkeKostenZakelijkPercentageStatus, setHoldingBoekingField, setHuurZakelijkPercentageStatus, setIbGedaan, setKmVergoedingField, setKwartaalStatusField, setOverigInkomenBox1Met, setStartersaftrekStatus, setTransactionNote, setVpbGedaan, setZelfstandigenaftrekStatus, setZvwGedaan, volgendePending, zetRekeningPercentageVoorJaren } = useInstellingenActies({ activeYear, setAccountTypeByFile, setActivaDetails, setAutoActivaDetails, setAutoStatusState, setAutoWizardStatus, setBankKoppelingen, setBevestigdeControles, setBtwVerlegd, setBusinessExpenseKeywords, setBusinessKeywords, setCategoryBtwRates, setCategoryRules, setCategoryZakelijkPercentageState, setConfirmedLeaseTypeKeys, setDismissedDuplicateNotice, setEenvoudigGezien, setEigenNamen, setEigenRekeningenExtra, setEnergieZakelijkPercentageStatusState, setExcludedDuplicateFingerprints, setExcludedManualFingerprints, setFixedCategories, setGemeentelijkeKostenZakelijkPercentageStatusState, setHeeftHolding, setHeeftVoorraad, setHoldingBoekingen, setHuurZakelijkPercentageStatusState, setIbStatus, setIncomeBtwTarieven, setKleinBedragInstelling, setKmVergoedingDetailsState, setKorRegeling, setKwartaalStatus, setLeaseDetails, setLeaseMergedInto, setLoadedProjectFileName, setLoanDetails, setMeerdereTarievenBevestigd, setOpdrachtgeversGevraagd, setOpeningBalanceCorrections, setOverigInkomenBox1State, setOverridesByCounterparty, setOverridesByRow, setPeriodeQuarterOverrides, setPriveAntwoorden, setRechtsvorm, setReviewedIncomeKeys, setReviewedOverigKeys, setReviewedPeriodeKeys, setReviewedPersonKeys, setSoortDossier, setStartersaftrekStatusState, setTariefOverridesState, setTransactionNotes, setBeginsaldoZakelijk, setVoorlopigeAanslag, setGedeeldeUitkomsten, setVerwachteAOV, setVerwachteAangeboden, setVerwachteLease, setVerwachteLeaseOverig, setVerwachteLening, setVoorbelastingExcluded, setVpbStatus, setWeergave, setWerkruimteStatusState, setZaLegacyJaDefault, setZakelijkeSpaarRekening, setZelfstandigenaftrekStatusState, setZvwStatus, appLaat });
+  const { applyCategoryPercentageToYears, applySettingsToState, pendingCategoryPercentage, requestPercentageScope, requestSetCategoryZakelijkPercentage, requestSetRekeningPercentage, seedAutoStatusForAllYears, seedStartersaftrekStatus, seedZelfstandigenaftrekMap, seedZelfstandigenaftrekStatusForAllYears, setAutoActivaDetailsField, setAutoStatus, setCategoryZakelijkPercentage, setEnergieZakelijkPercentageStatus, setGemeentelijkeKostenZakelijkPercentageStatus, setHoldingBoekingField, setHuurZakelijkPercentageStatus, setIbGedaan, setKmVergoedingField, setKwartaalStatusField, setOverigInkomenBox1Met, setStartersaftrekStatus, setTransactionNote, setVpbGedaan, setZelfstandigenaftrekStatus, setZvwGedaan, volgendePending, zetRekeningPercentageVoorJaren } = useInstellingenActies({ activeYear, setAccountTypeByFile, setActivaDetails, setAutoActivaDetails, setAutoStatusState, setAutoWizardStatus, setBankKoppelingen, setBevestigdeControles, setBtwVerlegd, setBusinessExpenseKeywords, setBusinessKeywords, setCategoryBtwRates, setCategoryRules, setCategoryZakelijkPercentageState, setConfirmedLeaseTypeKeys, setDismissedDuplicateNotice, setEenvoudigGezien, setEigenNamen, setEigenRekeningenExtra, setEnergieZakelijkPercentageStatusState, setExcludedDuplicateFingerprints, setExcludedManualFingerprints, setFixedCategories, setGemeentelijkeKostenZakelijkPercentageStatusState, setHeeftHolding, setHeeftVoorraad, setHoldingBoekingen, setHuurZakelijkPercentageStatusState, setIbStatus, setIncomeBtwTarieven, setKleinBedragInstelling, setKmVergoedingDetailsState, setKorRegeling, setKorPeriode, setKwartaalStatus, setLeaseDetails, setLeaseMergedInto, setLoadedProjectFileName, setLoanDetails, setMeerdereTarievenBevestigd, setOpdrachtgeversGevraagd, setOpeningBalanceCorrections, setOverigInkomenBox1State, setOverridesByCounterparty, setOverridesByRow, setPeriodeQuarterOverrides, setPriveAntwoorden, setRechtsvorm, setReviewedIncomeKeys, setReviewedOverigKeys, setReviewedPeriodeKeys, setReviewedPersonKeys, setSoortDossier, setStartersaftrekStatusState, setTariefOverridesState, setTransactionNotes, setBeginsaldoZakelijk, setVoorlopigeAanslag, setGedeeldeUitkomsten, setVerwachteAOV, setVerwachteAangeboden, setVerwachteLease, setVerwachteLeaseOverig, setVerwachteLening, setVoorbelastingExcluded, setVpbStatus, setWeergave, setWerkruimteStatusState, setZaLegacyJaDefault, setZakelijkeSpaarRekening, setZelfstandigenaftrekStatusState, setZvwStatus, appLaat });
 
   // ---- Eerder opgeslagen dossier laden bij openen — met keuze i.p.v. automatisch ----
   const [showStartupChoice, setShowStartupChoice] = useState(false);
@@ -842,7 +852,7 @@ export default function App() {
   // het dossierbestand, het tellen van wijzigingen en "Ongedaan maken" gebruiken deze twee objecten.
   const dossierGegevens = {
     parsedFiles, accountTypeByFile, overridesByCounterparty, overridesByRow, categoryRules, categoryBtwRates,
-    btwVerlegd, korRegeling, rechtsvorm, heeftHolding, holdingBoekingen, excludedDuplicateFingerprints,
+    btwVerlegd, korRegeling, korPeriode, rechtsvorm, heeftHolding, holdingBoekingen, excludedDuplicateFingerprints,
     dismissedDuplicateNotice, bevestigdeControles, businessKeywords, businessExpenseKeywords, reviewedIncomeKeys, reviewedPersonKeys,
     reviewedOverigKeys, kwartaalStatus, voorbelastingExcluded, periodeQuarterOverrides, reviewedPeriodeKeys, loanDetails,
     leaseDetails, leaseMergedInto, activaDetails, confirmedLeaseTypeKeys, fixedCategories, excludedManualFingerprints,
@@ -857,7 +867,7 @@ export default function App() {
   const dossierZetters = {
     parsedFiles: setParsedFiles, accountTypeByFile: setAccountTypeByFile, overridesByCounterparty: setOverridesByCounterparty,
     overridesByRow: setOverridesByRow, categoryRules: setCategoryRules, categoryBtwRates: setCategoryBtwRates,
-    btwVerlegd: setBtwVerlegd, korRegeling: setKorRegeling, rechtsvorm: setRechtsvorm,
+    btwVerlegd: setBtwVerlegd, korRegeling: setKorRegeling, korPeriode: setKorPeriode, rechtsvorm: setRechtsvorm,
     heeftHolding: setHeeftHolding, holdingBoekingen: setHoldingBoekingen, excludedDuplicateFingerprints: setExcludedDuplicateFingerprints,
     dismissedDuplicateNotice: setDismissedDuplicateNotice, bevestigdeControles: setBevestigdeControles, businessKeywords: setBusinessKeywords,
     businessExpenseKeywords: setBusinessExpenseKeywords, reviewedIncomeKeys: setReviewedIncomeKeys, reviewedPersonKeys: setReviewedPersonKeys,
@@ -1329,11 +1339,12 @@ export default function App() {
       for (let kwartaal = 1; kwartaal <= 4; kwartaal++) {
         const quarterEnd = new Date(year, kwartaal * 3, 0);
         const key = `${year}-Q${kwartaal}`;
+        if (heeftKorPeriode() && korInKwartaal(year, kwartaal) === "heel") continue; // V3R5 — kwartaal binnen de KOR: geen aangifte
         if (quarterEnd < now && !kwartaalStatus[key]) list.push({ year, kwartaal });
       }
     }
     return list;
-  }, [years, kwartaalStatus]);
+  }, [years, kwartaalStatus, korPeriodeKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // De wizard-vragen over de auto en het urencriterium (zie SetupWizardModal) worden maar één keer
   // per dossier gesteld en zetten dan meteen autoStatus/zelfstandigenaftrekStatus voor alle jaren
   // die op dát moment al bekend waren. Komt er daarna nog een jaar bij (een later geladen bestand
@@ -1512,7 +1523,7 @@ export default function App() {
     businessAdvies, bvSignalering, bvSignaleringSectionRef, checklistData, checklistSectionRef,
     confidenceSectionRef, confidenceSummary, confirmedLeaseTypeKeys, dashboardAangifteIndicatie, detailsSectionRef,
     duplicatePendingBreakdown, duplicatesSectionRef, ibStatus, incomeReviewSectionRef, incompleteLeasesCount,
-    incompleteLoansCount, jumpToSection, korRegeling, leaseDetails, leaseSummary,
+    incompleteLoansCount, jumpToSection, korRegeling: korJaarActief, leaseDetails, leaseSummary,
     leasesSectionRef, loanDetails, loanSummary, loansSectionRef, overigReviewSectionRef,
     pendingDuplicateCount, pendingIncomeReview, pendingOverigReview, pendingPersonReview, personReviewSectionRef,
     quarterlyBtwData, rechtsvorm, setDismissedDuplicateNotice, setOpenConfidenceLevel, setShowAangifteYearPicker,
@@ -1554,7 +1565,7 @@ export default function App() {
       // nieuw-V11R0 — regressietest 5-12
       uitgavenAlsOmzet: modus?.berekening === "prive" ? [] : vindUitgavenAlsOmzet({ classified, bevestigd: bevestigdeControles }),
       dubbeleBetalingen: vindDubbeleBetalingen({ classified, bevestigd: bevestigdeControles }),
-      btwSchuld: vindGroeiendeBtwSchuld({ yearlyOpenOB, classified, bevestigd: bevestigdeControles, korRegeling }),
+      btwSchuld: vindGroeiendeBtwSchuld({ yearlyOpenOB, classified, bevestigd: bevestigdeControles, korRegeling: korRegeling && !heeftKorPeriode() }),
       leaseSignalen: vindLeaseSignalen({ leaseSummary, leaseDetails, classified, bevestigd: bevestigdeControles }),
       gatenAlleen: rechtsvorm !== "bv",
       eenzijdig: gezamenlijkePeriode(periodePerSoort.Zakelijk, periodePerSoort.Prive)?.eenzijdig || [],
@@ -1564,7 +1575,7 @@ export default function App() {
       // nieuw-V3R0 — grote teruggaven (>= € 1.000) in januari–juni in een kostencategorie: horen ze bij het vorige jaar?
       grooteTeruggaven: (() => {
         const jaren = new Set(allTransactions.map((t) => t.year));
-        return classified.filter((t) => !t.isMirror && !t.kostenjaarVerschoven && t.amount >= 1000 && fiscalTreatmentOf(t.category) === "kosten"
+        return classified.filter((t) => !t.isMirror && !t.kostenjaarVerschoven && t.amount >= 1000 && fiscalTreatmentOf(t.category, t) === "kosten"
           && Number(String(t.month || "").split("-")[1]) <= 6 && jaren.has(t.year - 1) && !bevestigdeControles?.[`teruggave|${t.id}`]
           && jaarUitOmschrijving(t) !== t.year) // jaar staat al in de omschrijving: niet vragen
           .sort((a, b) => b.amount - a.amount);
@@ -1572,8 +1583,10 @@ export default function App() {
       jaren: [...new Set(allTransactions.map((t) => t.year))],
       // V2R7 — Boska 18-12: bankaankoop met de aanschafwaarde inclusief btw (de btw is al voorbelasting).
       // V3R0 — buitenlandse digitale diensten: btw verlegd (4b/5b) of toch met Nederlandse btw. Open zolang niet bevestigd.
-      buitenlandVerlegd: modus?.berekening === "prive" || korRegeling ? [] : buitenlandOverzicht(classified, bevestigdeControles).filter((b) => !b.bevestigd),
+      buitenlandVerlegd: modus?.berekening === "prive" || (korRegeling && !heeftKorPeriode()) ? [] : buitenlandOverzicht(classified, bevestigdeControles).filter((b) => !b.bevestigd),
       korVerlegd: modus?.berekening === "prive" || !korRegeling ? [] : korVerlegdOverzicht(classified, bevestigdeControles).filter((j) => !j.bevestigd),
+      // V3R5 — KOR: de boeking waarmee de omzet in een KOR-jaar boven € 20.000 komt (daar stopt de KOR direct).
+      korGrens: modus?.berekening === "prive" || !korRegeling || rechtsvorm === "bv" ? [] : korGrensOverschrijding(classified, bevestigdeControles, (t) => t.amount - computeBtw(t, categoryBtwRates, btwVerlegd)).filter((g) => !g.bevestigd),
       // V3R3 — controle 2.5: per jaar de bedrijfsmiddelen met een nog open KIA-vraag (Ja/Nee).
       kiaVragen: modus?.berekening === "prive" ? [] : [...new Set([...allTransactions.map((t) => t.year), ...kiaJaren()])].sort().map((jaar) => ({ jaar, ...kiaVoorJaar(jaar) })).filter((j) => j.items.some((i) => !i.klein)),
       activaInclBtw: modus?.berekening === "prive" ? [] : activaSummary.map((a) => {
@@ -1581,7 +1594,13 @@ export default function App() {
         return r && { key: a.key, naam: activaDetails[a.key]?.naam || a.naam, datum: a.tx.date, ...r };
       }).filter(Boolean),
     };
-  }, [allTransactions, importDiagnostics, fileContinuity, accountTypeByFile, ownAccountByFile, classified, overridesByRow, bevestigdeControles, rechtsvorm, modus, periodePerSoort, yearlyOpenOB, korRegeling, leaseSummary, leaseDetails, activaSummary, activaDetails, effectiveCategoryBtwRates, kiaSleutel()]);
+  }, [allTransactions, importDiagnostics, fileContinuity, accountTypeByFile, ownAccountByFile, classified, overridesByRow, bevestigdeControles, rechtsvorm, modus, periodePerSoort, yearlyOpenOB, korRegeling, korPeriodeKey, categoryBtwRates, btwVerlegd, leaseSummary, leaseDetails, activaSummary, activaDetails, effectiveCategoryBtwRates, kiaSleutel()]);
+  // V3R5 — omzetgrens KOR overschreden: de KOR stopt op de datum van die verkoop. Zonder periode: KOR vanaf het eerste jaar.
+  const zetKorPeriodeWithUndo = withUndo("KOR-periode aangepast", setKorPeriode);
+  const korStoptHier = (g) => {
+    const eerste = Math.min(...[...new Set(allTransactions.map((t) => t.year))].filter(Number.isFinite), g.jaar);
+    zetKorPeriodeWithUndo((prev) => ({ ...(prev && prev.vanafJaar ? prev : { vanafJaar: eerste, vanafKwartaal: 1 }), totSoort: "grens", totDatum: g.datum, totJaar: null, totKwartaal: null }));
+  };
   // V3R3 — controle 2.5: KIA-antwoord per bedrijfsmiddel ("ja" | "uitgesloten"); lease-object: op het eerste contract van de groep.
   const zetKia = (item, status) => {
     if (item.soort === "lease") {
@@ -1672,7 +1691,7 @@ export default function App() {
     btwRateCounts, btwSettingsSectionRef, btwVerlegd, businessExpenseEntries, businessIncomeEntries,
     categorieTotalenActiveYear, categoryPercentageSectionRef, categoryZakelijkPercentage, energieZakelijkPercentageStatus, gedeeldeEnergieForActiveYear,
     gedeeldeGemeentelijkeKostenForActiveYear, gedeeldeHuurForActiveYear, gemeentelijkeKostenZakelijkPercentageStatus, huurZakelijkPercentageStatus, incomeRatesSectionRef,
-    incompleteActivaCount, incompleteLeasesCount, incompleteLoansCount, jumpToSection, korRegeling,
+    incompleteActivaCount, incompleteLeasesCount, incompleteLoansCount, jumpToSection, korRegeling: korJaarActief,
     leaseSummary, leasesSectionRef, loanSummary, loansSectionRef, parsedFiles,
     rechtsvorm, setExpandedBusinessExpenseList, setExpandedBusinessIncomeList, startersaftrekStatus, startersaftrekEff, transactions,
     zaLegacyJaDefault, zelfstandigenaftrekStatus,
@@ -1782,7 +1801,7 @@ export default function App() {
     pendingPersonReview, personBulkAction, personReviewSectionRef, personSearch, personSummary,
     reviewedOverigKeys, reviewedPersonKeys,
     priGroupForYear, priGroupShown, privateLoanSummary, priveOnlyDossier, priveRekeningGeladen,
-    removeDuplicateGroup, removeDuplicates, removeFile, requestSetCategoryZakelijkPercentage, requestSetRekeningPercentage, restoreDuplicateGroup, verwijderDubbel, zetActivaExcl, zetKia,
+    removeDuplicateGroup, removeDuplicates, removeFile, requestSetCategoryZakelijkPercentage, requestSetRekeningPercentage, restoreDuplicateGroup, verwijderDubbel, zetActivaExcl, zetKia, korStoptHier,
     setActivaDetailsModalKey, setAutoStatus, setDismissedDuplicateNotice, setDuplicateDetailGroup, setEnergieZakelijkPercentageStatus,
     setGemeentelijkeKostenZakelijkPercentageStatus, setHelpPopupChapter, setHuurZakelijkPercentageStatus, setIncomeSearch, setKmVergoedingField,
     setLeaseDetailsModalKey, openLeaseWizard, addManualLease, removeManualLease, koppelBetalingen, wijsKandidatenAf, behandelAlsLease, wijsZoekAf, verwachteLeaseOverig, setLoanDetailsModalKey, setOpenConfidenceLevel, setOverigSearch, setPersonSearch,
@@ -1800,7 +1819,7 @@ export default function App() {
       zelfstandigenaftrekStatus, startersaftrekStatus, eigenNamen, eigenRekeningenExtra, zakelijkeSpaarRekening,
       leaseSummary, leaseMerges, confirmedLeaseTypeKeys, leaseDetails, autoStatus, modus, priveAntwoorden: modus.wizard ? priveAntwoorden : null,
     }),
-    [parsedFiles, accountTypeByFile, years, rechtsvorm, heeftHolding, korRegeling, btwVerlegd, kwartaalStatus,
+    [korPeriodeKey, parsedFiles, accountTypeByFile, years, rechtsvorm, heeftHolding, korRegeling, btwVerlegd, kwartaalStatus,
       autoWizardStatus, verwachteLease, verwachteLeaseOverig, verwachteLening, verwachteAOV, heeftVoorraad,
       zelfstandigenaftrekStatus, startersaftrekStatus, eigenNamen, eigenRekeningenExtra, zakelijkeSpaarRekening,
       leaseSummary, leaseMerges, confirmedLeaseTypeKeys, leaseDetails, autoStatus, modus, priveAntwoorden]
@@ -1815,7 +1834,7 @@ export default function App() {
     effectiveCategoryBtwRates, eigenRekeningenExtra, eigenRekeningenGeladen, energieZakelijkPercentageStatus, expandedBusinessExpenseList,
     expandedBusinessIncomeList, expandedCardKeys, fixedCategories, gedeeldeEnergieForActiveYear, gedeeldeGemeentelijkeKostenForActiveYear,
     gedeeldeHuurForActiveYear, gemeentelijkeKostenZakelijkPercentageStatus, groupCards, huurZakelijkPercentageStatus, incomeBtwTarieven,
-    incomeRatesSectionRef, instellingenCardsByKey, kmVergoedingDetails, korRegeling, leaseDetails,
+    incomeRatesSectionRef, instellingenCardsByKey, kmVergoedingDetails, korRegeling, korPeriode, zetKorPeriodeWithUndo, years, leaseDetails,
     leaseMerges, leaseSummary, loanDetails, loanSummary, meerdereTarievenBevestigd,
     overridesByCounterparty, privateLoanSummary, reclassifyBusinessEntry, removeBusinessExpenseKeyword, removeBusinessKeyword,
     setBtwVerlegdWithUndo, setCategoryBtwRatesWithUndo, setCategoryRulesWithUndo, setCounterpartyBtwVerlegd, setEigenRekeningenExtra,
@@ -1829,7 +1848,7 @@ export default function App() {
   // topNavItems) pas zichtbaar zodra er transacties geladen zijn; op verzoek blijven de tabbladen nu
   // altijd zichtbaar (ook na "Wis alles" of vóór het laden van een eerste bestand) — de tabs tonen
   // dan gewoon een leeg/nul dashboard i.p.v. dat het hele linkermenu zijn navigatie verliest.
-  const { basisvragenNietGestart, boekingenInfo, controlerenBadge, dashboardCardsByKey, dossierOpenBreakdown, dossierOpenPoints, dossierPct, inTeStellenItems, instellingenBadge, mobielOpenJarenVan, openBasisvragen, openBasisvragenTelling, tabsVisible, teControlerenItems, yearRing } = useDossierVoortgang({ kleinBedragInstelling, activeYear, autoExactIngevuld, autoStatus, autoWizardStatus, bevestigdInBulkVenster, categoryZakelijkPercentage, classified, confidenceSummary, controlerenDashboardCards, dashboardCards, eenvoudigActief, eenvoudigLease, eigenNamen, eigenRekeningenExtra, heeftVoorraad, instellingenDashboardCards, korRegeling, leaseGroepenEenv, modus, overigInkomenBox1, parsedFiles, priveAntwoorden, rechtsvorm, reviewedOverigKeys, reviewedPersonKeys, setShowMultiYearModal, setShowQuarterlyBtwModal, startersaftrekStatus, verwachteAOV, verwachteLease, verwachteLeaseOverig, verwachteLening, werkruimteStatus, yearlyProgress, years, zelfstandigenaftrekStatus });
+  const { basisvragenNietGestart, boekingenInfo, controlerenBadge, dashboardCardsByKey, dossierOpenBreakdown, dossierOpenPoints, dossierPct, inTeStellenItems, instellingenBadge, mobielOpenJarenVan, openBasisvragen, openBasisvragenTelling, tabsVisible, teControlerenItems, yearRing } = useDossierVoortgang({ kleinBedragInstelling, activeYear, autoExactIngevuld, autoStatus, autoWizardStatus, bevestigdInBulkVenster, categoryZakelijkPercentage, classified, confidenceSummary, controlerenDashboardCards, dashboardCards, eenvoudigActief, eenvoudigLease, eigenNamen, eigenRekeningenExtra, heeftVoorraad, instellingenDashboardCards, korRegeling, korPeriode, leaseGroepenEenv, modus, overigInkomenBox1, parsedFiles, priveAntwoorden, rechtsvorm, reviewedOverigKeys, reviewedPersonKeys, setShowMultiYearModal, setShowQuarterlyBtwModal, startersaftrekStatus, verwachteAOV, verwachteLease, verwachteLeaseOverig, verwachteLening, werkruimteStatus, yearlyProgress, years, zelfstandigenaftrekStatus });
   // nieuw-V6R6 — alleen in ontwikkeling: tellers voor de regressietest van de controles (tests/e2e/controles.mjs).
   if (import.meta.env.DEV && typeof window !== "undefined") {
     const kaart = (c) => ({ key: c.key, title: c.title, value: typeof c.value === "object" ? null : c.value, openCount: c.openCount, tone: c.tone });
@@ -1894,6 +1913,8 @@ export default function App() {
   if (import.meta.env.DEV && typeof window !== "undefined" && window.__bt) {
     window.__bt.fiscaal = () => { bouwRapportHtml([...years].sort()); return { rechtsvorm, prive: !!priveOverzicht, jaren: rechtsvorm === "bv" ? laatsteJaarTotalenBv() : laatsteJaarTotalen() }; };
     window.__bt.km = () => ({ autoStatus, kmVergoedingDetails }); // nieuw-V8R1 — controle km-vergoeding
+    window.__bt.kor = (r, p = null) => { setKorRegeling(r); setKorPeriode(p); }; // V3R5 — controle KOR per periode
+    window.__bt.korGrens = () => (aanvullendeControles?.korGrens || []).map((g) => ({ jaar: g.jaar, datum: g.datum, voor: g.voor, na: g.na, naam: g.tx.counterparty }));
     window.__bt.rapport = (jaren, balans) => bouwRapportHtml(jaren, balans); // nieuw-V8R3 — rapport-HTML voor controle
     window.__bt.aangiftePicker = () => { setShowAangifteMeerdereJaren(false); setShowAangifteYearPicker(true); };
     window.__bt.voorlopig = (v) => setVoorlopigeAanslag(v); window.__bt.meerjaren = () => setShowMultiYearModal(true); // nieuw-V10R1 — mockups
@@ -2151,7 +2172,7 @@ export default function App() {
   // state (geen nieuwe reliability-engine): Bankbestanden → Transacties → BTW → Jaarcontrole →
   // Aangiftevoorstel. "Jaarcontrole" hergebruikt letterlijk yearlyProgress[activeYear].status.
   const workflowSteps = useWorkflowSteps({
-    activeYear, btwVerlegd, checklistData, korRegeling, parsedFiles,
+    activeYear, btwVerlegd, checklistData, korRegeling: korJaarActief, parsedFiles,
     yearlyProgress,
   });
 
@@ -2160,7 +2181,7 @@ export default function App() {
     pendingDuplicateCount, dismissedDuplicateNotice, duplicatesSectionRef, pendingPersonReview, personReviewSectionRef,
     pendingOverigReview, overigReviewSectionRef, loanSummary, loanDetails, loansSectionRef, leaseSummary, leaseDetails,
     confirmedLeaseTypeKeys, leasesSectionRef, verwachteLease, setVerwachteLease, verwachteLeaseOverig, setVerwachteLeaseOverig,
-    verwachteLening, setVerwachteLening, verwachteAOV, setVerwachteAOV, transactions, korRegeling, btwSettingsSectionRef,
+    verwachteLening, setVerwachteLening, verwachteAOV, setVerwachteAOV, transactions, korRegeling, korPeriode, btwSettingsSectionRef,
     btwVerlegd, incomeBtwTarieven, meerdereTarievenBevestigd, incomeRatesSectionRef, confidenceSummary, confidenceSectionRef,
     activeYear, quarterlyBtwData, kwartaalStatus,
     btwAan: modus.onderdelen.btw !== false,
@@ -2171,7 +2192,7 @@ export default function App() {
     clearAllData, dossierSoortKeuze, opslaanHerinnering, requestLoadProject, resumeHint,
     sessie, setResumeHint, maakHuishoudboekje, maakPrivedossier, maakZakelijkdossier,
     startLoadProject, startOpslaan,
-  } = useDossierBestand({
+  } = useDossierBestand({ setKorPeriode,
     activeTab, activeYear, auditLog, basisvragenNietGestart, changesSinceExport, dossierGegevens, dossierHerstelcode,
     dossierOpenPoints, dossierWachtwoord, eigenNamen, lastExportAt, loadedProjectFileName, magUitgebreid,
     overgeslagenStappen, parsedFiles, projectFileInputRef, rechtenPerSoort, restoredChangesRef,
@@ -2514,7 +2535,7 @@ export default function App() {
           activeYear={activeYear}
           years={years}
           onSelectYear={setActiveYear}
-          korRegeling={korRegeling}
+          korRegeling={korJaarActief}
           periodeSignalenActiefJaar={periodeSignalenActiefJaar}
           confirmPeriodeAsIs={confirmPeriodeAsIs}
           movePeriodeToQuarter={movePeriodeToQuarter}
@@ -2565,7 +2586,7 @@ export default function App() {
         {basisEenvoudigOpen && eenvoudigActief && (
           <BasisvragenEenvoudig
             jaar={activeYear} eigenNamen={eigenNamen} setEigenNamen={(v) => { snapshotBeforeAction("Eigen naam ingevuld"); setEigenNamen(v); }}
-            rechtsvorm={rechtsvorm} setRechtsvorm={setRechtsvormWithUndo} korRegeling={korRegeling} setKorRegeling={setKorRegelingWithUndo}
+            rechtsvorm={rechtsvorm} setRechtsvorm={setRechtsvormWithUndo} korRegeling={korRegeling} setKorRegeling={setKorRegelingWithUndo} korPeriode={korPeriode} setKorPeriode={zetKorPeriodeWithUndo} jaren={years}
             jaarKeuzes={activeYear ? jaarKeuzelijsten({ title: `Persoonlijke keuzes ${activeYear}`, tone: "neutral" }) : null}
             onOpenVragen={() => { setBasisEenvoudigOpen(false); setManualWizardOpen(true); }}
             werkruimte={activeYear ? (() => {
@@ -3063,6 +3084,8 @@ export default function App() {
             onAccountTypeChoose={setAccountType}
             korRegeling={korRegeling}
             setKorRegeling={setKorRegelingWithUndo}
+            korPeriode={korPeriode}
+            setKorPeriode={zetKorPeriodeWithUndo}
             rechtsvorm={rechtsvorm}
             setRechtsvorm={setRechtsvormWithUndo}
             heeftHolding={heeftHolding}
@@ -3411,8 +3434,8 @@ export default function App() {
         <ActivaDetailsModal
           activum={activaSummary.find((a) => a.key === activaDetailsModalKey)}
           details={activaDetails[activaDetailsModalKey]}
-          btwTarief={effectiveCategoryBtwRates["Zakelijk - apparatuur/machines"] || 0}
-          kor={!!korRegeling}
+          btwTarief={(() => { const a = activaSummary.find((x) => x.key === activaDetailsModalKey); return heeftKorPeriode() && a?.tx && !a.handmatig && korOpDatum(a.tx) ? 0 : effectiveCategoryBtwRates["Zakelijk - apparatuur/machines"] || 0; })()}
+          kor={!!korRegeling && (!heeftKorPeriode() || (() => { const a = activaSummary.find((x) => x.key === activaDetailsModalKey); const d = String(activaDetails[activaDetailsModalKey]?.aanschafdatum || "").slice(0, 10); return a?.handmatig ? (d ? korOpDag(d) : false) : !!(a?.tx && korOpDatum(a.tx)); })())}
           onSave={setActivaDetailField}
           onClose={() => { const k = activaDetailsModalKey; setActivaDetailsModalKey(null); setActivaDetails((prev) => { if (!prev[k]?.nieuw) return prev; const next = { ...prev }; delete next[k]; return next; }); }}
         />

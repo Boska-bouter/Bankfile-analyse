@@ -21,7 +21,7 @@ export function useInstellingenCardGroups(p) {
     effectiveCategoryBtwRates, eigenRekeningenExtra, eigenRekeningenGeladen, energieZakelijkPercentageStatus, expandedBusinessExpenseList,
     expandedBusinessIncomeList, expandedCardKeys, fixedCategories, gedeeldeEnergieForActiveYear, gedeeldeGemeentelijkeKostenForActiveYear,
     gedeeldeHuurForActiveYear, gemeentelijkeKostenZakelijkPercentageStatus, groupCards, huurZakelijkPercentageStatus, incomeBtwTarieven,
-    incomeRatesSectionRef, instellingenCardsByKey, kmVergoedingDetails, korRegeling, leaseDetails,
+    incomeRatesSectionRef, instellingenCardsByKey, kmVergoedingDetails, korRegeling, korPeriode, zetKorPeriodeWithUndo, years, leaseDetails,
     leaseMerges, leaseSummary, loanDetails, loanSummary, meerdereTarievenBevestigd,
     overridesByCounterparty, privateLoanSummary, reclassifyBusinessEntry, removeBusinessExpenseKeyword, removeBusinessKeyword,
     setBtwVerlegdWithUndo, setCategoryBtwRatesWithUndo, setCategoryRulesWithUndo, setCounterpartyBtwVerlegd, setEigenRekeningenExtra,
@@ -109,6 +109,9 @@ export function useInstellingenCardGroups(p) {
             setBtwVerlegd={setBtwVerlegdWithUndo}
             korRegeling={korRegeling}
             setKorRegeling={setKorRegelingWithUndo}
+            korPeriode={korPeriode}
+            setKorPeriode={zetKorPeriodeWithUndo}
+            jaren={years}
             onOpenHelp={setHelpPopupChapter}
           />
         </div>
@@ -177,7 +180,7 @@ export function useInstellingenCardGroups(p) {
     categoryZakelijkPercentage,
     categoryBtwRates,
     btwVerlegd,
-    korRegeling,
+    korRegeling, korPeriode,
     categoryRules,
     overridesByCounterparty,
     fixedCategories,

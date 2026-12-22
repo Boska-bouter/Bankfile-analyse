@@ -1,4 +1,5 @@
 import { fiscalTreatmentOf } from "../classification/categories.js";
+import { korHeelJaar, heeftKorPeriode, korTekstVoorJaar } from "../tax/korPeriode.js";
 import { activaBtwBoekingen } from "../tax/activaBtw.js";
 import { factuurjaarRegel } from "../classification/factuurjaar.js";
 import { computeQuarterlyBtwForYear, computeBtw } from "../tax/btw.js";
@@ -284,6 +285,8 @@ function buildOnbekendScenario(winst, year, metZelfstandigenaftrek, startersaftr
 }
 
 function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbelastingExcluded, korRegeling, periodeQuarterOverrides, loanSummary, loanDetails, leaseSummary, leaseDetails, activaDetails, importDiagnostics, accountTypeByFile, fileContinuity, kwartaalStatus, zelfstandigenaftrekStatus, ondernemersaftrekVoorJaar, startersaftrekStatus, huurZakelijkPercentageStatus, categoryZakelijkPercentage, autoStatus, autoActivaDetails, autoWizardStatus, kmVergoedingDetails, zaLegacyJaDefault, energieZakelijkPercentageStatus, gemeentelijkeKostenZakelijkPercentageStatus, werkruimteStatus = null, balans = "zonder", beginsaldo = null, voorlopig = null) {
+  const korAlles = !!korRegeling && !heeftKorPeriode();
+  const korJaar = !!korRegeling && (korAlles || korHeelJaar(year)); // V3R5 — KOR per periode: alleen een heel KOR-jaar heeft geen btw-aangifte (tax/korPeriode.js)
   // Route B: gebaseerd op de categorie (fiscalTreatmentOf), niet op tx.type — een privé-uitgave
   // betaald vanaf de zakelijke rekening hoort hier niet in, en een zakelijke uitgave betaald
   // vanaf de privérekening juist wél.
@@ -424,7 +427,7 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
   );
   const algemeneGegevensHtml = buildAlgemeneGegevensHtml(year, importDiagnostics, accountTypeByFile, classified, gatenDitJaar, geelGatenDitJaar);
 
-  const kwartalen = korRegeling ? [] : computeQuarterlyBtwForYear(classified, year, categoryBtwRates, btwVerlegd, voorbelastingExcluded, periodeQuarterOverrides, huurZakelijkPercentageStatus, categoryZakelijkPercentage, autoStatus, false, energieZakelijkPercentageStatus, gemeentelijkeKostenZakelijkPercentageStatus, computeBtwPrivegebruikAuto(year, { leaseSummary: leaseSummary || [], leaseDetails: leaseDetails || {}, autoActivaDetails, autoWizardStatus, autoStatus, classified, categoryBtwRates, btwVerlegd, rechtsvorm: "zzp" }));
+  const kwartalen = korJaar ? [] : computeQuarterlyBtwForYear(classified, year, categoryBtwRates, btwVerlegd, voorbelastingExcluded, periodeQuarterOverrides, huurZakelijkPercentageStatus, categoryZakelijkPercentage, autoStatus, false, energieZakelijkPercentageStatus, gemeentelijkeKostenZakelijkPercentageStatus, computeBtwPrivegebruikAuto(year, { leaseSummary: leaseSummary || [], leaseDetails: leaseDetails || {}, autoActivaDetails, autoWizardStatus, autoStatus, classified, categoryBtwRates, btwVerlegd, rechtsvorm: "zzp" }));
   // Alle vier kwartalen tonen, ook als er in een kwartaal niets te betalen of terug te vragen is (dan € 0,00).
   const kwartalenVol = kwartalen.length ? [1, 2, 3, 4].map((n) => kwartalen.find((q) => q.kwartaal === n) || { kwartaal: n, verschuldigdBtw21: 0, verschuldigdBtw9: 0, voorbelasting: 0 }) : [];
 
@@ -604,10 +607,10 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
   // V19 — slotregel: totaal te betalen / te ontvangen over het jaar = IB ná heffingskorting (dus incl.
   // zelfstandigenaftrek, startersaftrek, MKB-winstvrijstelling en heffingskortingen) + Zvw + BTW-saldo
   // (4 kwartalen; bij KOR geen BTW). Voorschotten/voorlopige aanslagen zijn bewust niet verrekend.
-  const btwJaarSaldo = korRegeling ? 0 : kwartalen.reduce((a, q) => a + q.verschuldigdBtw21 + q.verschuldigdBtw9 - q.voorbelasting + (q.btwPrivegebruikAuto || 0), 0);
+  const btwJaarSaldo = korJaar ? 0 : kwartalen.reduce((a, q) => a + q.verschuldigdBtw21 + q.verschuldigdBtw9 - q.voorbelasting + (q.btwPrivegebruikAuto || 0), 0);
   const totaalTekst = (t) => `${eur(Math.abs(t))} ${t < 0 ? "te ontvangen" : "te betalen"}`;
   const ibNa = (ibE, hk) => Math.max(0, (ibE.belasting || 0) - (hk.totaal || 0));
-  const btwRegelHtml = korRegeling ? "" : `<div class="totaal-regel"><span>BTW-saldo ${year} (per kwartaal aangegeven, niet in het jaartotaal)</span><span>${eur(Math.abs(btwJaarSaldo))} ${btwJaarSaldo < 0 ? "terug te ontvangen" : "te betalen"}</span></div>`;
+  const btwRegelHtml = korJaar ? "" : `<div class="totaal-regel"><span>BTW-saldo ${year} (per kwartaal aangegeven, niet in het jaartotaal)</span><span>${eur(Math.abs(btwJaarSaldo))} ${btwJaarSaldo < 0 ? "terug te ontvangen" : "te betalen"}</span></div>`;
   let jaarTotaalHtml;
   if (zaScenarios) {
     const rij = (label, sc) => {
@@ -619,11 +622,11 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
       ${rij("Mét zelfstandigenaftrek", zaScenarios.metZelfstandigenaftrek)}
       ${rij("Zonder zelfstandigenaftrek", zaScenarios.zonderZelfstandigenaftrek)}
     </tbody></table>${btwRegelHtml}<p class="kerncijfers-voetnoot">Indicatief, overig inkomen alleen voor zover opgegeven in de wizard, zonder verrekening van voorschotten of voorlopige aanslagen.</p></div>`;
-    JAAR_TOTALEN.push({ year, onbekend: true, winst: summary.winst, btw: korRegeling ? null : btwJaarSaldo });
+    JAAR_TOTALEN.push({ year, onbekend: true, winst: summary.winst, btw: korJaar ? null : btwJaarSaldo });
   } else {
     const i = ibNa(ibEstimate, heffingskortingen);
     const t = i + zvwEstimate.bijdrage;
-    JAAR_TOTALEN.push({ year, totaal: t, winst: summary.winst, ib: i, zvw: zvwEstimate.bijdrage, btw: korRegeling ? null : btwJaarSaldo, verzamel: verzamelBox1(),
+    JAAR_TOTALEN.push({ year, totaal: t, winst: summary.winst, ib: i, zvw: zvwEstimate.bijdrage, btw: korJaar ? null : btwJaarSaldo, verzamel: verzamelBox1(),
       belastbaar: winstUitsplitsing.belastbaar, mkbPct: winstUitsplitsing.mkbPct, oa: ondernemersaftrekBedrag, staatNegatiefToe: ondernemersaftrekVoorJaar ? startersaftrekToegepast : false });
     // nieuw-V4R4 — IB vóór korting, heffingskortingen en het effect van overig inkomen zichtbaar (Boska 13-11:
     // "de te betalen belasting verandert, maar het is niet te zien waardoor").
@@ -739,7 +742,7 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
   const ibPrive = priveItems.length ? computeIbBoxMapping(priveItems, null, null, 0, categoryBtwRates, btwVerlegd, leaseAutoKostenForYear ? { contracten: [] } : null, year, categoryZakelijkPercentage, autoStatus, null, { huur: huurZakelijkPercentageStatus, energie: energieZakelijkPercentageStatus, gemeentelijk: gemeentelijkeKostenZakelijkPercentageStatus }) : null;
   const priveBetaald = ibPrive ? (ibPrive.inkoopkosten.totaal || 0) + (ibPrive.autokostenOverig.totaal || 0) + ibPrive.overigeBedrijfskosten.reduce((x, r) => x + (r.totaal || 0), 0) + ibPrive.nogNietIngedeeld.reduce((x, r) => x + (r.totaal || 0), 0) : 0;
   // De btw op kosten die vanaf privé zijn betaald komt als voorbelasting terug in de zaak: de storting is het brutobedrag.
-  const btwPriveBetaald = ibPrive ? -priveItems.filter((tx) => tx.amount < 0 && fiscalTreatmentOf(tx.category) !== "geen").reduce((a, tx) => a + computeBtw(tx, categoryBtwRates || {}, btwVerlegd), 0) : 0;
+  const btwPriveBetaald = ibPrive ? -priveItems.filter((tx) => tx.amount < 0 && fiscalTreatmentOf(tx.category, tx) !== "geen").reduce((a, tx) => a + computeBtw(tx, categoryBtwRates || {}, btwVerlegd), 0) : 0;
   const opnames = ib.priveOnttrekkingen.totaal || 0, stortGeld = ib.priveStortingen.totaal || 0;
   // nieuw-V8R7 — Boska 18-11 ("€ 4.898 snap ik niet"): privé-uitgaven die vanaf de zakelijke rekening zijn betaald
   // (boodschappen, privélening, sport …) zijn ook privéonttrekkingen; privé-ontvangsten daarop zijn privéstortingen.
@@ -749,7 +752,7 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
     "Borg (waarborgsom)", "Dividenduitkering", "Rekening-courant DGA", "Kapitaalstorting"]);
   // nieuw-V9R9 — Boska 23-11: boekingen die bij Opschonen bewust in "Overig" zijn gelaten ("Categorie klopt"/klein bedrag) zijn
   // geen winst; op de balans tellen ze als privé (anders bleven ze als onverklaard verschil hangen).
-  const privePosten = classified.filter((tx) => !tx.isMirror && tx.year === year && (accountTypeByFile?.[tx.source] || tx.type) === "Zakelijk" && ((fiscalTreatmentOf(tx.category) === "geen" && !NIET_PRIVE.has(tx.category)) || (tx.category === "Overig" && tx.afgehandeld)));
+  const privePosten = classified.filter((tx) => !tx.isMirror && tx.year === year && (accountTypeByFile?.[tx.source] || tx.type) === "Zakelijk" && ((fiscalTreatmentOf(tx.category, tx) === "geen" && !NIET_PRIVE.has(tx.category)) || (tx.category === "Overig" && tx.afgehandeld)));
   const priveUitZak = -privePosten.filter((tx) => tx.amount < 0).reduce((a, tx) => a + tx.amount, 0);
   const priveInZak = privePosten.filter((tx) => tx.amount > 0).reduce((a, tx) => a + tx.amount, 0);
   // Kilometervergoeding privéauto: kosten zonder betaling van de zaak, dus een privéstorting (in natura).
@@ -779,19 +782,19 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
     const stortTot = stortGeld + priveBetaald + btwPriveBetaald;
     const bp = balansPostenVoorJaar({ classified, year, accountTypeByFile, leaseSummary, leaseDetails, activaDetails, autoActivaDetails, autoWizardStatus, beginsaldo });
     const q4 = (ks) => { const q = ks.find((k) => k.kwartaal === 4); return q ? q.verschuldigdBtw21 + q.verschuldigdBtw9 - q.voorbelasting + (q.btwPrivegebruikAuto || 0) : 0; };
-    const btwVorig = korRegeling ? [] : computeQuarterlyBtwForYear(classified, year - 1, categoryBtwRates, btwVerlegd, voorbelastingExcluded, periodeQuarterOverrides, huurZakelijkPercentageStatus, categoryZakelijkPercentage, autoStatus, false, energieZakelijkPercentageStatus, gemeentelijkeKostenZakelijkPercentageStatus, computeBtwPrivegebruikAuto(year - 1, { leaseSummary: leaseSummary || [], leaseDetails: leaseDetails || {}, autoActivaDetails, autoWizardStatus, autoStatus, classified, categoryBtwRates, btwVerlegd, rechtsvorm: "zzp" }));
+    const btwVorig = korAlles ? [] : computeQuarterlyBtwForYear(classified, year - 1, categoryBtwRates, btwVerlegd, voorbelastingExcluded, periodeQuarterOverrides, huurZakelijkPercentageStatus, categoryZakelijkPercentage, autoStatus, false, energieZakelijkPercentageStatus, gemeentelijkeKostenZakelijkPercentageStatus, computeBtwPrivegebruikAuto(year - 1, { leaseSummary: leaseSummary || [], leaseDetails: leaseDetails || {}, autoActivaDetails, autoWizardStatus, autoStatus, classified, categoryBtwRates, btwVerlegd, rechtsvorm: "zzp" }));
     // nieuw-V8R7 — Boska 18-11 ("btw alleen Q4?"): de btw-schuld op 31-12 is alle btw die nog niet is betaald, niet alleen Q4.
     // Verschuldigd (per jaar, vanaf het eerste jaar met gegevens) min wat er volgens de bank aan de Belastingdienst is betaald
     // (categorie "Belastingen: OB", op betaaldatum). Betalingen in januari van het eerste jaar horen bij het jaar daarvoor.
     const jaarVan = (tx) => new Date(tx.date).getFullYear();
     const zakTx = classified.filter((tx) => !tx.isMirror && tx.date && (accountTypeByFile?.[tx.source] || tx.type) === "Zakelijk");
     const eersteJaar = zakTx.reduce((m, tx) => Math.min(m, tx.year ?? jaarVan(tx)), year);
-    const btwJaar = (y) => y === year ? kwartalen : y === year - 1 ? btwVorig : (korRegeling ? [] : computeQuarterlyBtwForYear(classified, y, categoryBtwRates, btwVerlegd, voorbelastingExcluded, periodeQuarterOverrides, huurZakelijkPercentageStatus, categoryZakelijkPercentage, autoStatus, false, energieZakelijkPercentageStatus, gemeentelijkeKostenZakelijkPercentageStatus, computeBtwPrivegebruikAuto(y, { leaseSummary: leaseSummary || [], leaseDetails: leaseDetails || {}, autoActivaDetails, autoWizardStatus, autoStatus, classified, categoryBtwRates, btwVerlegd, rechtsvorm: "zzp" })));
+    const btwJaar = (y) => y === year ? kwartalen : y === year - 1 ? btwVorig : (korAlles ? [] : computeQuarterlyBtwForYear(classified, y, categoryBtwRates, btwVerlegd, voorbelastingExcluded, periodeQuarterOverrides, huurZakelijkPercentageStatus, categoryZakelijkPercentage, autoStatus, false, energieZakelijkPercentageStatus, gemeentelijkeKostenZakelijkPercentageStatus, computeBtwPrivegebruikAuto(y, { leaseSummary: leaseSummary || [], leaseDetails: leaseDetails || {}, autoActivaDetails, autoWizardStatus, autoStatus, classified, categoryBtwRates, btwVerlegd, rechtsvorm: "zzp" })));
     const btwVerschuldigd = (ks) => ks.reduce((a, q) => a + q.verschuldigdBtw21 + q.verschuldigdBtw9 - q.voorbelasting + (q.btwPrivegebruikAuto || 0), 0);
     // nieuw-V8R9 — Boska 18-11: kwartalen die in de app zijn afgevinkt als "betaald" tellen als betaald. Bankbetalingen in
     // februari t/m januari erna horen bij dat jaar (Q4 wordt in januari betaald); in een jaar met afgevinkte kwartalen tellen
     // bankbetalingen alleen nog voor de kwartalen die niet zijn afgevinkt.
-    const isOB = (tx) => (tx.category === "Belastingen: OB" && !korRegeling) || tx.category === "Belastingen: Naheffingen OB voorgaande jaren"; // V3R2 — onder de KOR is OB een kostenpost
+    const isOB = (tx) => (tx.category === "Belastingen: OB" && fiscalTreatmentOf(tx.category, tx) !== "kosten") || tx.category === "Belastingen: Naheffingen OB voorgaande jaren"; // V3R2 — onder de KOR is OB een kostenpost
     const btwJaarRegel = (y, tot) => {
       const ks = btwJaar(y);
       const af = ks.filter((q) => kwartaalStatus?.[`${y}-Q${q.kwartaal}`]?.betaald && !(y === tot && q.kwartaal === 4));
@@ -806,11 +809,11 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
     };
     const btwOpen = (tot) => { let open = 0; for (let y = eersteJaar; y <= tot; y++) open += btwJaarRegel(y, tot).saldo; return open; };
     const btwPriveTot = (tot) => { let p = 0; for (let y = eersteJaar; y <= tot; y++) p += btwJaarRegel(y, tot).prive; return p; };
-    const btwPriveStorting = korRegeling ? 0 : Math.max(0, btwPriveTot(year) - (year - 1 >= eersteJaar ? btwPriveTot(year - 1) : 0));
-    const btw = korRegeling ? { begin: 0, eind: 0 } : { begin: R(year - 1 >= eersteJaar ? btwOpen(year - 1) : q4(btwVorig)), eind: R(btwOpen(year)) };
+    const btwPriveStorting = korAlles ? 0 : Math.max(0, btwPriveTot(year) - (year - 1 >= eersteJaar ? btwPriveTot(year - 1) : 0));
+    const btw = korAlles ? { begin: 0, eind: 0 } : { begin: R(year - 1 >= eersteJaar ? btwOpen(year - 1) : q4(btwVorig)), eind: R(btwOpen(year)) };
     // nieuw-V8R7 — boekingen die aan een ander jaar zijn toegerekend dan waarin de bank ze liet zien (bijv. een teruggave
     // in februari die bij vorig jaar hoort): op 31-12 een vordering (nog te ontvangen) of schuld (nog te betalen).
-    const overloop = (tot) => zakTx.filter((tx) => fiscalTreatmentOf(tx.category) !== "geen" && tx.year != null).reduce((a, tx) => {
+    const overloop = (tot) => zakTx.filter((tx) => fiscalTreatmentOf(tx.category, tx) !== "geen" && tx.year != null).reduce((a, tx) => {
       const dj = tx.nietBank ? Infinity : jaarVan(tx); // V1R9 — nog te ontvangen van de koper: geld komt na de bankperiode
       if (tx.year <= tot && dj > tot) return a + tx.amount;   // geboekt in/voor dit jaar, geld komt later
       if (tx.year > tot && dj <= tot) return a - tx.amount;   // geld al ontvangen/betaald, hoort bij later jaar
@@ -820,7 +823,7 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
     // nieuw-V8R7 — privé-deel van gemengde kosten (bijv. huur, energie, auto deels privé) die vanaf de zakelijke rekening zijn
     // betaald: de bank betaalde het hele bedrag, de winst telt alleen het zakelijke deel. Dat verschil is een privéonttrekking.
     // = bankbedrag kosten (zakelijke rekening) − aftrekbare btw daarop − kosten in de winst die via die rekening liepen.
-    const bankKostenBruto = -zakTx.filter((tx) => tx.year === year && fiscalTreatmentOf(tx.category) === "kosten").reduce((a, tx) => a + tx.amount, 0);
+    const bankKostenBruto = -zakTx.filter((tx) => tx.year === year && fiscalTreatmentOf(tx.category, tx) === "kosten").reduce((a, tx) => a + tx.amount, 0);
     const voorbelastingJaar = kwartalen.reduce((a, q) => a + (q.voorbelasting || 0), 0);
     const nietViaBank = (ib.afschrijvingen.berekendeApparatuurAfschrijving ?? ib.afschrijvingen.apparatuurInvestering ?? 0) + (ib.afschrijvingen.berekendeLeaseAfschrijving || 0) + renteAftrekbaar + kmStorting + (ib.leaseAutoKosten?.btwPrivegebruikKosten || 0);
     // nieuw-V9R9 — Balanscheck-agent (Dakhlaoui 2021): de kosten zoals de winst ze telt (kostenTotaal min de correctieregel).
@@ -836,7 +839,7 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
     const btwVord = p2((k) => Math.max(0, -btw[k])), btwSchuld = p2((k) => Math.max(0, btw[k]));
     // nieuw-V8R8 — Boska 18-11: waar de btw-schuld vandaan komt, per heel jaar: te betalen (berekend), betaald/terug (bank), nog open.
     const btwPerJaar = [];
-    if (!korRegeling) { let open = 0; for (let y = eersteJaar; y <= year; y++) { const r = btwJaarRegel(y, year); open += r.saldo; btwPerJaar.push({ y, te: R(r.te), af: R(r.afgevinkt), bank: R(r.bank), open: R(open) }); } }
+    if (!korAlles) { let open = 0; for (let y = eersteJaar; y <= year; y++) { const r = btwJaarRegel(y, year); open += r.saldo; btwPerJaar.push({ y, te: R(r.te), af: R(r.afgevinkt), bank: R(r.bank), open: R(open) }); } }
     const metAf = btwPerJaar.some((r) => r.af !== 0);
     const btwTabel = btwPerJaar.length && (btw.begin !== 0 || btw.eind !== 0) ? `<div class="ak-sub2">Waar komt de btw-schuld vandaan? (per jaar, ter controle)</div>
     <table class="ak-tabel"><tr><th>Jaar</th><th class="num">Btw te betalen (berekend)</th>${metAf ? `<th class="num">Afgevinkt als betaald</th>` : ""}<th class="num">Betaald (−) of terug (+) volgens de bank</th><th class="num">Nog open</th></tr>
@@ -892,8 +895,8 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
     const vanJaar = zakTx.filter((tx) => tx.year === year);
     const txOpnames = vanJaar.filter((tx) => ["Privé opnames", "Ontvangen van zakelijk"].includes(tx.category));
     const txStort = vanJaar.filter((tx) => ["Terugboeking van privé", "Terugboeking naar zakelijk"].includes(tx.category));
-    const txGemengd = vanJaar.filter((tx) => fiscalTreatmentOf(tx.category) === "kosten");
-    const txPriveBetaald = priveItems.filter((tx) => fiscalTreatmentOf(tx.category) !== "geen");
+    const txGemengd = vanJaar.filter((tx) => fiscalTreatmentOf(tx.category, tx) === "kosten");
+    const txPriveBetaald = priveItems.filter((tx) => fiscalTreatmentOf(tx.category, tx) !== "geen");
     const be = (o) => `${bedrag(o.begin)} en ${bedrag(o.eind)}`;
     const heeft = (o) => o.begin !== 0 || o.eind !== 0;
     metBalansHtml = `    <div class="ak-sub2">Scherm "Balans: activa" (bedragen op 1 januari en 31 december)</div>
@@ -1029,7 +1032,7 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
       return v.regels.map((r) => rij(r.label, bedr(r.bedrag))).join("") + rij(v.slot.label, eh(v.slot.bedrag), "groot") + (v.openRegel ? rij(v.openRegel.label, eh(v.openRegel.bedrag), "tot") : "") + voorlopigNoot(voorlopig); })()}
     ${overigInk > 0 ? `<p class="ak-noot">Over het overig inkomen is al loonheffing ingehouden; de inkomstenbelasting hierboven is het extra deel door de winst. De heffingskorting telt maar één keer.</p>` : ""}`;
   }
-  const btwJaarRegel = korRegeling ? "" : `<div class="ak-btw"><span>Btw ${year} (apart, per kwartaal aangegeven)</span><span>${eh(btwJaarSaldo)} ${btwJaarSaldo < 0 ? "terug" : "te betalen"}</span></div>`;
+  const btwJaarRegel = korJaar ? "" : `<div class="ak-btw"><span>Btw ${year} (apart, per kwartaal aangegeven)</span><span>${eh(btwJaarSaldo)} ${btwJaarSaldo < 0 ? "terug" : "te betalen"}</span></div>`;
   const samenvattingHtml = `
   <div class="wvr ak-vervolg">
     ${priveHtmlKaart}
@@ -1274,7 +1277,7 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
   <p class="subtitle">
     Status: ${STATUS_EMOJI[yearStatus]} ${statusTekst(yearStatus, openPunten.length)} <span>(gegevenscontrole, geen fiscale beoordeling)</span><br>
     <span>Indicatieve fiscale uitkomst op basis van de gereconstrueerde bankadministratie en de gekozen aannames — geen werkelijke aangifte.</span><br>
-    <span>Uitgangspunten (uit de basisvragen): ${korRegeling ? "valt onder de KOR" : `${btwVerlegd ? "BTW-verlegd" : "gewone BTW-plicht"} · geen KOR`} · urencriterium: ${zaStatus === "ja" ? "ja" : zaStatus === "nee" ? "nee" : "onbekend (beide scenario's getoond)"}${zaStatusRaw == null && zaStatus !== "onbekend" ? " (niet aangegeven)" : ""} · op basis van beschikbare bankgegevens</span>${factuurjaarRegel(classified, year) ? `<br>
+    <span>Uitgangspunten (uit de basisvragen): ${korJaar ? "valt onder de KOR" : korRegeling && korTekstVoorJaar(year) ? `${korTekstVoorJaar(year)}, daarbuiten ${btwVerlegd ? "BTW-verlegd" : "gewone BTW-plicht"}` : `${btwVerlegd ? "BTW-verlegd" : "gewone BTW-plicht"} · geen KOR`} · urencriterium: ${zaStatus === "ja" ? "ja" : zaStatus === "nee" ? "nee" : "onbekend (beide scenario's getoond)"}${zaStatusRaw == null && zaStatus !== "onbekend" ? " (niet aangegeven)" : ""} · op basis van beschikbare bankgegevens</span>${factuurjaarRegel(classified, year) ? `<br>
     <span>${factuurjaarRegel(classified, year)}</span>` : ""}
   </p>
   <h2>Aangifte inkomstenbelasting ${year} — in de volgorde van de aangifte (${metBalans ? "met" : "zonder"} balans)</h2>
@@ -1288,7 +1291,7 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
   ${wvNoot}
   ${(() => { let n = olaWvHtml.aantal; return samenvattingHtml.replace(/§\./g, () => `${++n}.`); })()}
 
-  ${!korRegeling && kwartalen.length > 0 ? `
+  ${!korJaar && kwartalen.length > 0 ? `
   <h2>BTW per kwartaal</h2>
   <table>
     <thead><tr><th>Aangifterubriek</th>${kwartalen.map((q) => `<th class="num">Q${q.kwartaal}</th>`).join("")}<th class="num">Totaal jaar</th></tr></thead>

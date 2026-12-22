@@ -235,16 +235,33 @@ function KiaVraag({ j, onKia }) {
     </div>
   );
 }
-function ExtraControles({ data, onBevestig, onBevestigAlles, onVerplaats, onOpenLease, onVerwijderDubbel, onActivaExcl, onKia }) {
+function ExtraControles({ data, onBevestig, onBevestigAlles, onVerplaats, onOpenLease, onVerwijderDubbel, onActivaExcl, onKia, onKorGrens }) {
   const uitOmzet = data.uitgavenAlsOmzet || [], dubbel = data.dubbeleBetalingen || [], lease = data.leaseSignalen || [], btw = data.btwSchuld;
   const inclBtw = data.activaInclBtw || [];
   const buitenland = data.buitenlandVerlegd || [];
   const korVerlegd = data.korVerlegd || [];
+  const korGrens = data.korGrens || [];
   const kiaVragen = onKia ? data.kiaVragen || [] : [];
-  if (!uitOmzet.length && !dubbel.length && !lease.length && !btw && !inclBtw.length && !buitenland.length && !korVerlegd.length && !kiaVragen.length) return null;
+  if (!uitOmzet.length && !dubbel.length && !lease.length && !btw && !inclBtw.length && !buitenland.length && !korVerlegd.length && !korGrens.length && !kiaVragen.length) return null;
   return (
     <>
       {kiaVragen.map((j) => <KiaVraag key={j.jaar} j={j} onKia={onKia} />)}
+      {/* V3R5 — mockup V3R5 (akkoord Boska 22-12): boven € 20.000 omzet stopt de KOR direct, vanaf de verkoop waarmee de grens wordt overschreden. */}
+      {korGrens.length > 0 && (
+        <div>
+          <h4 className="font-semibold text-slate-800 mb-1.5">KOR: omzetgrens van € 20.000 overschreden</h4>
+          {korGrens.map((g) => (
+            <div key={g.jaar} className="rounded-lg bg-white border border-slate-100 p-3 mb-2">
+              <p>In <strong>{g.jaar}</strong> komt de omzet op {g.datum.slice(8, 10)}-{g.datum.slice(5, 7)}-{g.jaar} boven € 20.000: <strong>{g.tx.counterparty || g.tx.description || "boeking"}</strong> {eur(g.tx.amount)} (omzet daarvoor {eur(g.voor)}, daarna {eur(g.na)}).</p>
+              <p className="text-slate-500">Dan stopt de KOR direct. Over deze verkoop en alles daarna reken je weer btw, ook midden in een kwartaal. Hoort een deel van de inkomsten niet bij de omzet (bijvoorbeeld een lening of een terugbetaling), deel die boekingen dan eerst anders in.</p>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {onKorGrens && <Knop primair onClick={() => onKorGrens(g)}>KOR stopt hier</Knop>}
+                <Knop onClick={() => (onBevestigAlles ? onBevestigAlles([`korGrens|${g.jaar}`]) : onBevestig(`korGrens|${g.jaar}`))}>Klopt niet, KOR loopt door</Knop>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
       {/* V3R2 — besluit Boska 22-12: KOR + buitenlandse diensten. Verlegde btw wel aangeven en betalen, geen aftrek; de betaling is kosten. */}
       {korVerlegd.length > 0 && (
         <div>
@@ -347,14 +364,14 @@ function ExtraControles({ data, onBevestig, onBevestigAlles, onVerplaats, onOpen
   );
 }
 
-export default function AanvullendeControles({ data, onBevestig, onBevestigAlles, onToepassenTerugkerend, onToepassenTerugkerendAlle, onVerplaatsBijschrijvingen, onFactuurjaar, onFactuurjaarBoeking, onKostenVorigJaar, onOpenLease, onVerwijderDubbel, onActivaExcl, onKia }) {
+export default function AanvullendeControles({ data, onBevestig, onBevestigAlles, onToepassenTerugkerend, onToepassenTerugkerendAlle, onVerplaatsBijschrijvingen, onFactuurjaar, onFactuurjaarBoeking, onKostenVorigJaar, onOpenLease, onVerwijderDubbel, onActivaExcl, onKia, onKorGrens }) {
   const [openOverride, setOpenOverride] = useState(null);
   if (!data) return null;
   const { dekking, terugkerend, sprongen } = data;
   const kostenIn = data.kostenIn || [];
   // 15V7: jaarverschillen (sprongen) zijn "inzicht" en tellen niet mee als punt om te bekijken.
   const totaal = (dekking.aantalVerdacht > 0 ? 1 : 0) + terugkerend.length + kostenIn.length + (data.grooteTeruggaven || []).length
-    + (data.uitgavenAlsOmzet || []).length + (data.dubbeleBetalingen || []).length + (data.leaseSignalen || []).length + (data.btwSchuld ? 1 : 0) + (data.activaInclBtw || []).length + (data.buitenlandVerlegd || []).length + (data.korVerlegd || []).length + (data.kiaVragen || []).reduce((n, j) => n + j.open.length, 0);
+    + (data.uitgavenAlsOmzet || []).length + (data.dubbeleBetalingen || []).length + (data.leaseSignalen || []).length + (data.btwSchuld ? 1 : 0) + (data.activaInclBtw || []).length + (data.buitenlandVerlegd || []).length + (data.korVerlegd || []).length + (data.korGrens || []).length + (data.kiaVragen || []).reduce((n, j) => n + j.open.length, 0);
   const gatenAlleen = !!data.gatenAlleen;
   const open = openOverride === null ? totaal > 0 : openOverride;
   const inzichtTekst = sprongen.length > 0 ? ` · inzicht: ${sprongen.length}` : "";
@@ -407,7 +424,7 @@ export default function AanvullendeControles({ data, onBevestig, onBevestigAlles
             <p className="text-xs text-slate-400">Groen = transacties · grijs = geen mutaties (saldo klopt) · amber = controleren · licht = buiten de geladen periode</p>
           </div>
 
-          <ExtraControles data={data} onBevestig={onBevestig} onBevestigAlles={onBevestigAlles} onVerplaats={onVerplaatsBijschrijvingen} onOpenLease={onOpenLease} onVerwijderDubbel={onVerwijderDubbel} onActivaExcl={onActivaExcl} onKia={onKia} />
+          <ExtraControles data={data} onBevestig={onBevestig} onBevestigAlles={onBevestigAlles} onVerplaats={onVerplaatsBijschrijvingen} onOpenLease={onOpenLease} onVerwijderDubbel={onVerwijderDubbel} onActivaExcl={onActivaExcl} onKia={onKia} onKorGrens={onKorGrens} />
 
           <FactuurjaarBlok overzicht={data.factuurjaar} uit={data.factuurjaarUit} onFactuurjaar={onFactuurjaar} onFactuurjaarBoeking={onFactuurjaarBoeking} />
 

@@ -1,4 +1,5 @@
 // Uit App.jsx gehaald (opsplitsing). Zelfde berekening, alle invoer komt binnen via `p`.
+import { heeftKorPeriode, korHeelJaar, korInKwartaal } from "../tax/korPeriode.js";
 import { useMemo } from "react";
 import { activaBtwSleutel } from "../tax/activaBtw.js";
 import { classifyContinuityGap } from "../importers/transactions.js";
@@ -61,7 +62,9 @@ export function useYearlyProgress(p) {
       const zakelijkJaar = zakItems.length > 0;
       if (zakelijkJaar) checks.push({ frac: korRegeling !== null ? 1 : 0 });
       const kwTotal = quartersForYear.length;
-      if (zakelijkJaar && korRegeling === false) {
+      // V3R5 — KOR per periode: een jaar dat niet helemaal onder de KOR valt, heeft btw-vragen en btw-kwartalen.
+      const btwJaar = korRegeling === false || (korRegeling === true && heeftKorPeriode() && !korHeelJaar(year));
+      if (zakelijkJaar && btwJaar) {
         checks.push({ frac: btwVerlegd !== null ? 1 : 0 });
       }
       // nieuw-V9R9 — Boska 23-11: Balanscheck-punten die nog niet zijn afgevinkt ("Gezien, klopt") zijn open punten.
@@ -94,8 +97,8 @@ export function useYearlyProgress(p) {
       // (i.p.v. kwartaal) is bewust nog niet ondersteund — dat is een aparte, grotere uitbreiding
       // (nieuwe wizardvraag + eigen maandregistratie) die nog niet is gebouwd.
       const btwAangifteChecks =
-        korRegeling === false
-          ? quartersForYear.map((q) => {
+        btwJaar
+          ? quartersForYear.filter((q) => !(heeftKorPeriode() && korInKwartaal(q.year, q.kwartaal) === "heel")).map((q) => {
               const s = kwartaalStatus[`${q.year}-Q${q.kwartaal}`] || {};
               return {
                 frac: (s.aangegeven ? 0.5 : 0) + (s.betaald ? 0.5 : 0),

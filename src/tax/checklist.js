@@ -142,7 +142,7 @@ export function computeChecklistLikeDataForYear(zakItems, priItems, quartersForY
       ["Privé", "Persoonlijk & vertrouwelijk"].includes(mainCategoryOf(tx.category))
   );
   const zakelijkeCategorieOpPriveRekening = priItems.filter(
-    (tx) => !tx.isMirror && ["omzet", "kosten", "financiering"].includes(fiscalTreatmentOf(tx.category))
+    (tx) => !tx.isMirror && ["omzet", "kosten", "financiering"].includes(fiscalTreatmentOf(tx.category, tx))
   );
 
   return {

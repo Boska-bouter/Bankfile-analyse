@@ -176,7 +176,7 @@ export function vindInkomstenInKosten({ classified = [], bevestigd = {}, minPosi
   const betaald = {};
   for (const tx of classified) {
     if (tx.isMirror || !tx.category || !(tx.amount < 0)) continue;
-    if (fiscalTreatmentOf(tx.category) !== "kosten") continue;
+    if (fiscalTreatmentOf(tx.category, tx) !== "kosten") continue;
     // Over alle kostencategorieën: een verzekeraar die je voor de auto betaalt en die iets terugstort op Verzekering: Zakelijk.
     const set = (betaald.alle ||= new Set());
     for (const k of leverancierSleutels(tx)) set.add(k);
@@ -187,7 +187,7 @@ export function vindInkomstenInKosten({ classified = [], bevestigd = {}, minPosi
     // beide-V10R9 — een boeking die al met de hand is ingedeeld telt niet meer mee (Boska 29-10: na "Toepassen" bleef de vraag staan).
     if (tx.confidence?.level === "override") continue;
     const cat = tx.category;
-    if (!cat || fiscalTreatmentOf(cat) !== "kosten") continue;
+    if (!cat || fiscalTreatmentOf(cat, tx) !== "kosten") continue;
     const y = tx.date.getFullYear();
     const o = ((per[cat] ||= {})[y] ||= { in: 0, uit: 0, aantalIn: 0, inOnbekend: 0, aantalOnbekend: 0, tegen: {} });
     if (tx.amount > 0) {
@@ -232,7 +232,7 @@ export function vindUitgavenAlsOmzet({ classified = [], bevestigd = {}, minBedra
   const per = new Map();
   for (const t of classified) {
     if (t.isMirror || t.transferLocked || !(t.amount < 0)) continue;
-    if (fiscalTreatmentOf(t.category) !== "omzet") continue;
+    if (fiscalTreatmentOf(t.category, t) !== "omzet") continue;
     // V1R5 — Boska 7-12: zelf ingedeeld (deze boeking of de tegenpartij) = al bekeken, niet opnieuw melden.
     if (t.confidence?.level === "override") continue;
     const naam = t.counterparty || t.description || "onbekend";
@@ -364,7 +364,7 @@ export function vindLeaseSignalen({ leaseSummary = [], leaseDetails = {}, classi
   }
   // "btw voor auto" bij de autokosten: hoort bij de aanschaf (voorbelasting), geen kosten
   for (const t of classified) {
-    if (t.isMirror || !(t.amount < 0) || t.accountType !== "Zakelijk" || fiscalTreatmentOf(t.category) !== "kosten" || !BTW_AUTO_RE.test(tekstVan(t))) continue;
+    if (t.isMirror || !(t.amount < 0) || t.accountType !== "Zakelijk" || fiscalTreatmentOf(t.category, t) !== "kosten" || !BTW_AUTO_RE.test(tekstVan(t))) continue;
     add(`lease|btwauto|${t.id}`, null, t.counterparty || "onbekend", `Betaling "${kortVan(t).slice(0, 60)}" (${fmtD(t.date)}, € ${Math.abs(t.amount).toLocaleString("nl-NL", { minimumFractionDigits: 2 })}) staat op ${t.category}.`, { txIds: [t.id] });
   }
   return uit;

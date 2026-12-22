@@ -1,4 +1,5 @@
 import { brancheLabel } from "../../classification/branche.js";
+import { heeftKorPeriode, korPeriodeTekst } from "../../tax/korPeriode.js";
 import { ClipboardList, Upload } from "lucide-react";
 
 // release21V4 — lege staat van Controleren en Instellingen zolang er nog geen bankbestand is: toont
@@ -67,7 +68,7 @@ export default function VastgelegdeBasisgegevens({
         ["Zakelijke rekeningen vanaf privé", eigenNamen === null ? null : eigenNamen?.zakelijkVanPrive === true ? "Ja" : eigenNamen?.zakelijkVanPrive === false ? "Nee" : "Niet ingevuld"],
         ["Rechtsvorm", rechtsvorm == null ? null : isBV ? "BV" : "Eenmanszaak/zzp"],
         ...(isBV ? [["Holding", jaNee(heeftHolding, "Ja, holding + werkmaatschappij", "Nee")]] : []),
-        ...(!isBV ? [["KOR", jaNee(korRegeling)], ["BTW verlegd", jaNee(btwVerlegd)]] : []),
+        ...(!isBV ? [["KOR", korRegeling === true && heeftKorPeriode() ? `Ja, ${korPeriodeTekst()}` : jaNee(korRegeling)], ["BTW verlegd", jaNee(btwVerlegd)]] : []),
         ["Opdrachtgevers", opdrachtgeversGevraagd ? "Opgegeven (herkenning omzet)" : null],
       ],
     },

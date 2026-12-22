@@ -24,7 +24,7 @@ export function markeerNakijkSignalen(lijst) {
   }
   return lijst.map((t) => {
     if (t.isMirror || t.transferLocked || t.confidence?.level === "override") return t;
-    const omzet = t.amount > 0 && fiscalTreatmentOf(t.category) === "omzet";
+    const omzet = t.amount > 0 && fiscalTreatmentOf(t.category, t) === "omzet";
     if (omzet && BORG.test(tekstVan(t))) {
       return { ...t, category: "Overig", confidence: { level: "fallback", label: "Teruggekregen borg: geen omzet — controleren" } };
     }

@@ -22,6 +22,7 @@ export function useInstellingenActies(appInvoer) {
     setCategoryBtwRates(mergeBtwRates(settings.categoryBtwRates, settings.btwRatesVersion, migrateLegacyCategoryName));
     setBtwVerlegd(typeof settings.btwVerlegd === "boolean" ? settings.btwVerlegd : null);
     setKorRegeling(typeof settings.korRegeling === "boolean" ? settings.korRegeling : null);
+    appInvoer.setKorPeriode?.(settings.korPeriode && typeof settings.korPeriode === "object" ? settings.korPeriode : null); // V3R5
     setRechtsvorm(resolveRechtsvorm(settings));
     setSoortDossier(resolveDossierSoort(settings));
     setPriveAntwoorden(settings.priveAntwoorden && typeof settings.priveAntwoorden === "object" ? settings.priveAntwoorden : {});

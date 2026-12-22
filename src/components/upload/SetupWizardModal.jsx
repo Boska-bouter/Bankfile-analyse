@@ -11,6 +11,8 @@ import { KNOP_PRIMAIR_GROOT, KNOP_SECUNDAIR_KLEIN } from "../ui/stijl.js";
 import { PRIVACY_KORT } from "../../content/privacy.jsx";
 import { starterJaarMogelijk, STARTERS_MAX } from "../../tax/startersaftrekToets.js";
 import { startersaftrekBedrag } from "../../tax/incomeTax.js";
+import { normaliseerKorPeriode } from "../../tax/korPeriode.js";
+import KorPeriodeVraag from "../btw/KorPeriodeVraag.jsx";
 // V65 — de wizard is herindeeld van 17 losse vragen naar 7 schermen. Elk scherm bundelt vragen die bij
 // elkaar horen; de antwoorden worden met één "Doorgaan" vastgelegd via exact dezelfde setters als voorheen.
 //   20 Bankbestanden laden            (alleen bij een leeg dossier)
@@ -45,6 +47,7 @@ export default function SetupWizardModal({
   loadFilesFirst = false, loadedFileNames = [], onPickFiles, onKoppelen = null,
   importBezig = false, importFout = null, importHerladen = false,
   korRegeling, setKorRegeling,
+  korPeriode = null, setKorPeriode = null, // V3R5
   rechtsvorm, setRechtsvorm,
   heeftHolding, setHeeftHolding,
   btwVerlegd, setBtwVerlegd,
@@ -91,6 +94,8 @@ export default function SetupWizardModal({
     });
   }, [pendingFileNames.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // V3R5 — KOR zonder periode = KOR in alle jaren (geen btw-vragen). Met een periode gelden de btw-vragen voor de jaren buiten de KOR.
+  const korAltijd = korRegeling === true && !normaliseerKorPeriode(korPeriode);
   // Bij het openen bevroren: welke vragen zijn nog onbeantwoord (null) en dus relevant. Een antwoord
   // mag dit later niet veranderen (de wizard verdween anders onder je handen). Alleen toekomstige
   // schermen worden live gefilterd (BV, KOR) — zie remainingSteps.
@@ -120,11 +125,11 @@ export default function SetupWizardModal({
       starters: vol && Object.keys(startersaftrekStatus || {}).length === 0,
       werkruimte: vol && Object.keys(werkruimteStatus || {}).length === 0,
       overig: vol && Object.keys(overigInkomenBox1 || {}).length === 0,
-      kor: vol && korRegeling === null,
-      verlegd: vol && korRegeling !== true && btwVerlegd === null,
+      kor: vol && (korRegeling === null || (korRegeling === true && !korPeriode && !!setKorPeriode)), // V3R5 — ook de KOR-periode
+      verlegd: vol && btwVerlegd === null, // V3R5 — of de vraag getoond wordt, beslist korAltijd live (periode kan in de wizard worden ingevuld)
       // Niet op quartersToAsk.length bij het openen baseren: in een leeg dossier (bestanden laden in de
       // wizard zelf) zijn de jaren dan nog niet bekend. De lijst zelf wordt hieronder live opgebouwd.
-      kwartalen: vol && korRegeling !== true,
+      kwartalen: vol,
     };
     // nieuw-V1R4 — via "Basisvragen bewerken" (forceRechtsvormStep) alle vragen tonen, ook de al beantwoorde, met het
     // huidige antwoord ingevuld (Boska 9-11: partnernaam alsnog invullen kon niet, er kwamen maar 3 schermen).
@@ -190,9 +195,9 @@ export default function SetupWizardModal({
     if (id === 32 && !needs.andere && !needs.spaar && !(needs.spaarPrive && sessionFiles.some((f) => typedNow[f] === "Prive"))) return false;
     // Scherm 35 heeft niets te vragen als alleen KOR/verlegd/uren openstaan en het een BV is.
     const heeftJaren = (years || []).length > 0;
-    if (id === 35 && !(needs.aov || (!isBV && (needs.kor || needs.verlegd || (needs.uren && heeftJaren))))) return false;
+    if (id === 35 && !(needs.aov || (!isBV && (needs.kor || (needs.verlegd && !korAltijd) || (needs.uren && heeftJaren))))) return false;
     // Scherm 36: startersaftrek niet bij een BV; kwartalen niet bij KOR.
-    if (id === 36 && !((needs.werkruimte && heeftJaren) || ((needs.starters || needs.overig) && !isBV && heeftJaren) || (needs.kwartalen && korRegeling !== true && kwartalenLijst.length > 0))) return false;
+    if (id === 36 && !((needs.werkruimte && heeftJaren) || ((needs.starters || needs.overig) && !isBV && heeftJaren) || (needs.kwartalen && !korAltijd && kwartalenLijst.length > 0))) return false;
     return true;
   });
 
@@ -223,7 +228,7 @@ export default function SetupWizardModal({
   const props = {
     typedNow, zet, needs, isBV, goNext, years: years || [],
     sessionFiles, fileContinuity, onAccountTypeChoose, allTypedNow, pendingFileNames, ownAccountByFile, bestandInfo, onRekeningWijzig, accountTypeByFile, onPickFiles, onKoppelen,
-    rechtsvorm, setRechtsvorm, heeftHolding, setHeeftHolding, korRegeling, setKorRegeling, btwVerlegd, setBtwVerlegd,
+    rechtsvorm, setRechtsvorm, heeftHolding, setHeeftHolding, korRegeling, setKorRegeling, korPeriode, setKorPeriode, korAltijd, btwVerlegd, setBtwVerlegd,
     eigenNamen, setEigenNamen,
     eigenRekeningenExtra, setEigenRekeningenExtra, zakelijkeSpaarRekening, setZakelijkeSpaarRekening,
     onAddBusinessKeywords, onAddBusinessExpenseKeywords, suggesties,
@@ -1150,13 +1155,13 @@ const UREN_OPTIES = [
 
 function Scherm35({
   typedNow, zet, needs, isBV, goNext, years,
-  korRegeling, setKorRegeling, btwVerlegd, setBtwVerlegd, setVerwachteAOV,
+  korRegeling, setKorRegeling, korPeriode, setKorPeriode, korAltijd, btwVerlegd, setBtwVerlegd, setVerwachteAOV,
   onSetIncomeBtwRateChoice, onSeedZelfstandigenaftrekStatus, onSeedZelfstandigenaftrekMap, suggesties,
 }) {
   const t = typedNow;
   const toonKor = needs.kor && !isBV;
   const kor = korRegeling; // direct vastgelegd bij een klik (zoals voorheen)
-  const toonVerlegd = needs.verlegd && !isBV && kor !== true;
+  const toonVerlegd = needs.verlegd && !isBV && !korAltijd; // V3R5 — met een KOR-periode is btw-verlegd nodig voor de jaren buiten de KOR
   const toonUren = needs.uren && !isBV && years.length > 0;
   const tarieven = t.btwTarieven || [];
   const urenModus = t.urenModus ?? null; // "ja" | "nee" | "onbekend" | "perjaar"
@@ -1166,7 +1171,7 @@ function Scherm35({
   const klaar =
     (!needs.aov || t.aovJa != null) &&
     (!toonKor || (kor !== null && kor !== undefined)) &&
-    (!toonVerlegd || (kor === true || (verlegd !== null && verlegd !== undefined && tariefKlaar))) &&
+    (!toonVerlegd || ((verlegd !== null && verlegd !== undefined && tariefKlaar))) &&
     (!toonUren || (urenModus != null && (urenModus !== "perjaar" || years.every((y) => urenPerJaar[y]))));
   const alleNee = () => {
     if (needs.aov) zet({ aovJa: false, aovNaam: "" });
@@ -1203,10 +1208,11 @@ function Scherm35({
       {toonKor && (
         <Sectie titel="Kleineondernemersregeling (KOR)?" uitleg="Bij KOR wordt geen BTW berekend en is er geen BTW-aangifteplicht.">
           <JaNee value={kor ?? null} onChange={(v) => setKorRegeling(v)} opties={[{ k: true, l: "Ja, KOR" }, { k: false, l: "Nee" }]} />
+          {kor === true && setKorPeriode && <KorPeriodeVraag korPeriode={korPeriode} setKorPeriode={setKorPeriode} jaren={years} />}
         </Sectie>
       )}
 
-      {toonVerlegd && kor !== true && (
+      {toonVerlegd && (
         <Sectie titel="BTW-verlegd (bijv. onderaannemer in de bouw)?" uitleg="Standaardinstelling. Kies de situatie die het vaakst voorkomt; per klant later aan te passen bij &quot;Zakelijke tegenpartijen (inkomsten)&quot;.">
           <JaNee value={verlegd ?? null} onChange={(v) => setBtwVerlegd(v)} />
           {verlegd === false && (
@@ -1298,7 +1304,7 @@ function Scherm35({
 // Scherm 36 — fiscale jaren: startersaftrek, ander inkomen box 1 en BTW-kwartalen
 // ---------------------------------------------------------------------------------------------
 function Scherm36({
-  typedNow, zet, needs, isBV, goNext, years, korRegeling,
+  typedNow, zet, needs, isBV, goNext, years, korRegeling, korAltijd,
   onSeedStartersaftrekStatus, onSeedWerkruimteStatus, onSetOverigInkomenBox1, kwartalenLijst, kwartaalStatus, setKwartaalStatusField,
 }) {
   const toonOverig = needs.overig && !isBV && years.length > 0;
@@ -1306,7 +1312,7 @@ function Scherm36({
   const overigNee = typedNow.overigJa === false;
   const overigBedragen = typedNow.overigBedragen || {};
   const toonStarters = needs.starters && !isBV && years.length > 0;
-  const toonKwartalen = needs.kwartalen && korRegeling !== true && kwartalenLijst.length > 0;
+  const toonKwartalen = needs.kwartalen && !korAltijd && kwartalenLijst.length > 0;
   const starterJaren = typedNow.starterJaren || [];
   const starterNee = typedNow.starterNee === true && starterJaren.length === 0;
   // beide-V8R1 — eerst: al eerder gebruikt (vóór het eerste dossierjaar)? Dan pas: voor welke dossierjaren nog.

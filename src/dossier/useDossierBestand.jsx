@@ -17,6 +17,7 @@ import OpslaanModal, { BEHOUD } from "../components/shared/OpslaanModal.jsx";
 import WachtwoordModal from "../components/shared/WachtwoordModal.jsx";
 
 export function useDossierBestand({
+  setKorPeriode, // V3R5
   activeTab, activeYear, auditLog, basisvragenNietGestart, changesSinceExport, dossierGegevens, dossierHerstelcode,
   dossierOpenPoints, dossierWachtwoord, eigenNamen, lastExportAt, loadedProjectFileName, magUitgebreid,
   overgeslagenStappen, parsedFiles, projectFileInputRef, rechtenPerSoort, restoredChangesRef,
@@ -90,6 +91,7 @@ export function useDossierBestand({
 
   // ---- Dossier laden vanaf een bestand ----
   const dossierCtx = {
+    setKorPeriode, // V3R5
     setSoortDossier, suppressChangeCount, snapshotBeforeAction, vraagWachtwoord, setDossierHerstelcode,
     setAuditLog, setBevestigdeControles,
     setDossierWachtwoord: (pw) => { setWachtwoordBevestigd(null); setDossierWachtwoord(pw); }, // V7R4 — na laden opnieuw vragen

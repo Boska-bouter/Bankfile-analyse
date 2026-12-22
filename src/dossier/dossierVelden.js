@@ -7,7 +7,7 @@ import { normalizeAutoStatus, normalizeAutoWizard } from "./dossierMigraties.js"
 // Een nieuw dossierveld: hier toevoegen, en in App.jsx in beide objecten.
 export const DOSSIER_VELDEN = [
   "parsedFiles", "accountTypeByFile", "overridesByCounterparty", "overridesByRow", "categoryRules",
-  "categoryBtwRates", "btwVerlegd", "korRegeling", "rechtsvorm", "heeftHolding", "holdingBoekingen",
+  "categoryBtwRates", "btwVerlegd", "korRegeling", "korPeriode", "rechtsvorm", "heeftHolding", "holdingBoekingen",
   "excludedDuplicateFingerprints", "dismissedDuplicateNotice", "bevestigdeControles", "businessKeywords", "businessExpenseKeywords",
   "reviewedIncomeKeys", "reviewedPersonKeys", "reviewedOverigKeys",
   "kwartaalStatus", "voorbelastingExcluded", "periodeQuarterOverrides", "reviewedPeriodeKeys", "loanDetails",
@@ -35,7 +35,7 @@ const HERSTEL = {
   overigInkomenBox1: obj, priveAntwoorden: obj, huurZakelijkPercentageStatus: obj, energieZakelijkPercentageStatus: obj,
   gemeentelijkeKostenZakelijkPercentageStatus: obj, categoryZakelijkPercentage: obj, openingBalanceCorrections: obj,
   bevestigdeControles: obj, verwachteAangeboden: obj, eenvoudigGezien: obj, beginsaldoZakelijk: obj, voorlopigeAanslag: obj, gedeeldeUitkomsten: obj,
-  verwachteLease: ofNull, verwachteLeaseOverig: ofNull, verwachteLening: ofNull, verwachteAOV: ofNull, heeftVoorraad: ofNull,
+  korPeriode: ofNull, verwachteLease: ofNull, verwachteLeaseOverig: ofNull, verwachteLening: ofNull, verwachteAOV: ofNull, heeftVoorraad: ofNull,
   eigenNamen: ofNull, eigenRekeningenExtra: ofNull, zakelijkeSpaarRekening: ofNull, opdrachtgeversGevraagd: ofNull, incomeBtwTarieven: ofNull, kleinBedragInstelling: ofNull,
   meerdereTarievenBevestigd: (v) => v ?? false,
   autoWizardStatus: normalizeAutoWizard, autoStatus: normalizeAutoStatus,
@@ -60,7 +60,7 @@ export function zetDossierTerug(momentopname, zetters) {
 export const VELD_LABEL = {
   parsedFiles: "bankbestanden", accountTypeByFile: "soort rekening", overridesByCounterparty: "indeling per tegenpartij",
   overridesByRow: "indeling per boeking", categoryRules: "categorieregels", categoryBtwRates: "btw-tarieven per categorie",
-  btwVerlegd: "btw verlegd", korRegeling: "KOR", rechtsvorm: "rechtsvorm", heeftHolding: "holding", holdingBoekingen: "holdingboekingen",
+  btwVerlegd: "btw verlegd", korRegeling: "KOR", korPeriode: "KOR-periode", rechtsvorm: "rechtsvorm", heeftHolding: "holding", holdingBoekingen: "holdingboekingen",
   excludedDuplicateFingerprints: "duplicaten", dismissedDuplicateNotice: "melding duplicaten", bevestigdeControles: "controles",
   businessKeywords: "zakelijke zoekwoorden", businessExpenseKeywords: "zoekwoorden zakelijke kosten",
   reviewedIncomeKeys: "nagekeken inkomsten", reviewedPersonKeys: "nagekeken personen", reviewedOverigKeys: "nagekeken overig",

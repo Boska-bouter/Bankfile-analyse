@@ -16,7 +16,7 @@ const sleutels = (t) => [ibanKey(t.counterpartyIban, -1), counterpartyKey(t.coun
 export function herkenTerugbetalingen(transacties) {
   const af = new Map();
   for (const t of transacties) {
-    if (t.isMirror || !(t.amount < 0) || fiscalTreatmentOf(t.category) === "omzet") continue;
+    if (t.isMirror || !(t.amount < 0) || fiscalTreatmentOf(t.category, t) === "omzet") continue;
     for (const k of sleutels(t)) { if (!af.has(k)) af.set(k, []); af.get(k).push(t); }
   }
   if (af.size === 0) return transacties;
@@ -28,7 +28,7 @@ export function herkenTerugbetalingen(transacties) {
   }
   let gewijzigd = false;
   const uit = transacties.map((t) => {
-    if (t.isMirror || !(t.amount > 0) || t.transferLocked || fiscalTreatmentOf(t.category) !== "omzet") return t;
+    if (t.isMirror || !(t.amount > 0) || t.transferLocked || fiscalTreatmentOf(t.category, t) !== "omzet") return t;
     const lvl = t.confidence?.level;
     if (lvl === "override" || /opdrachtgever/.test(t.confidence?.label || "")) return t;
     const kandidaten = [...new Set(sleutels(t).flatMap((k) => af.get(k) || []))];

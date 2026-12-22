@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import KorPeriodeVraag from "../btw/KorPeriodeVraag.jsx";
 import { X } from "lucide-react";
 
 // nieuw-V1R04 — Basisvragen in de eenvoudige weergave: alle antwoorden in één venster, direct aan te passen.
@@ -15,7 +16,7 @@ function Rij({ label, uitleg, children }) {
 }
 
 export default function BasisvragenEenvoudig({
-  jaar, eigenNamen, setEigenNamen, rechtsvorm, setRechtsvorm, korRegeling, setKorRegeling,
+  jaar, eigenNamen, setEigenNamen, rechtsvorm, setRechtsvorm, korRegeling, setKorRegeling, korPeriode = null, setKorPeriode = null, jaren = [],
   jaarKeuzes, onOpenVragen, onUitgebreid, onClose,
   werkruimte = null, // beide-V9R8 — { waarde, open: [jaren zonder antwoord], onKies(sleutel), pct: { waarde, onZet(pct) } | null (beide-V10R3) }
   lease = null, // beide-V9R7 — { soorten: [{ key, name, soort, herkend, onSoort }], prive500: { jaren, waarde, onKies } | null, rente: { waarde, onZet } | null (beide-V10R5) }
@@ -60,6 +61,9 @@ export default function BasisvragenEenvoudig({
                 <option value="ja">Ja, ik gebruik de KOR</option>
               </select>
             </Rij>
+          )}
+          {rechtsvorm !== "bv" && korRegeling === true && setKorPeriode && (
+            <KorPeriodeVraag korPeriode={korPeriode} setKorPeriode={setKorPeriode} jaren={jaren} />
           )}
           {lease?.soorten?.length > 0 && (
             <>

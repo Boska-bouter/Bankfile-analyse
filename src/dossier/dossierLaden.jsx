@@ -34,6 +34,7 @@ export function pasDossierToe(project, { naam = null, lastModified = null } = {}
     setCategoryBtwRates(mergeBtwRates(project.categoryBtwRates, project.btwRatesVersion, migrateLegacyCategoryName));
     setBtwVerlegd(typeof project.btwVerlegd === "boolean" ? project.btwVerlegd : null);
     setKorRegeling(typeof project.korRegeling === "boolean" ? project.korRegeling : null);
+    c.setKorPeriode?.(project.korPeriode && typeof project.korPeriode === "object" ? project.korPeriode : null); // V3R5
     setRechtsvorm(resolveRechtsvorm(project));
     c.setSoortDossier?.(resolveDossierSoort(project));
     setHeeftHolding(resolveHeeftHolding(project));
@@ -153,6 +154,7 @@ export async function wisDossier(c, askWizard = false) {
   setCategoryBtwRates(DEFAULT_BTW_RATES);
   setBtwVerlegd(null);
   setKorRegeling(null);
+  c.setKorPeriode?.(null); // V3R5
   setRechtsvorm(null);
   c.setPriveAntwoorden?.({});
   c.setSoortDossier?.("zakelijk"); // beide-V1R0 — fase 2 vraagt bij een nieuw dossier zakelijk of privé

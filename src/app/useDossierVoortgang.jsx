@@ -52,6 +52,8 @@ export function useDossierVoortgang(invoer) {
     voeg("voorraad", "Voorraad", heeftVoorraad === null);
     voeg("aov", "AOV", verwachteAOV === null, "ondernemersaftrek");
     voeg("kor", "KOR", !isBV && korRegeling === null, "btw");
+    // V3R5 — KOR zonder periode: de KOR geldt voor alle jaren; vanaf/tot nog invullen (mockup V3R5).
+    voeg("korPeriode", "KOR: vanaf wanneer (en tot wanneer)?", !isBV && korRegeling === true && !invoer.korPeriode, "btw");
     voeg("uren", "Urencriterium", heeftJaren && !isBV && leeg(zelfstandigenaftrekStatus), "ondernemersaftrek");
     voeg("starters", "Startersaftrek", heeftJaren && !isBV && leeg(startersaftrekStatus), "ondernemersaftrek");
     voeg("werkruimte", "Werkruimte / huur", heeftJaren && leeg(werkruimteStatus));

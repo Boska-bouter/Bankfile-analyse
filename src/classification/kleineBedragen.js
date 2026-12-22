@@ -18,7 +18,7 @@ export function kleinInstelling(instelling) {
 }
 
 export function omzetVan(classified) {
-  return (classified || []).reduce((s, t) => (t.amount > 0 && !t.isMirror && fiscalTreatmentOf(t.category) === "omzet" ? s + t.amount : s), 0);
+  return (classified || []).reduce((s, t) => (t.amount > 0 && !t.isMirror && fiscalTreatmentOf(t.category, t) === "omzet" ? s + t.amount : s), 0);
 }
 
 export function markeerKleineBedragen(classified, instelling) {

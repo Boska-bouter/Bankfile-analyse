@@ -1,4 +1,5 @@
 import { buitenlandSleutel } from "./buitenlandBtw.js";
+import { korOpDag, korOpDatum, heeftKorPeriode } from "./korPeriode.js";
 // V2R7 — Boska 18-12: btw op bedrijfsmiddelen.
 // Bankaankoop ("Zakelijk - apparatuur/machines"): de btw zit in het bankbedrag en telt via het categorietarief als voorbelasting;
 // de aanschafwaarde is het bedrag excl. btw. Handmatig bedrijfsmiddel (zonder bankbetaling): de opgegeven "betaalde btw"
@@ -14,7 +15,9 @@ const r2 = (n) => Math.round(n * 100) / 100;
 
 // Btw van een handmatig bedrijfsmiddel (0 bij KOR of zonder opgave).
 export function handmatigeBtw(d) {
-  if (_kor || !d || d.verwijderd || d.onbekend) return 0;
+  if (!d || d.verwijderd || d.onbekend) return 0;
+  // V3R5 — met een KOR-periode alleen 0 als de aanschaf binnen de KOR valt (korOpDag geeft zonder periode true bij KOR).
+  if (_kor && (!heeftKorPeriode() || korOpDag(String(d.aanschafdatum || "").slice(0, 10) || null))) return 0;
   const b = Number(d.btw);
   return b > 0 ? r2(b) : 0;
 }
@@ -51,6 +54,7 @@ export function btwUitBedrag(bedragIncl, tarief) {
 // Bankaankoop waarvan de aanschafwaarde gelijk is aan het bankbedrag terwijl er btw in zit.
 export function lijktInclusiefBtw(activum, details, categoryBtwRates) {
   if (!activum || activum.handmatig || !details || details.onbekend || details.btwInclBevestigd) return null;
+  if (heeftKorPeriode() && korOpDatum(activum.tx)) return null; // V3R5 — gekocht binnen de KOR: geen voorbelasting, incl. btw is juist
   const incl = Math.abs(Number(activum.tx?.amount) || 0);
   const tarief = categoryBtwRates?.[activum.tx?.category];
   const btw = btwUitBedrag(incl, tarief);
