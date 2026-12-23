@@ -61,7 +61,7 @@ export default function DashboardOverview({ title = "Overzicht", cards }) {
                       krimpen. Voor de bestaande korte labels (IB/Zvw) oogt dit nauwelijks anders. */}
                   {card.lines.map((l) => (
                     <div key={l.label}>
-                      <div className="text-[11px] text-slate-500 leading-tight">{l.label}</div>
+                      <div className="text-xs text-slate-500 leading-tight">{l.label}</div>
                       <div className={`text-sm font-semibold tabular-nums leading-tight ${TONE_VALUE[tone]}`}>{metBolletjes(l.value)}</div>
                     </div>
                   ))}

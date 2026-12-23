@@ -1,5 +1,6 @@
 // Uit App.jsx gehaald (opsplitsing). Zelfde berekening, alle invoer komt binnen via `p`.
 import { eur } from "../utils/amounts.js";
+import { telAanvullend } from "../calc/aanvullendTelling.js";
 import { useMemo, useState } from "react";
 import ActivaPanel from "../components/loans/ActivaPanel.jsx";
 import CategoryPercentagePanel from "../components/overview/CategoryPercentagePanel.jsx";
@@ -46,7 +47,7 @@ export function useControlerenCardGroups(p) {
     showDuplicateDetails, showOverigReview, showPersonReview, startersaftrekStatus, tariefOverrides, setTariefOverridesState, overigInkomenBox1, setOverigInkomenBox1State, years, transactionNotes,
     transactions, undoMergeLease, unmarkActivaUnknown, unmarkLeaseUnknown, unmarkLoanUnknown,
     withExpand, yearlySummary, zaLegacyJaDefault, zakGroupForYear, zakelijkRekeningGeladen,
-    zelfstandigenaftrekStatus, rechtsvorm, balansCheck, balansCheckRef,
+    zelfstandigenaftrekStatus, rechtsvorm, balansCheck, balansCheckRef, aanvullendRef = null,
   } = p;
   // nieuw-V9R6 — jaar van de lijsten Nog niet ingedeeld / Personen (null = alle jaren)
   const [lijstJaar, setLijstJaar] = useState(null);
@@ -68,8 +69,7 @@ export function useControlerenCardGroups(p) {
       withExpand(
         (() => {
           let basis = g("importKwaliteit", "Import & kwaliteit", <FileSpreadsheet className="h-3.5 w-3.5" />, ["importControle", "confidence", "balanscheck"]);
-          const nCtl = aanvullendeControles ? (aanvullendeControles.dekking.aantalVerdacht > 0 ? 1 : 0) + aanvullendeControles.terugkerend.length + (aanvullendeControles.kostenIn?.length || 0)
-            + (aanvullendeControles.uitgavenAlsOmzet?.length || 0) + (aanvullendeControles.dubbeleBetalingen?.length || 0) + (aanvullendeControles.leaseSignalen?.length || 0) + (aanvullendeControles.kiaVragen || []).reduce((n, j) => n + j.open.length, 0) + (aanvullendeControles.btwSchuld ? 1 : 0) + (aanvullendeControles.activaInclBtw?.length || 0) + (aanvullendeControles.buitenlandVerlegd?.length || 0) + (aanvullendeControles.korVerlegd?.length || 0) : 0;
+          const nCtl = telAanvullend(aanvullendeControles); // V3R7 — gedeelde telling (calc/aanvullendTelling.js)
           if (basis && nCtl > 0) basis = { ...basis, lines: [...basis.lines, { label: "Aanvullende controles", value: `🟠 ${nCtl} om te bekijken` }] };
           if (!basis || !aansluitControleInfo.heeftData) return basis;
           const toneRank = { risk: 3, attention: 2, neutral: 1, ok: 0 };
@@ -116,7 +116,7 @@ export function useControlerenCardGroups(p) {
           <div ref={importControleSectionRef}>
             <ImportControlPanel diagnostics={importDiagnostics} onReviewFile={setReviewFileModal} continuity={fileContinuity} overlap={overlapKoppeling} onRemoveFile={removeFile} accountTypeByFile={accountTypeByFile} bevestigd={bevestigdeControles || {}} onBevestig={bevestigControle} onHerroep={herroepControle} />
           </div>
-          <AanvullendeControles data={aanvullendeControles} onBevestig={bevestigControle} onBevestigAlles={bevestigControles} onToepassenTerugkerend={toepassenTerugkerend} onToepassenTerugkerendAlle={toepassenTerugkerendAlle} onVerplaatsBijschrijvingen={verplaatsBijschrijvingen} onFactuurjaar={zetFactuurjaar} onFactuurjaarBoeking={zetFactuurjaarBoeking} onKostenVorigJaar={zetKostenVorigJaar} onOpenLease={setLeaseDetailsModalKey} onVerwijderDubbel={verwijderDubbel} onActivaExcl={zetActivaExcl} onKia={zetKia} onKorGrens={korStoptHier} />
+          <div ref={aanvullendRef}><AanvullendeControles data={aanvullendeControles} onBevestig={bevestigControle} onBevestigAlles={bevestigControles} onToepassenTerugkerend={toepassenTerugkerend} onToepassenTerugkerendAlle={toepassenTerugkerendAlle} onVerplaatsBijschrijvingen={verplaatsBijschrijvingen} onFactuurjaar={zetFactuurjaar} onFactuurjaarBoeking={zetFactuurjaarBoeking} onKostenVorigJaar={zetKostenVorigJaar} onOpenLease={setLeaseDetailsModalKey} onVerwijderDubbel={verwijderDubbel} onActivaExcl={zetActivaExcl} onKia={zetKia} onKorGrens={korStoptHier} /></div>
           {activeYear && balansCheck && <div ref={balansCheckRef}><BalansCheck jaar={activeYear} {...balansCheck} /></div>}
           <div ref={confidenceSectionRef}>
             <ClassificationConfidencePanel

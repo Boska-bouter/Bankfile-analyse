@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Pencil, Trash2, X, Check } from "lucide-react";
+import { vraagBevestiging } from "../shared/bevestig.jsx"; // V3R6
 
 // Bundelt de losse, jaar-overstijgende signalen (dubbele transacties, review-stappen, wizard-
 // vragen, leningen/lease) tot één overzicht. Jaar-specifieke punten (BTW-kwartalen, IB/Zvw-status,
@@ -67,21 +68,23 @@ export default function TodoPanel({ items }) {
                   <span className="h-1.5 w-1.5 rounded-full bg-amber-500 shrink-0" />
                   {item.text}
                 </button>
-                <span className="flex items-center gap-1 shrink-0">
+                <span className="flex items-center gap-3 shrink-0">
+                  {/* V3R6 — knoppen minstens 40 pixels voor aanraakschermen, met ruimte ertussen */}
                   {item.onRename && (
-                    <button onClick={() => startEdit(item)} className="rounded-lg p-1 text-slate-400 hover:text-slate-700 hover:bg-slate-100" title="Naam corrigeren">
-                      <Pencil className="h-3.5 w-3.5" />
+                    <button onClick={() => startEdit(item)} className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:text-slate-700 hover:bg-slate-100" title="Naam corrigeren" aria-label="Naam corrigeren">
+                      <Pencil className="h-4 w-4" />
                     </button>
                   )}
                   {item.onRemove && (
                     <button
                       onClick={() => {
-                        if (window.confirm("Dit open punt verwijderen? (bijv. omdat de naam per ongeluk verkeerd is ingevuld tijdens de wizard, of niet relevant blijkt)")) item.onRemove();
+                        vraagBevestiging({ titel: "Open punt verwijderen?", tekst: "Bijvoorbeeld omdat de naam per ongeluk verkeerd is ingevuld tijdens de wizard, of omdat het punt niet van toepassing is.", bevestig: "Verwijderen", gevaar: true }).then((ok) => { if (ok) item.onRemove(); });
                       }}
-                      className="rounded-lg p-1 text-slate-400 hover:text-red-600 hover:bg-red-50"
-                      title="Verwijderen"
+                      className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:text-red-600 hover:bg-red-50"
+                      title="Open punt verwijderen"
+                      aria-label="Open punt verwijderen"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Trash2 className="h-4 w-4" />
                     </button>
                   )}
                   {item.ref && (

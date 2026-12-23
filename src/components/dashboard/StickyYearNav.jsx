@@ -28,7 +28,7 @@ export default function StickyYearNav({ years, activeYear, onSelectYear, yearlyP
             title={`Jaar ${year}${yp ? ` — ${yp.pct}% klaar. ${STATUS_LABEL[yp.status]}` : ""}`}
           >
             <span>{yp?.status && <span className="mr-0.5">{metBolletjes(STATUS_EMOJI[yp.status])}</span>}{year}</span>
-            {yp && <span className="tabular-nums opacity-80 text-[11px] sm:text-[11px]">{yp.pct}%</span>}
+            {yp && <span className="tabular-nums opacity-80 text-xs sm:text-xs">{yp.pct}%</span>}
           </button>
         );
       })}

@@ -132,8 +132,8 @@ export default function ClassificationConfidencePanel({ classified, jaar = null,
                   <span className="shrink-0">{metBolletjes(tx.kleinBedrag ? "🟢" : LEVEL_ICON[tx.confidence.level])}</span>
                   <div className="flex-1 min-w-0">
                     <p className="truncate">{tx.counterparty || tx.description || "(geen omschrijving)"}</p>
-                    <ExpandableDescription tx={tx} className="text-[11px] text-slate-400" />
-                    <p className="text-[11px] text-slate-400">{tx.confidence.label}{tx.kleinBedrag ? " · klein bedrag, telt niet als open punt" : ""}</p>
+                    <ExpandableDescription tx={tx} className="text-xs text-slate-400" />
+                    <p className="text-xs text-slate-400">{tx.confidence.label}{tx.kleinBedrag ? " · klein bedrag, telt niet als open punt" : ""}</p>
                   </div>
                   {onRequestChange && !(tx.transferLocked && !tx.transferAanpasbaar) ? (
                     <TochKnop tx={tx} onKies={onRequestChange} />
@@ -143,10 +143,10 @@ export default function ClassificationConfidencePanel({ classified, jaar = null,
                       value={tx.category}
                       rekening={tx.accountType || null}
                       onChange={(v) => onRequestChange(tx, { category: v, type: tx.type })}
-                      className={`shrink-0 max-w-[14rem] rounded-md px-1.5 py-1 text-[11px] font-medium border-0 focus:outline-none focus:ring-2 focus:ring-emerald-500 ${hoofdKleur(mainCategoryOf(tx.category))}`}
+                      className={`shrink-0 max-w-[14rem] rounded-md px-1.5 py-1 text-xs font-medium border-0 focus:outline-none focus:ring-2 focus:ring-emerald-500 ${hoofdKleur(mainCategoryOf(tx.category))}`}
                     />
                   ) : (
-                    <span className={`shrink-0 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium ${CATEGORY_COLOR[displayCategory(tx.category)] || "bg-slate-200 text-slate-700"}`}>{(tx.transferLocked && !tx.transferAanpasbaar) && <Lock className="h-3 w-3" />}{keuzeLabel(tx.category)}</span>
+                    <span className={`shrink-0 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium ${CATEGORY_COLOR[displayCategory(tx.category)] || "bg-slate-200 text-slate-700"}`}>{(tx.transferLocked && !tx.transferAanpasbaar) && <Lock className="h-3 w-3" />}{keuzeLabel(tx.category)}</span>
                   )}
                   <span className="shrink-0 font-mono text-slate-500 w-20 text-right">{eur(tx.amount)}</span>
                   {onConfirmCorrect && (
@@ -161,7 +161,7 @@ export default function ClassificationConfidencePanel({ classified, jaar = null,
                 </div>
               ))}
             </div>
-            {needsReview.length > 200 && <p className="mt-1.5 text-[11px] text-slate-400">Eerste 200 getoond van {needsReview.length}.</p>}
+            {needsReview.length > 200 && <p className="mt-1.5 text-xs text-slate-400">Eerste 200 getoond van {needsReview.length}.</p>}
           </div>
         )}
       </div>

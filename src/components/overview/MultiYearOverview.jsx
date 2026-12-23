@@ -156,7 +156,7 @@ export default function MultiYearOverview({
                     <td className="py-2 pr-3 font-medium">{year}</td>
                     <td className="py-2 px-3 text-right font-mono text-emerald-700 whitespace-nowrap">{eurTight(summary.zakelijkeInkomsten)}</td>
                     <td className="py-2 px-3 text-right font-mono text-slate-500 whitespace-nowrap">-{eurTight(summary.verschuldigdBtw)}</td>
-                    <td className="py-2 px-3 text-right font-mono font-medium whitespace-nowrap">{eurTight(summary.zakelijkeInkomstenNetto)}{Math.abs(summary.verkoopOnderneming || 0) >= 0.5 && <div className="text-[10px] font-normal text-slate-500">waarvan verkoop onderneming {eurTight(summary.verkoopOnderneming)}</div>}</td>
+                    <td className="py-2 px-3 text-right font-mono font-medium whitespace-nowrap">{eurTight(summary.zakelijkeInkomstenNetto)}{Math.abs(summary.verkoopOnderneming || 0) >= 0.5 && <div className="text-xs font-normal text-slate-500">waarvan verkoop onderneming {eurTight(summary.verkoopOnderneming)}</div>}</td>
                     <td className="py-2 px-3 text-right font-mono text-rose-700 whitespace-nowrap">-{eurTight(kostenTotaalByYear?.[year] ?? summary.zakelijkeKostenNetto)}</td>
                     <td className="py-2 px-3 text-right font-mono text-slate-500 whitespace-nowrap">
                       <button
@@ -211,7 +211,7 @@ export default function MultiYearOverview({
                       {!prev ? (
                         <span className="text-slate-300">—</span>
                       ) : !beideJarenVolledig ? (
-                        <span className="text-slate-400 text-[11px]">— (jaar niet compleet)</span>
+                        <span className="text-slate-400 text-xs">— (jaar niet compleet)</span>
                       ) : Math.abs(trendDelta) < 1 ? (
                         <span className="text-slate-500">≈ gelijk aan vorig jaar</span>
                       ) : trendDelta > 0 ? (

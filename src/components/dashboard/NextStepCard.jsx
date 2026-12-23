@@ -7,7 +7,8 @@ import HelpHint from "../shared/HelpHint.jsx";
 //  - onderaan: één regel snelkoppelingen naar resultaten en herkenningsregels.
 // Geen nieuwe databron: dezelfde items als voorheen (teControlerenItems/inTeStellenItems/...).
 export default function NextStepCard({ stappen, overgeslagen = [], onAlsnogDoen, volgende: volgendeIn, onOverslaan, controleCount, instellingCount, snelkoppelingen, onOpenHelp, hervat }) {
-  const alle = stappen.map((i) => ({ ...i, soort: i.key === "btwSettings" ? "Instellingen" : "Controleren" }));
+  // V3R7 — soort = de stap in de stappenbalk (Import, Controleren, Bedrijfsmiddelen of Instellingen), meegegeven door App.
+  const alle = stappen.map((i) => ({ ...i, soort: i.soort || (i.key === "btwSettings" ? "Instellingen" : "Controleren") }));
   const volgende = volgendeIn ? { ...volgendeIn, soort: alle.find((x) => x.key === volgendeIn.key)?.soort } : alle[0];
   const totaal = (controleCount || 0) + (instellingCount || 0);
   // release19V8: de lijst met alle open punten is standaard ingeklapt, zodat Overzicht compact blijft.
@@ -20,7 +21,7 @@ export default function NextStepCard({ stappen, overgeslagen = [], onAlsnogDoen,
       {hervat && (
         <div className="flex items-center justify-between gap-3 rounded-xl bg-sky-50 border border-sky-200 px-3 py-2 text-[12.5px] text-sky-900">
           <span className="min-w-0 truncate">{hervat.tekst}</span>
-          <button type="button" onClick={hervat.onClick} className="shrink-0 rounded-full bg-sky-600 hover:bg-sky-700 text-white font-bold px-3 py-1 text-[11.5px]">
+          <button type="button" onClick={hervat.onClick} className="shrink-0 rounded-full bg-sky-600 hover:bg-sky-700 text-white font-bold px-3 py-1 text-xs">
             Ga verder →
           </button>
         </div>
@@ -59,8 +60,8 @@ export default function NextStepCard({ stappen, overgeslagen = [], onAlsnogDoen,
                   className="flex items-center justify-between gap-2 py-1.5 text-left text-[12.5px] border-b border-slate-100 disabled:cursor-default"
                 >
                   <span className="min-w-0 truncate text-slate-700">
-                    <span className={`inline-block w-1.5 h-1.5 rounded-full mr-1.5 align-middle ${item.soort === "Controleren" ? "bg-red-500" : "bg-amber-500"}`} />
-                    {item.label}{overgeslagen.includes(item.key) && <span className="ml-1.5 text-[11px] font-semibold text-amber-700">overgeslagen</span>}
+                    <span className={`inline-block w-1.5 h-1.5 rounded-full mr-1.5 align-middle ${item.soort === "Instellingen" ? "bg-amber-500" : "bg-red-500"}`} />
+                    {item.label} <span className="text-slate-400">({item.soort})</span>{overgeslagen.includes(item.key) && <span className="ml-1.5 text-xs font-semibold text-amber-700">overgeslagen</span>}
                   </span>
                   <span className="shrink-0 font-semibold text-slate-500">
                     {item.count} {item.onClick && <span className="text-slate-300">→</span>}

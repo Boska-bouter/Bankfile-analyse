@@ -10,7 +10,7 @@ export default function TochKnop({ tx, onKies, className = "" }) {
       type="button"
       onClick={() => onKies(tx, { category: t.category, type: t.type })}
       title={`Wordt ${t.category}`}
-      className={`shrink-0 rounded-md border border-teal-600 px-2 py-0.5 text-[11px] font-semibold text-teal-700 hover:bg-teal-50 whitespace-nowrap ${className}`}
+      className={`shrink-0 rounded-md border border-teal-600 px-2 py-0.5 text-xs font-semibold text-teal-700 hover:bg-teal-50 whitespace-nowrap ${className}`}
     >
       {t.label}
     </button>

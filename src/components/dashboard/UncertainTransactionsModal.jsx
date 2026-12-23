@@ -127,26 +127,26 @@ export default function UncertainTransactionsModal({
         {compact ? (
         <div className="flex-1 min-w-[9rem]">
           <p className="font-medium text-slate-700">{tx.date.toLocaleDateString("nl-NL")}</p>
-          <ExpandableDescription tx={tx} className="text-[11px] text-slate-500" />
+          <ExpandableDescription tx={tx} className="text-xs text-slate-500" />
         </div>
         ) : (
         <div className="flex-1 min-w-[9rem]">
           <p className="font-medium truncate">
-            {g?.ai && <span className="mr-1.5 inline-flex items-center gap-0.5 rounded bg-violet-100 text-violet-800 px-1 py-px text-[10px] font-semibold align-middle" title="Categorie opgezocht met AI: controleer of hij klopt"><Sparkles className="h-2.5 w-2.5" />AI</span>}
-            {klaar && <span className="mr-1 inline-block rounded-md bg-emerald-100 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-800 align-middle">✓ Gecontroleerd</span>}
+            {g?.ai && <span className="mr-1.5 inline-flex items-center gap-0.5 rounded bg-violet-100 text-violet-800 px-1 py-px text-xs font-semibold align-middle" title="Categorie opgezocht met AI: controleer of hij klopt"><Sparkles className="h-2.5 w-2.5" />AI</span>}
+            {klaar && <span className="mr-1 inline-block rounded-md bg-emerald-100 px-1.5 py-0.5 text-xs font-semibold text-emerald-800 align-middle">✓ Gecontroleerd</span>}
             {g ? g.naam : (tx.counterparty || tx.description || "(geen omschrijving)")}
             {meer && <span className="ml-1.5 font-normal text-slate-500">· {g.txs.length} transacties{!g.klaar && g.nKlaar > 0 ? `, ${g.nKlaar} gecontroleerd` : ""}</span>}
             {g && !g.klaar && (() => { const a = andereJarenVan(g); return a.length ? <span className="ml-1.5 font-normal text-amber-700">· ook {a.length} in {korteJaren([...new Set(a.map((t) => t.year))].sort())}, gaat mee</span> : null; })()}
           </p>
-          <ExpandableDescription tx={tx} className="text-[11px] text-slate-400" />
+          <ExpandableDescription tx={tx} className="text-xs text-slate-400" />
           {meer && (
-            <button onClick={() => wisselGroep(g.key)} className="mt-0.5 mb-0.5 inline-flex items-center gap-0.5 text-[11px] font-medium text-teal-700 underline underline-offset-2 hover:text-teal-900" aria-expanded={openGroepen.has(g.key)}>
+            <button onClick={() => wisselGroep(g.key)} className="mt-0.5 mb-0.5 inline-flex items-center gap-0.5 text-xs font-medium text-teal-700 underline underline-offset-2 hover:text-teal-900" aria-expanded={openGroepen.has(g.key)}>
               {openGroepen.has(g.key) ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
               {openGroepen.has(g.key) ? `${g.txs.length} transacties verbergen` : `Alle ${g.txs.length} transacties bekijken`}
             </button>
           )}
-          <p className="text-[11px] text-slate-400 font-mono select-all">Tegenrekening: {tx.counterpartyIban || "—"}</p>
-          <p className="text-[11px] text-slate-400">
+          <p className="text-xs text-slate-400 font-mono select-all">Tegenrekening: {tx.counterpartyIban || "—"}</p>
+          <p className="text-xs text-slate-400">
             {tx.date.toLocaleDateString("nl-NL")} · {tx.confidence.label}
           </p>
         </div>
@@ -183,7 +183,7 @@ export default function UncertainTransactionsModal({
         </span>
         {!klaar && <button
           onClick={() => { const anders = g ? andereJarenVan(g) : []; return onConfirmAll([...(g ? g.txs : [tx]).filter((t) => !t.klaar), ...anders]); }}
-          className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-700 px-2 py-1 text-[11px] font-medium hover:bg-emerald-100"
+          className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-700 px-2 py-1 text-xs font-medium hover:bg-emerald-100"
           title={meer ? `Klopt zo — bevestig alle ${g.txs.length} transacties van deze groep` : "Klopt zo — markeer als bevestigd (wordt voortaan 🟢)"}
         >
           <Check className="h-3 w-3" /> {meer ? `Klopt (${g.txs.length - g.nKlaar})` : "Klopt"}
@@ -340,12 +340,12 @@ export default function UncertainTransactionsModal({
                     <div className="flex flex-wrap items-center gap-2 p-2.5 text-xs">
                       <div className="flex-1 min-w-[9rem]">
                         <p className="font-medium">{g.naam} <span className="font-normal text-slate-500">· {g.txs.length} transacties ▾</span></p>
-                        <p className="text-[11px] text-slate-400">Geschat als "Winkels divers" — klik om de transacties één voor één te bekijken of aan te passen</p>
+                        <p className="text-xs text-slate-400">Geschat als "Winkels divers" — klik om de transacties één voor één te bekijken of aan te passen</p>
                       </div>
                       <span className="shrink-0 font-mono text-slate-500 w-24 text-right">{eur(g.totaal)}</span>
                       <button
                         onClick={(e) => { e.preventDefault(); e.stopPropagation(); onConfirmAll(g.txs); }}
-                        className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-700 px-2 py-1 text-[11px] font-medium hover:bg-emerald-100"
+                        className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-700 px-2 py-1 text-xs font-medium hover:bg-emerald-100"
                       >
                         <Check className="h-3 w-3" /> Alles klopt ({g.txs.length})
                       </button>
@@ -353,7 +353,7 @@ export default function UncertainTransactionsModal({
                   </summary>
                   <div className="bg-slate-50/60 divide-y divide-slate-100 border-t border-slate-100">
                     {g.txs.slice(0, 100).map((tx) => renderRow(tx, null))}
-                    {g.txs.length > 100 && <p className="p-2 text-[11px] text-slate-400">Eerste 100 getoond van {g.txs.length}.</p>}
+                    {g.txs.length > 100 && <p className="p-2 text-xs text-slate-400">Eerste 100 getoond van {g.txs.length}.</p>}
                   </div>
                 </details>
               ) : (
@@ -362,7 +362,7 @@ export default function UncertainTransactionsModal({
                   {g.txs.length > 1 && openGroepen.has(g.key) && (
                     <div className="ml-4 mb-2 mr-1 rounded-lg border border-slate-200 bg-slate-50/70 divide-y divide-slate-100">
                       {[...g.txs].sort((a, b) => b.date - a.date).slice(0, 100).map((tx) => renderRow(tx, null, true))}
-                      {g.txs.length > 100 && <p className="p-2 text-[11px] text-slate-400">Eerste 100 getoond van {g.txs.length}.</p>}
+                      {g.txs.length > 100 && <p className="p-2 text-xs text-slate-400">Eerste 100 getoond van {g.txs.length}.</p>}
                     </div>
                   )}
                 </div>

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { KNOP_PRIMAIR_KLEIN, KNOP_SECUNDAIR_KLEIN } from "../ui/stijl.js";
 import { controleerTarievenBestand } from "../../tax/tarievenBestand.js";
 import { huidigeTarieven, tarievenInfo } from "../../tax/tarievenLaden.js";
+import { vraagBevestiging } from "../shared/bevestig.jsx"; // V3R6
 
 // beide-V6R7 — Beheer → Tarieven: het tarievenbestand op de server zetten, bekijken of weghalen (worker/tarieven.js).
 // Elke gebruiker krijgt het bij de volgende start van de app; zonder bestand gelden de tarieven die in de app zitten.
@@ -65,7 +66,7 @@ export default function BeheerTarieven() {
   };
 
   const wis = async () => {
-    if (!window.confirm("Tarievenbestand van de server halen? Daarna rekent de app weer met de tarieven die erin zitten.")) return;
+    if (!(await vraagBevestiging({ titel: "Tarievenbestand van de server halen?", tekst: "Daarna rekent de app weer met de tarieven die in de app zelf zitten.", bevestig: "Weghalen", gevaar: true }))) return;
     setBezig(true); setFout("");
     try {
       await api({ wissen: true });

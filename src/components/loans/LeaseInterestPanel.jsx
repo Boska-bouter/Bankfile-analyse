@@ -218,23 +218,23 @@ function LeaseGroepPanel({
                   <div className="flex items-center gap-3 text-sm flex-wrap">
                     <span className="flex-1 min-w-[8rem] truncate font-medium">{lease.name}</span>
                     {isBeeindigd && (
-                      <span className="inline-flex items-center rounded-full bg-slate-200 text-slate-600 px-2 py-0.5 text-[11px] font-medium">beëindigd</span>
+                      <span className="inline-flex items-center rounded-full bg-slate-200 text-slate-600 px-2 py-0.5 text-xs font-medium">beëindigd</span>
                     )}
                     {(aantalHier > 1 || gemengd) && (
-                      <span className="inline-flex items-center rounded-full bg-indigo-100 text-indigo-800 px-2 py-0.5 text-[11px] font-medium">{aantalHier} {aantalHier === 1 ? "contract" : "contracten"}{gemengd ? " in deze groep" : ""}</span>
+                      <span className="inline-flex items-center rounded-full bg-indigo-100 text-indigo-800 px-2 py-0.5 text-xs font-medium">{aantalHier} {aantalHier === 1 ? "contract" : "contracten"}{gemengd ? " in deze groep" : ""}</span>
                     )}
                     {benamingen.length > 0 && (
                       <button
                         type="button"
                         onClick={() => setToonBenamingen((v) => ({ ...v, [lease.key]: !v[lease.key] }))}
-                        className="inline-flex items-center gap-1 rounded-full bg-slate-100 text-slate-700 px-2 py-0.5 text-[11px] font-medium hover:bg-slate-200"
+                        className="inline-flex items-center gap-1 rounded-full bg-slate-100 text-slate-700 px-2 py-0.5 text-xs font-medium hover:bg-slate-200"
                         title="Deze lease bestaat uit meerdere tegenpartij-benamingen die samen één contract vormen"
                       >
                         {benamingen.length + 1} benamingen {toonBenamingen[lease.key] ? "▴" : "▾"}
                       </button>
                     )}
                     {lease.handmatig ? (
-                      <span className="inline-flex items-center rounded-full bg-slate-100 text-slate-600 px-2 py-0.5 text-[11px] font-medium" title="Geen betalingen in de bankgegevens — handmatig toegevoegd">handmatig</span>
+                      <span className="inline-flex items-center rounded-full bg-slate-100 text-slate-600 px-2 py-0.5 text-xs font-medium" title="Geen betalingen in de bankgegevens — handmatig toegevoegd">handmatig</span>
                     ) : (
                       <span className="text-xs text-slate-400 font-mono">{lease.count}x, totaal {eur(lease.total)}</span>
                     )}

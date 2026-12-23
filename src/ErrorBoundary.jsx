@@ -1,5 +1,6 @@
 import React from "react";
 import { installStoragePolyfill, loadPersistedParsedFiles, loadPersistedSettings, persistSettings } from "./storage/projectStorage.js";
+import { toonMelding, vraagBevestiging } from "./components/shared/bevestig.jsx"; // V3R6
 
 // v222 — zonder dit ving een render-fout ergens in de app (bijv. een JavaScript-fout in een
 // component) helemaal niets op: React stopt dan gewoon met renderen en je krijgt een volledig wit
@@ -16,7 +17,7 @@ export async function downloadNoodBackup() {
     installStoragePolyfill();
     const parsedFiles = (await loadPersistedParsedFiles()) || [];
     const settings = (await loadPersistedSettings()) || {};
-    if (!parsedFiles.length && !Object.keys(settings).length) { alert("Er staat op dit apparaat geen automatisch bewaard dossier."); return; }
+    if (!parsedFiles.length && !Object.keys(settings).length) { toonMelding("Er staat op dit apparaat geen automatisch bewaard dossier."); return; }
     const project = { type: "bankoverzicht-project", version: 1, savedAt: new Date().toISOString(), noodBackup: true, ...settings, parsedFiles };
     const blob = new Blob([JSON.stringify(project)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -24,18 +25,18 @@ export async function downloadNoodBackup() {
     a.href = url; a.download = `BankafschriftenTool_noodbackup_${new Date().toISOString().slice(0, 10)}.json`;
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(url), 5000);
-  } catch (e) { alert("Back-up maken mislukt: " + e); }
+  } catch (e) { toonMelding("Back-up maken mislukt: " + e); }
 }
 // Herstel: haalt alleen de lease-/leninggegevens weg uit de opgeslagen instellingen en laadt opnieuw.
 async function herstelZonderLease() {
-  if (!window.confirm("Dit wist alleen de ingevulde leasegegevens uit de automatische opslag van dit apparaat (bankbestanden en overige instellingen blijven staan). Download eerst de noodback-up. Doorgaan?")) return;
+  if (!(await vraagBevestiging({ titel: "Leasegegevens wissen?", tekst: "Dit wist alleen de ingevulde leasegegevens uit de automatische opslag van dit apparaat. Bankbestanden en overige instellingen blijven staan.\nDownload eerst de noodback-up.", bevestig: "Leasegegevens wissen", gevaar: true }))) return;
   try {
     installStoragePolyfill();
     const settings = (await loadPersistedSettings()) || {};
     for (const k of ["leaseDetails", "confirmedLeaseTypeKeys", "leaseMergedInto", "verwachteLease", "verwachteLeaseOverig", "autoWizardStatus"]) delete settings[k];
     settings.changesSinceExport = 1;
     if (!(await persistSettings(settings))) throw new Error("opslaan lukte niet");
-  } catch (e) { alert("Herstel mislukt: " + e); return; }
+  } catch (e) { toonMelding("Herstel mislukt: " + e); return; }
   window.location.reload();
 }
 

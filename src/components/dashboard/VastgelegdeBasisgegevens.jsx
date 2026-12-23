@@ -112,7 +112,7 @@ export default function VastgelegdeBasisgegevens({
         <div className="grid gap-4 md:grid-cols-3">
           {groepen.map((g) => (
             <div key={g.titel}>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">{g.titel}</p>
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">{g.titel}</p>
               <dl className="space-y-1.5">
                 {g.rijen.map(([label, waarde]) => (
                   <div key={label} className="text-sm">

@@ -24,6 +24,7 @@ import { printHtmlDocument } from "./printReport.js";
 import { buildPriveSamenvattingHtml } from "./prive/budgetRapport.js";
 import { metRapportKop } from "./rapportKop.js";
 import { voorlopigPerJaar } from "./voorlopigeAanslag.js";
+import { toonMelding } from "../components/shared/bevestig.jsx"; // V3R6
 
 export function useRapporten({
   accountTypeByFile, activaDetails, activaSummary, activeYear, alleStappen, beginsaldoZakelijk, autoActivaDetails, autoStatus,
@@ -64,7 +65,7 @@ export function useRapporten({
   const exportAangiftevoorstel = (yearsOverride, balans = "zonder") => {
     const targetYears = yearsOverride || selectedAangifteYears;
     if (targetYears.length === 0) {
-      window.alert("Selecteer minstens één jaar.");
+      toonMelding("Selecteer minstens één jaar.");
       return;
     }
     if (yearsOverride) setSelectedAangifteYears(yearsOverride);

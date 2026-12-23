@@ -77,7 +77,7 @@ export default function CategoryOverviewModal({ onClose, rechtsvorm }) {
           {geenResultaat && <p className="text-sm text-slate-400 text-center py-6">Niets gevonden voor "{query}".</p>}
           {secties.map((sec) => (
             <div key={sec.titel} className="space-y-3">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 border-b border-slate-100 pb-1">{sec.titel}</div>
+              <div className="text-xs font-semibold uppercase tracking-wider text-slate-400 border-b border-slate-100 pb-1">{sec.titel}</div>
               {sec.groups.map(({ main, subtypes }) => (
                 <div key={main}>
                   <span className={`inline-block rounded-md px-2 py-0.5 text-xs font-medium ${MAIN_CATEGORY_COLOR[main] || "bg-slate-200 text-slate-700"}`}>

@@ -1,6 +1,5 @@
 import { cloneElement, isValidElement, useEffect, useRef, useState } from "react";
 import ProgressGauge from "./ProgressGauge.jsx";
-import ConcentricGauge from "./ConcentricGauge.jsx";
 import { metBolletjes } from "../shared/StatusDot.jsx";
 
 // Kop van het Overzicht-tabblad (fase 1 van de dashboard-restyling) — titel + subtitel links,
@@ -94,36 +93,41 @@ export default function DashboardHeader({
             leeg-status i.p.v. helemaal te verdwijnen. */}
         <div className="flex items-center gap-3 bg-white border border-slate-200 rounded-2xl px-4 py-3 shadow-sm min-w-0 max-w-full 2xl:w-full">
           {pct != null ? (
-            yearRing ? (
+            yearRing ? (() => {
+              // V3R7 — één percentage: het deel van de boekingen dat is nagekeken (zeker ingedeeld + kleine bedragen), zoals Boska
+              // op 8-11 vroeg. De tweede ring (gekozen jaar) en "x% gecontroleerd" (telde groepen) zijn weg (mockup V3R7).
+              // V59 blijft: nooit 100% zolang er open punten zijn.
+              const ruw = boekingenInfo ? boekingenInfo.zeker + boekingenInfo.klein : pct;
+              const ringPct = ruw != null && heeftOpenPunten ? Math.min(ruw, 99) : ruw;
+              return (
               <div className="flex items-center gap-3 min-w-0">
-                <ConcentricGauge outerPct={pct} innerPct={yearRing.pct} outerColor={accent} />
-                <div className="flex flex-col gap-1.5 min-w-0">
+                <ProgressGauge pct={ringPct ?? 0} size={64} strokeWidth={7} accent={accent} label={`${ringPct ?? 0}%`} />
+                <div className="flex flex-col gap-1 min-w-0">
                   <span className="text-xs font-semibold text-slate-800">Dossiercontrole</span>
-                  {/* nieuw-V1R3 — per ring alles op één regel (Boska 9-11): kolom smaller en lager, meer ruimte voor kolom 2 en 3 */}
-                  {/* nieuw-V5R9 — regels mogen afbreken (Boska 16-11: na V5R7 werd de kolom te breed en raakte de jaarkeuze in de knel) */}
-                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs max-w-[30rem]">
-                    <span className="rounded-full shrink-0" style={{ background: accent, width: 8, height: 8 }} />
-                    <span className="text-slate-400">Hele dossier · {pct}% gecontroleerd ·</span>
+                  <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-xs max-w-[30rem]">
+                    <span className="text-slate-500">Hele dossier ·</span>
                     <span className={`text-sm font-bold ${heeftOpenPunten ? "text-slate-900" : "text-emerald-700"}`}>
                       {heeftOpenPunten ? `${openPoints} open punt${openPoints === 1 ? "" : "en"}` : "Alles afgehandeld"}
                     </span>
+                    {heeftOpenPunten && openBreakdown && <span className="text-slate-500">· {openBreakdown}</span>}
                   </div>
-                  {heeftOpenPunten && openBreakdown && <span className="-mt-1 pl-3.5 text-[11px] text-slate-400">{openBreakdown}</span>}
-                  <div className="flex items-center gap-1.5 text-xs">
-                    <span className="rounded-full shrink-0" style={{ background: "#2563EB", width: 8, height: 8 }} />
-                    <span className="text-slate-400">{yearRing.jaar} · {yearRing.pct}% gecontroleerd ·</span>
+                  <div className="flex items-baseline gap-1.5 text-xs">
+                    <span className="text-slate-500">{yearRing.jaar} ·</span>
                     <span className={`text-sm font-bold ${yearRing.open > 0 ? "text-slate-900" : "text-emerald-700"}`}>
                       {yearRing.open > 0 ? `${yearRing.open} open punt${yearRing.open === 1 ? "" : "en"}` : "Dit jaar afgehandeld"}
                     </span>
                   </div>
                   {boekingenInfo && (
-                    <span className="flex flex-col text-[11px] leading-snug text-slate-500 max-w-[30rem]" data-testid="boekingen-pct">
-                      <span>Boekingen hele dossier: {boekingenInfo.zeker}% zeker ingedeeld{boekingenInfo.klein > 0 ? ` + ${boekingenInfo.klein}% kleine bedragen (< € ${boekingenInfo.grens ?? 50})` : ""}{boekingenInfo.open > 0 ? ` + ${boekingenInfo.open}% nog controleren` : ""} = 100%</span>
+                    <span className="text-xs leading-snug text-slate-500 max-w-[30rem]" data-testid="boekingen-pct">
+                      {boekingenInfo.open > 0
+                        ? <>{ruw}% van de boekingen is nagekeken: {boekingenInfo.zeker}% zeker ingedeeld{boekingenInfo.klein > 0 ? ` + ${boekingenInfo.klein}% kleine bedragen (< € ${boekingenInfo.grens ?? 50})` : ""}. Nog {boekingenInfo.open}% te controleren.</>
+                        : <>Alle boekingen zijn nagekeken: {boekingenInfo.zeker}% zeker ingedeeld{boekingenInfo.klein > 0 ? ` + ${boekingenInfo.klein}% kleine bedragen (< € ${boekingenInfo.grens ?? 50})` : ""}.</>}
                     </span>
                   )}
                 </div>
               </div>
-            ) : (
+              );
+            })() : (
             <div className="flex items-center gap-2.5">
               <ProgressGauge pct={pct} accent={accent} label={gaugeLabel ?? `${pct}%`} />
               <div className="flex flex-col">
@@ -133,7 +137,7 @@ export default function DashboardHeader({
                     <span className={`text-sm font-bold ${heeftOpenPunten ? "text-slate-900" : "text-emerald-700"}`}>
                       {heeftOpenPunten ? `${openPoints} open punt${openPoints === 1 ? "" : "en"}` : "Alles afgehandeld"}
                     </span>
-                    <span className="text-[11px] text-slate-400">{heeftOpenPunten && openBreakdown ? openBreakdown : `${pct}% verwerkt`}</span>
+                    <span className="text-xs text-slate-400">{heeftOpenPunten && openBreakdown ? openBreakdown : `${pct}% verwerkt`}</span>
                   </>
                 ) : (
                   <span className="text-xs text-slate-400">{pct >= 100 ? "gegevens compleet" : "gegevens nog niet compleet"}</span>
@@ -215,7 +219,7 @@ export default function DashboardHeader({
                         <span className={it.done ? "text-slate-500" : "font-semibold text-slate-900"}>
                           {it.done ? "✓" : "○"} {it.label}
                         </span>
-                        <span className={`text-[11.5px] ${it.done ? "text-emerald-700" : "text-slate-500"}`}>{it.detail} →</span>
+                        <span className={`text-xs ${it.done ? "text-emerald-700" : "text-slate-500"}`}>{it.detail} →</span>
                       </button>
                     </li>
                   ))}

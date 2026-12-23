@@ -434,13 +434,30 @@ export default function SetupWizardModal({
 // Hulpcomponenten
 // ---------------------------------------------------------------------------------------------
 
-function Sectie({ titel, children, uitleg }) {
+function Sectie({ titel, children, uitleg, vraag }) {
   return (
-    <div className="rounded-lg border border-slate-200 p-3 space-y-2">
+    <div data-vraag={vraag} className="rounded-lg border border-slate-200 p-3 space-y-2">
       <p className="text-sm font-medium text-slate-700">{titel}</p>
       {uitleg && <p className="text-xs text-slate-400">{uitleg}</p>}
       {children}
     </div>
+  );
+}
+
+// V3R7 — bij een grijze "Doorgaan": welke vraag is nog open? Een tik op de knop scrolt erheen en geeft de vraag een oranje rand.
+function naarOpenVraag(open) {
+  const el = open?.[0] && document.querySelector(`[data-vraag="${open[0].id}"]`);
+  if (!el) return;
+  el.scrollIntoView({ behavior: "smooth", block: "center" });
+  el.classList.add("ring-2", "ring-orange-400", "ring-offset-2");
+  setTimeout(() => el.classList.remove("ring-2", "ring-orange-400", "ring-offset-2"), 4000);
+}
+function NogOpen({ open }) {
+  if (!open?.length) return null;
+  return (
+    <span data-testid="nog-open" className="ml-3 text-sm text-amber-800">
+      Nog {open.length} {open.length === 1 ? "vraag" : "vragen"} open: <strong>{open.map((o) => o.label).join(", ")}</strong>. Tik op Doorgaan om ernaartoe te gaan.
+    </span>
   );
 }
 
@@ -585,7 +602,7 @@ function RekeningGroep({ g, typedNow, zet, onAccountTypeChoose, fileContinuity, 
           <button type="button" disabled={!geldig} onClick={() => { onRekeningWijzig(g.files, schoon); setBewerk(false); }}
             className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-800 disabled:opacity-40">Opslaan</button>
           {g.iban && <button type="button" onClick={() => { setInvoer(g.iban); setBewerk(false); }} className="text-xs text-slate-500 underline">Annuleren</button>}
-          {!g.iban && <p className="w-full text-[11px] text-slate-500">Niet verplicht. Zonder rekeningnummer herkent de app overboekingen tussen eigen rekeningen minder goed.</p>}
+          {!g.iban && <p className="w-full text-xs text-slate-500">Niet verplicht. Zonder rekeningnummer herkent de app overboekingen tussen eigen rekeningen minder goed.</p>}
         </div>
       )}
       {gekozen && waarschuwingen.map((c) => (
@@ -614,10 +631,12 @@ function Scherm31({
   const periode = gezamenlijkePeriode(pps.Zakelijk, pps.Prive);
   const toonRechtsvorm = needs.rechtsvorm;
   const toonHolding = needs.holding && rechtsvorm === "bv";
-  const klaar =
-    (sessionFiles.length === 0 || allTypedNow) &&
-    (!toonRechtsvorm || rechtsvorm != null) &&
-    (!toonHolding || heeftHolding != null);
+  const open = [
+    ...(sessionFiles.length === 0 || allTypedNow ? [] : [{ id: "rekeningen", label: "zakelijk of privé per rekening" }]),
+    ...(!toonRechtsvorm || rechtsvorm != null ? [] : [{ id: "rechtsvorm", label: "eenmanszaak of BV" }]),
+    ...(!toonHolding || heeftHolding != null ? [] : [{ id: "holding", label: "holding" }]),
+  ];
+  const klaar = open.length === 0;
   const naamO = typedNow.eigenNaamOndernemer ?? eigenNamen?.ondernemer ?? "";
   const naamP = typedNow.eigenNaamPartner ?? eigenNamen?.partner ?? "";
   const naamB = typedNow.eigenNaamBedrijf ?? eigenNamen?.bedrijf ?? "";
@@ -627,7 +646,7 @@ function Scherm31({
   return (
     <div className="space-y-4">
       {sessionFiles.length > 0 && (
-        <Sectie titel="Is dit een zakelijke rekening of een privérekening?" uitleg="Per rekening één keer kiezen. Het rekeningnummer is uit het bestand gehaald; klopt het niet, pas het dan aan.">
+        <Sectie vraag="rekeningen" titel="Is dit een zakelijke rekening of een privérekening?" uitleg="Per rekening één keer kiezen. Het rekeningnummer is uit het bestand gehaald; klopt het niet, pas het dan aan.">
           {groepeerPerRekening(sessionFiles, ownAccountByFile).map((g) => (
             <RekeningGroep key={g.key} g={g} typedNow={typedNow} zet={zet} onAccountTypeChoose={onAccountTypeChoose}
               fileContinuity={fileContinuity} bestandInfo={bestandInfo} onRekeningWijzig={onRekeningWijzig} />
@@ -717,7 +736,7 @@ function Scherm31({
       )}
 
       {toonRechtsvorm && (
-        <Sectie titel="Eenmanszaak/zzp of BV?" uitleg="Bepaalt de berekening: IB en Zvw (eenmanszaak) of Vpb (BV). Later aanpasbaar.">
+        <Sectie vraag="rechtsvorm" titel="Eenmanszaak/zzp of BV?" uitleg="Bepaalt de berekening: IB en Zvw (eenmanszaak) of Vpb (BV). Later aanpasbaar.">
           <div className="flex gap-2">
             <button
               type="button"
@@ -745,7 +764,7 @@ function Scherm31({
             </button>
           </div>
           {toonHolding && (
-            <div className="pt-2 space-y-1.5">
+            <div data-vraag="holding" className="pt-2 space-y-1.5 rounded-lg">
               <p className="text-xs text-slate-600">Staat er een holding boven deze BV?</p>
               <div className="flex gap-2">
                 <button type="button" onClick={() => setHeeftHolding(true)} className={`${KNOP} ${heeftHolding === true ? KNOP_AAN : KNOP_UIT}`}>Ja, holding + werkmaatschappij</button>
@@ -758,8 +777,9 @@ function Scherm31({
 
       <button
         type="button"
-        disabled={!klaar}
+        aria-disabled={!klaar}
         onClick={() => {
+          if (!klaar) { naarOpenVraag(open); return; }
           if (needs.naam || (needs.branche && branche) || (toonVanPrive && typeof vanPrive === "boolean")) {
             const basis = needs.naam ? { ...(eigenNamen || {}), ondernemer: naamO.trim() || null, partner: naamP.trim() || null, bedrijf: naamB.trim() || null } : { ...(eigenNamen || {}) };
             const metBranche = branche ? { ...basis, branche } : basis;
@@ -767,10 +787,11 @@ function Scherm31({
           }
           goNext();
         }}
-        className={PRIMAIR}
+        className={klaar ? PRIMAIR : `${PRIMAIR.replace("hover:bg-teal-800", "")} opacity-40`}
       >
         Doorgaan
       </button>
+      <NogOpen open={open} />
     </div>
   );
 }
@@ -957,15 +978,15 @@ function Scherm34({
   const toonLeaseAuto = needs.lease && !geenZaakAuto;
   const toonAuto = needs.auto;
   const leaseAutoJa = t.leaseAutoJa ?? null;
-  const klaar =
-    (!toonAuto || (autoKeuze != null && (autoKeuze !== "zaak" || t.autoSoort))) &&
-    (!toonLeaseAuto || leaseAutoJa != null) &&
-    (!toonLeaseAuto || !leaseAutoJa || contractenVan(t.leaseLijst || [], t.leaseContracten ?? null) !== null) &&
-    (!needs.leaseOverig || t.leaseOverigJa != null) &&
-    (!needs.leaseOverig || !t.leaseOverigJa || contractenVan(t.leaseOverigLijst || [], t.leaseOverigContracten ?? null) !== null) &&
-    (!needs.lening || t.leningJa != null) &&
-    (!needs.voorraad || t.voorraadJa != null) &&
-    (!needs.activa || t.activaJa != null);
+  const open = [
+    ...(!toonAuto || (autoKeuze != null && (autoKeuze !== "zaak" || t.autoSoort)) ? [] : [{ id: "auto", label: "auto" }]),
+    ...((!toonLeaseAuto || leaseAutoJa != null) && (!toonLeaseAuto || !leaseAutoJa || contractenVan(t.leaseLijst || [], t.leaseContracten ?? null) !== null) ? [] : [{ id: "leaseauto", label: "leaseauto" }]),
+    ...((!needs.leaseOverig || t.leaseOverigJa != null) && (!needs.leaseOverig || !t.leaseOverigJa || contractenVan(t.leaseOverigLijst || [], t.leaseOverigContracten ?? null) !== null) ? [] : [{ id: "leaseoverig", label: "andere lease" }]),
+    ...(!needs.lening || t.leningJa != null ? [] : [{ id: "lening", label: "lening" }]),
+    ...(!needs.voorraad || t.voorraadJa != null ? [] : [{ id: "voorraad", label: "voorraad" }]),
+    ...(!needs.activa || t.activaJa != null ? [] : [{ id: "activa", label: "bedrijfsmiddelen" }]),
+  ];
+  const klaar = open.length === 0;
   const alleNee = () => {
     const patch = {};
     if (toonLeaseAuto) { patch.leaseAutoJa = false; patch.leaseLijst = []; patch.leaseContracten = null; }
@@ -979,7 +1000,7 @@ function Scherm34({
   return (
     <div className="space-y-4">
       {toonAuto && (
-        <Sectie titel="Heeft de zaak een auto?" uitleg="Bepaalt welk fiscaal model voor autokosten geldt: bijtelling bij een auto op de zaak, kilometervergoeding bij een privéauto. Per jaar nog te corrigeren in Persoonlijke aannames.">
+        <Sectie vraag="auto" titel="Heeft de zaak een auto?" uitleg="Bepaalt welk fiscaal model voor autokosten geldt: bijtelling bij een auto op de zaak, kilometervergoeding bij een privéauto. Per jaar nog te corrigeren in Persoonlijke aannames.">
           <div className="flex flex-wrap gap-2">
             {[
               { key: "geen", label: "Nee" },
@@ -1032,7 +1053,7 @@ function Scherm34({
       )}
 
       {toonLeaseAuto && (
-        <Sectie
+        <Sectie vraag="leaseauto"
           titel="Is er een leaseauto (financieel) in dit bedrijf?"
           uitleg={t.autoSoort === "financial" ? "De auto is financiële lease — vul de leasemaatschappij in. Meerdere auto's of contracten? Voeg de namen toe zoals ze in de bank staan; daarna volgt welke bij hetzelfde contract horen." : "Meerdere auto's of contracten (ook bij dezelfde maatschappij)? Voeg de naam voor elk contract toe."}
         >
@@ -1047,7 +1068,7 @@ function Scherm34({
       )}
 
       {needs.leaseOverig && (
-        <Sectie titel="Zijn er machines of andere bedrijfsmiddelen (geen auto) in lease?" uitleg="Zelfde vraag als bij de auto: operationele lease (hele termijn aftrekbaar, verder niets nodig) of financiële lease (rente aftrekbaar, object wordt afgeschreven)?">
+        <Sectie vraag="leaseoverig" titel="Zijn er machines of andere bedrijfsmiddelen (geen auto) in lease?" uitleg="Zelfde vraag als bij de auto: operationele lease (hele termijn aftrekbaar, verder niets nodig) of financiële lease (rente aftrekbaar, object wordt afgeschreven)?">
           <div className="flex flex-wrap gap-2">
             {[
               { key: "geen", label: "Nee" },
@@ -1080,7 +1101,7 @@ function Scherm34({
       )}
 
       {needs.lening && (
-        <Sectie titel="Is er een zakelijke lening (bank, Qredits, familie, etc.)?" uitleg="Meerdere? Voeg ze allemaal toe.">
+        <Sectie vraag="lening" titel="Is er een zakelijke lening (bank, Qredits, familie, etc.)?" uitleg="Meerdere? Voeg ze allemaal toe.">
           <JaNee value={t.leningJa ?? null} onChange={(v) => zet({ leningJa: v, leningLijst: v ? jaMetSuggesties(t.leningLijst, suggesties.lening) : [] })}>
             <NaamLijst lijst={t.leningLijst || []} onChange={(l) => zet({ leningLijst: l })} placeholder="Bij wie is de lening (bijv. Qredits)" suggesties={suggesties.lening || []} />
           </JaNee>
@@ -1088,13 +1109,13 @@ function Scherm34({
       )}
 
       {needs.voorraad && (
-        <Sectie titel="Is er voorraad (goederen ingekocht om door te verkopen)?" uitleg="Alleen een signaal; er wordt nog niets automatisch berekend.">
+        <Sectie vraag="voorraad" titel="Is er voorraad (goederen ingekocht om door te verkopen)?" uitleg="Alleen een signaal; er wordt nog niets automatisch berekend.">
           <JaNee value={t.voorraadJa ?? null} onChange={(v) => zet({ voorraadJa: v })} />
         </Sectie>
       )}
 
       {needs.activa && (
-        <Sectie titel="Zijn er machines, gereedschap of inventaris gekocht voor de zaak?" uitleg={`Dat zijn bedrijfsmiddelen die over meerdere jaren worden afgeschreven.${activaAantalBank > 0 ? ` In de bankbestanden staan al ${activaAantalBank} aankoop${activaAantalBank === 1 ? "" : "en"} als apparatuur/machines — die hoeven hier niet nogmaals.` : ""} Noem hier alleen wat niet (of nog niet) via de bank is gelopen; bedragen volgen later bij Bedrijfsmiddelen.`}>
+        <Sectie vraag="activa" titel="Zijn er machines, gereedschap of inventaris gekocht voor de zaak?" uitleg={`Dat zijn bedrijfsmiddelen die over meerdere jaren worden afgeschreven.${activaAantalBank > 0 ? ` In de bankbestanden staan al ${activaAantalBank} aankoop${activaAantalBank === 1 ? "" : "en"} als apparatuur/machines — die hoeven hier niet nogmaals.` : ""} Noem hier alleen wat niet (of nog niet) via de bank is gelopen; bedragen volgen later bij Bedrijfsmiddelen.`}>
           <JaNee value={t.activaJa ?? null} onChange={(v) => zet({ activaJa: v, activaLijst: v ? t.activaLijst || [] : [] })}>
             <NaamLijst lijst={t.activaLijst || []} onChange={(l) => zet({ activaLijst: l })} placeholder="Bijv. CNC-machine, laptop, bedrijfsbus" dubbelToegestaan />
           </JaNee>
@@ -1104,8 +1125,9 @@ function Scherm34({
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
-          disabled={!klaar}
+          aria-disabled={!klaar}
           onClick={() => {
+            if (!klaar) { naarOpenVraag(open); return; }
             if (toonAuto) {
               const status = autoKeuze === "geen" ? null : autoKeuze;
               const soort = autoKeuze === "zaak" ? t.autoSoort || null : null;
@@ -1129,10 +1151,11 @@ function Scherm34({
             if (needs.activa) onActivaBeantwoord?.(t.activaJa ? t.activaLijst || [] : []);
             goNext();
           }}
-          className={PRIMAIR}
+          className={klaar ? PRIMAIR : `${PRIMAIR.replace("hover:bg-teal-800", "")} opacity-40`}
         >
           Doorgaan
         </button>
+        <NogOpen open={open} />
         <button type="button" onClick={alleNee} className="text-xs text-slate-500 underline hover:text-slate-700">Alles nee</button>
       </div>
     </div>
@@ -1168,11 +1191,13 @@ function Scherm35({
   const urenPerJaar = t.urenPerJaar || {};
   const verlegd = btwVerlegd; // true/false/null
   const tariefKlaar = verlegd !== false || (tarieven.length > 0 && (tarieven.length === 1 || t.btwStandaard));
-  const klaar =
-    (!needs.aov || t.aovJa != null) &&
-    (!toonKor || (kor !== null && kor !== undefined)) &&
-    (!toonVerlegd || ((verlegd !== null && verlegd !== undefined && tariefKlaar))) &&
-    (!toonUren || (urenModus != null && (urenModus !== "perjaar" || years.every((y) => urenPerJaar[y]))));
+  const open = [
+    ...(!needs.aov || t.aovJa != null ? [] : [{ id: "aov", label: "AOV" }]),
+    ...(!toonKor || (kor !== null && kor !== undefined) ? [] : [{ id: "kor", label: "KOR" }]),
+    ...(!toonVerlegd || (verlegd !== null && verlegd !== undefined && tariefKlaar) ? [] : [{ id: "verlegd", label: "btw-verlegd en tarief" }]),
+    ...(!toonUren || (urenModus != null && (urenModus !== "perjaar" || years.every((y) => urenPerJaar[y]))) ? [] : [{ id: "uren", label: "urencriterium" }]),
+  ];
+  const klaar = open.length === 0;
   const alleNee = () => {
     if (needs.aov) zet({ aovJa: false, aovNaam: "" });
     if (toonKor) setKorRegeling(false);
@@ -1186,7 +1211,7 @@ function Scherm35({
   return (
     <div className="space-y-4">
       {needs.aov && (
-        <Sectie titel="Is er een AOV (arbeidsongeschiktheidsverzekering)?">
+        <Sectie vraag="aov" titel="Is er een AOV (arbeidsongeschiktheidsverzekering)?">
           <JaNee
             value={t.aovJa ?? null}
             onChange={(v) => zet({ aovJa: v, aovNaam: v ? t.aovNaam || aovSug[0]?.naam || "" : "" })}
@@ -1206,14 +1231,14 @@ function Scherm35({
       )}
 
       {toonKor && (
-        <Sectie titel="Kleineondernemersregeling (KOR)?" uitleg="Bij KOR wordt geen BTW berekend en is er geen BTW-aangifteplicht.">
+        <Sectie vraag="kor" titel="Kleineondernemersregeling (KOR)?" uitleg="Bij KOR wordt geen BTW berekend en is er geen BTW-aangifteplicht.">
           <JaNee value={kor ?? null} onChange={(v) => setKorRegeling(v)} opties={[{ k: true, l: "Ja, KOR" }, { k: false, l: "Nee" }]} />
           {kor === true && setKorPeriode && <KorPeriodeVraag korPeriode={korPeriode} setKorPeriode={setKorPeriode} jaren={years} />}
         </Sectie>
       )}
 
       {toonVerlegd && (
-        <Sectie titel="BTW-verlegd (bijv. onderaannemer in de bouw)?" uitleg="Standaardinstelling. Kies de situatie die het vaakst voorkomt; per klant later aan te passen bij &quot;Zakelijke tegenpartijen (inkomsten)&quot;.">
+        <Sectie vraag="verlegd" titel="BTW-verlegd (bijv. onderaannemer in de bouw)?" uitleg="Standaardinstelling. Kies de situatie die het vaakst voorkomt; per klant later aan te passen bij &quot;Zakelijke tegenpartijen (inkomsten)&quot;.">
           <JaNee value={verlegd ?? null} onChange={(v) => setBtwVerlegd(v)} />
           {verlegd === false && (
             <div className="pt-1 space-y-1.5">
@@ -1244,7 +1269,7 @@ function Scherm35({
       )}
 
       {toonUren && (
-        <Sectie
+        <Sectie vraag="uren"
           titel="Is voldaan aan het urencriterium voor de zelfstandigenaftrek?"
           uitleg="Minimaal 1.225 uur per jaar (en meer dan de helft van de werktijd, behalve bij starters). Niet zeker? Kies Onbekend: dan toont de app beide scenario's naast elkaar."
         >
@@ -1276,8 +1301,9 @@ function Scherm35({
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
-          disabled={!klaar}
+          aria-disabled={!klaar}
           onClick={() => {
+            if (!klaar) { naarOpenVraag(open); return; }
             if (needs.aov) setVerwachteAOV(t.aovJa ? { status: "ja", naam: (t.aovNaam || "").trim() || null } : { status: "nee" });
             if (toonVerlegd && kor !== true && verlegd === false && onSetIncomeBtwRateChoice) {
               onSetIncomeBtwRateChoice(tarieven, tarieven.length === 1 ? tarieven[0] : t.btwStandaard);
@@ -1290,10 +1316,11 @@ function Scherm35({
             }
             goNext();
           }}
-          className={PRIMAIR}
+          className={klaar ? PRIMAIR : `${PRIMAIR.replace("hover:bg-teal-800", "")} opacity-40`}
         >
           Doorgaan
         </button>
+        <NogOpen open={open} />
         <button type="button" onClick={alleNee} className="text-xs text-slate-500 underline hover:text-slate-700">Alles nee (AOV, KOR, BTW-verlegd)</button>
       </div>
     </div>
@@ -1328,14 +1355,18 @@ function Scherm36({
   const werkWoning = typedNow.werkWoning || null; // "nee" | "zelfstandig" | "niet_zelfstandig"
   // "Doorgaan" werkt pas als alle vragen op dit scherm beantwoord zijn (de BTW-kwartalen tellen niet mee: die zijn niet nodig voor de berekening).
   const overigBeantwoord = overigNee || (overigJa && Object.values(overigBedragen).some((v) => Number(v) > 0));
-  const klaar =
-    (!toonStarters || (starterEerder === false || (starterEerder && starterEerdereJaren.length > 0)) && (starterNee || starterJaren.length > 0 || starterGeenRuimte)) &&
-    (!toonOverig || overigBeantwoord) &&
-    (!toonWerkruimte || ((werkPand || werkPandNee) && werkWoning !== null));
+  const open = [
+    ...(!toonWerkruimte || werkPand || werkPandNee ? [] : [{ id: "pand", label: "zakelijk pand" }]),
+    ...(!toonWerkruimte || werkWoning !== null ? [] : [{ id: "woning", label: "werkruimte thuis" }]),
+    ...(!toonStarters || starterEerder === false || (starterEerder && starterEerdereJaren.length > 0) ? [] : [{ id: "startersEerder", label: "startersaftrek eerder gebruikt" }]),
+    ...(!toonStarters || !(starterEerder === false || (starterEerder && starterEerdereJaren.length > 0)) || starterNee || starterJaren.length > 0 || starterGeenRuimte ? [] : [{ id: "starters", label: "startersaftrek" }]),
+    ...(!toonOverig || overigBeantwoord ? [] : [{ id: "overig", label: "ander inkomen" }]),
+  ];
+  const klaar = open.length === 0;
   return (
     <div className="space-y-4">
       {toonWerkruimte && (
-        <Sectie
+        <Sectie vraag="pand"
           titel="Wordt er een zakelijk pand of bedrijfsruimte gehuurd?"
           uitleg="Bijvoorbeeld een kantoor, winkel, loods of schuur. Huur, energie en gemeentelijke kosten daarvan zijn zakelijke kosten, ook als ze (deels) vanaf de privérekening zijn betaald."
         >
@@ -1347,7 +1378,7 @@ function Scherm36({
       )}
 
       {toonWerkruimte && (
-        <Sectie
+        <Sectie vraag="woning"
           titel="Is er een werkruimte in de eigen woning (thuiskantoor)?"
           uitleg="Alleen een zelfstandige werkruimte (eigen ingang en voorzieningen, niet via de woonruimte bereikbaar, en aan de extra voorwaarden voldaan) maakt het zakelijke deel van huur, energie en gemeentelijke kosten aftrekbaar. Voor een kamer of hoek in de woning is dat niet zo. Controleer de voorwaarden zelf; later per jaar en per rekening aan te passen."
         >
@@ -1360,7 +1391,7 @@ function Scherm36({
       )}
 
       {toonStarters && (
-        <Sectie
+        <Sectie vraag="startersEerder"
           titel={`Is de startersaftrek al eerder gebruikt, vóór ${eersteJaar}?`}
           uitleg="De startersaftrek mag maximaal 3 keer, in de eerste 5 jaar van de onderneming, en alleen als aan het urencriterium is voldaan. Of en wanneer hij al is gebruikt, staat in de eerdere aangiftes inkomstenbelasting."
         >
@@ -1390,7 +1421,7 @@ function Scherm36({
       )}
 
       {toonStarters && (starterEerder === false || starterEerdereJaren.length > 0) && (
-        <Sectie
+        <Sectie vraag="starters"
           titel={years.length === 1 ? `Wordt de startersaftrek over ${years[0]} gebruikt?` : "Voor welke jaren in dit dossier wordt de startersaftrek gebruikt?"}
           uitleg={starterEerdereJaren.length
             ? `Al gebruikt in ${[...starterEerdereJaren].sort().join(", ")}; nog ${Math.max(0, STARTERS_MAX - starterEerdereJaren.length)} keer mogelijk, uiterlijk tot en met ${Math.min(...starterEerdereJaren) + 4}.`
@@ -1429,7 +1460,7 @@ function Scherm36({
       )}
 
       {toonOverig && (
-        <Sectie
+        <Sectie vraag="overig"
           titel="Was er naast het bedrijf nog een andere bron van inkomsten, en in welke jaren?"
           uitleg="Bijvoorbeeld loon uit een baan of een uitkering. Dit bepaalt in welke belastingschijf de winst valt en hoeveel heffingskorting daarover geldt. Vul per jaar het bruto jaarbedrag ongeveer in; leeg = geen ander inkomen."
         >
@@ -1487,8 +1518,9 @@ function Scherm36({
 
       <button
         type="button"
-        disabled={!klaar}
+        aria-disabled={!klaar}
         onClick={() => {
+          if (!klaar) { naarOpenVraag(open); return; }
           if (toonWerkruimte) onSeedWerkruimteStatus?.(years, { pand: werkPand, woning: werkWoning });
           if (toonStarters) onSeedStartersaftrekStatus(years, starterJaren, starterEerdereJaren);
           // release21V3 — ook "Nee" vastleggen (0 per jaar): een lege lijst gold als "nooit beantwoord",
@@ -1496,10 +1528,11 @@ function Scherm36({
           if (toonOverig && (overigJa || overigNee)) onSetOverigInkomenBox1(Object.fromEntries(years.map((y) => [y, overigJa ? Number(overigBedragen[y]) || 0 : 0])));
           goNext();
         }}
-        className={PRIMAIR}
+        className={klaar ? PRIMAIR : `${PRIMAIR.replace("hover:bg-teal-800", "")} opacity-40`}
       >
         Doorgaan
       </button>
+      <NogOpen open={open} />
     </div>
   );
 }

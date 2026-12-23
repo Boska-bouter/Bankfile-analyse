@@ -17,7 +17,7 @@ const WAT_VERANDERT = {
 };
 
 function Voorbeeld() {
-  const blok = "rounded-lg border border-slate-200 bg-slate-50 p-2 text-[11px] text-slate-600";
+  const blok = "rounded-lg border border-slate-200 bg-slate-50 p-2 text-xs text-slate-600";
   return (
     <div className="mt-3 grid grid-cols-2 gap-2" aria-hidden="true">
       <div className={blok}>
@@ -27,7 +27,7 @@ function Voorbeeld() {
       </div>
       <div className={blok}>
         <p className="font-semibold text-slate-800">Uitgebreid</p>
-        <div className="mt-1 flex gap-1 text-[10px]">{["Overzicht", "Controleren", "Instellingen"].map((t) => <span key={t} className="rounded border border-slate-300 bg-white px-1">{t}</span>)}</div>
+        <div className="mt-1 flex gap-1 text-xs">{["Overzicht", "Controleren", "Instellingen"].map((t) => <span key={t} className="rounded border border-slate-300 bg-white px-1">{t}</span>)}</div>
         <p className="mt-1.5">Alle controles, instellingen en rapporten, ook meerdere jaren naast elkaar.</p>
       </div>
     </div>

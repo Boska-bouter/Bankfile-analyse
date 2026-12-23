@@ -32,7 +32,7 @@ function IcoonKnop({ onClick, label, Icon, teller = 0, stip = false }) {
       <button type="button" onClick={onClick} aria-label={label} onMouseEnter={toon} onMouseLeave={() => setTip(null)} onFocus={toon} onBlur={() => setTip(null)}
         className="relative rounded-lg p-2 text-slate-400 hover:text-white hover:bg-white/10">
         <Icon className="h-[18px] w-[18px]" />
-        {teller > 0 && <span className="absolute -right-0.5 -top-0.5 min-w-[16px] rounded-full bg-amber-400 px-1 text-center text-[10px] font-bold leading-4 text-slate-900">{teller}</span>}
+        {teller > 0 && <span className="absolute -right-0.5 -top-0.5 min-w-[16px] rounded-full bg-amber-400 px-1 text-center text-xs font-bold leading-4 text-slate-900">{teller}</span>}
         {teller === 0 && stip && <span className="absolute right-0.5 top-0.5 h-2.5 w-2.5 rounded-full bg-amber-400" />}
       </button>
       {tip && (
@@ -59,7 +59,7 @@ function TabItem({ tabKey, active, badge, onClick }) {
       <Icon className="h-4 w-4 shrink-0" style={{ color: active ? "rgb(var(--soort-300))" : "#8992B4" }} />
       <span className={`sb-label text-[13px] flex-grow ${active ? "font-bold text-white" : "font-medium text-slate-400"}`}>{TAB_LABELS[tabKey]}</span>
       {!!badge && (
-        <span className="sb-badge text-[11px] font-bold rounded-full px-1.5 py-0.5 bg-amber-400 text-amber-950 shrink-0" title="Open punten">{badge}</span>
+        <span className="sb-badge text-xs font-bold rounded-full px-1.5 py-0.5 bg-amber-400 text-amber-950 shrink-0" title="Open punten">{badge}</span>
       )}
     </button>
   );
@@ -68,6 +68,7 @@ function TabItem({ tabKey, active, badge, onClick }) {
 export default function AppSidebar({
   orgName = `© ${new Date().getFullYear()} Paul Gerits — alle rechten voorbehouden`,
   rekeninghouderNaam,
+  soortGekozen = true, // V3R7 — false zolang er nog geen soort dossier is gekozen
   dossierSoortNaam = null, // beide-V1R2 — "Zakelijk dossier" / "Privé dossier" (alleen getoond als dat iets zegt)
   onEditRekeninghouder,
   onEenvoudig,
@@ -155,7 +156,7 @@ export default function AppSidebar({
         <div className="sb-label flex flex-col min-w-0 flex-grow">
           <span className="text-[13px] font-bold text-white whitespace-nowrap tracking-tight">Bankafschriften<span className="text-[#5eead4]">Tool</span></span>
           {/* release22V1 — copyright en release staan nu onderaan de zijbalk (rustiger kop) */}
-          <span className="text-[11px] text-slate-400 leading-snug">Inzicht in geldstromen</span>
+          <span className="text-xs text-slate-400 leading-snug">Inzicht in geldstromen</span>
         </div>
       </div>
       {/* nieuw-V4R8 — uitloggen bovenin naast inklappen; ingeklapt staat hij eronder, dus altijd zichtbaar. */}
@@ -163,13 +164,13 @@ export default function AppSidebar({
         {onUitloggen && ingelogdAls ? <IcoonKnop onClick={onUitloggen} label={`Uitloggen (${ingelogdAls})`} Icon={LogOut} /> : <span />}
         <button type="button" onClick={toggle} title={collapsed ? "Zijbalk uitklappen" : "Zijbalk inklappen"} aria-label={collapsed ? "Zijbalk uitklappen" : "Zijbalk inklappen"}
           className="sb-btn flex items-center gap-2 rounded-lg px-2 py-1 text-slate-500 hover:text-slate-200 hover:bg-white/5">
-          {collapsed ? <ChevronsRight className="h-4 w-4" /> : <><span className="sb-label text-[11px]">Inklappen</span><ChevronsLeft className="h-4 w-4" /></>}
+          {collapsed ? <ChevronsRight className="h-4 w-4" /> : <><span className="sb-label text-xs">Inklappen</span><ChevronsLeft className="h-4 w-4" /></>}
         </button>
       </div>
 
       {/* Rekeninghouder — v270: groter gemaakt op verzoek, was nauwelijks leesbaar. */}
       <div className="sb-label px-1.5 pb-4 pt-2 mb-4 border-b border-white/10 text-[13px]">
-        {dossierSoortNaam && <span className="mb-2 inline-block rounded-full bg-teal-600 px-2 py-0.5 text-[11px] font-semibold text-white">{dossierSoortNaam}</span>}
+        {dossierSoortNaam && <span className="mb-2 inline-block rounded-full bg-teal-600 px-2 py-0.5 text-xs font-semibold text-white">{dossierSoortNaam}</span>}
         {rekeninghouderNaam ? (
           <div className="flex flex-col gap-0.5">
             <span className="text-slate-400 text-xs">Rekeninghouder</span>
@@ -178,7 +179,7 @@ export default function AppSidebar({
               wijzigen
             </button>
           </div>
-        ) : (
+        ) : !soortGekozen ? null : (
           <button onClick={onEditRekeninghouder} className="text-slate-300 underline decoration-dotted font-semibold">
             + Rekeninghouder invullen
           </button>
@@ -189,9 +190,9 @@ export default function AppSidebar({
       {onEenvoudig && (
         <div className="px-1.5 pb-2.5 mb-2.5 border-b border-white/10">
           {collapsed ? (
-            <button type="button" onClick={onEenvoudig} title="Naar Eenvoudig" style={{ minHeight: 0 }} className="w-full rounded-lg border border-slate-600 px-1 py-0.5 text-[10px] font-semibold text-slate-200 hover:bg-white/5">Eenv.</button>
+            <button type="button" onClick={onEenvoudig} title="Naar Eenvoudig" style={{ minHeight: 0 }} className="w-full rounded-lg border border-slate-600 px-1 py-0.5 text-xs font-semibold text-slate-200 hover:bg-white/5">Eenv.</button>
           ) : (
-            <div className="flex rounded-full bg-white/10 p-0.5 text-[11px] leading-tight">
+            <div className="flex rounded-full bg-white/10 p-0.5 text-xs leading-tight">
               <button type="button" onClick={onEenvoudig} style={{ minHeight: 0 }} className="flex-1 rounded-full px-2 py-0.5 text-slate-300 hover:text-white">Eenvoudig</button>
               <span className="flex-1 rounded-full bg-white px-2 py-0.5 text-center font-bold text-slate-900">Uitgebreid</span>
             </div>
@@ -202,7 +203,7 @@ export default function AppSidebar({
       {/* Tabs */}
       {tabsVisible && (
         <div className="flex flex-col gap-1">
-          <span className="sb-label text-[11px] font-bold tracking-wider text-slate-500 uppercase px-0.5 pb-0.5">Navigatie</span>
+          <span className="sb-label text-xs font-bold tracking-wider text-slate-500 uppercase px-0.5 pb-0.5">Navigatie</span>
           <TabItem tabKey="overzicht" active={activeTab === "overzicht"} onClick={() => onSelectTab("overzicht")} />
           <TabItem tabKey="controleren" active={activeTab === "controleren"} badge={controlerenBadge} onClick={() => onSelectTab("controleren")} />
           <TabItem tabKey="instellingen" active={activeTab === "instellingen"} badge={instellingenBadge} onClick={() => onSelectTab("instellingen")} />
@@ -215,7 +216,7 @@ export default function AppSidebar({
           nu "Bankbestand toevoegen" (het voegt toe aan het dossier, het vervangt niets) en "Wis alles"
           is "Nieuw dossier" (met keuzevenster, zie clearAllData in App.jsx). */}
       <div className="flex flex-col gap-2 pt-3.5 mt-3.5 border-t border-white/10">
-        <span className="sb-label text-[11px] font-bold tracking-wider text-slate-500 uppercase px-0.5 pb-0.5">Dossier</span>
+        <span className="sb-label text-xs font-bold tracking-wider text-slate-500 uppercase px-0.5 pb-0.5">Dossier</span>
 
         {canClearAll && (
           <button onClick={onClearAll} title="Nieuw dossier starten (sluit het huidige dossier)" className="sb-btn flex items-center gap-2 rounded-xl px-3 py-2 border border-slate-600 hover:bg-white/5">
@@ -278,7 +279,7 @@ export default function AppSidebar({
           <Upload className="h-3.5 w-3.5 text-white shrink-0" />
           <div className="sb-label flex flex-col leading-tight">
             <span className="text-xs font-bold text-white">{canSaveProject ? "Extra bankbestand toevoegen" : "Bankbestand toevoegen"}</span>
-            <span className="text-[9.5px] text-teal-100">CSV/XLS, MT940, CAMT.053</span>
+            <span className="text-xs text-teal-100">CSV/XLS, MT940, CAMT.053</span>
           </div>
         </button>
         )}
@@ -288,7 +289,7 @@ export default function AppSidebar({
           (nu verwijderde) Aangifte-statusblok — zelfde handlers als voorheen. */}
       {showActies && (
         <div className="flex flex-col gap-2 pt-3.5 mt-3.5 border-t border-white/10">
-          <span className="sb-label text-[11px] font-bold tracking-wider text-slate-500 uppercase px-0.5 pb-0.5">Acties</span>
+          <span className="sb-label text-xs font-bold tracking-wider text-slate-500 uppercase px-0.5 pb-0.5">Acties</span>
 
           {onOpenAangifteberekening && (
             <button onClick={onOpenAangifteberekening} title="Indicatieve aangifteberekening" className="sb-btn flex items-center gap-2 bg-[#1E2A4A] border border-[#2C3A61] hover:bg-[#25335A] rounded-xl px-3 py-2 text-left">
@@ -315,7 +316,7 @@ export default function AppSidebar({
           <Upload className="h-3.5 w-3.5 text-white shrink-0" />
           <div className="sb-label flex flex-col leading-tight">
             <span className="text-xs font-bold text-white">Extra bankbestand toevoegen</span>
-            <span className="text-[9.5px] text-teal-100">CSV/XLS, MT940, CAMT.053</span>
+            <span className="text-xs text-teal-100">CSV/XLS, MT940, CAMT.053</span>
           </div>
         </button>
           )}
@@ -364,7 +365,7 @@ export default function AppSidebar({
             : "Nog geen dossierbestand opgeslagen";
           return (
             <div
-              className={`flex items-start gap-1.5 text-[11px] ${dirty ? "text-amber-300" : "text-slate-500"}`}
+              className={`flex items-start gap-1.5 text-xs ${dirty ? "text-amber-300" : "text-slate-500"}`}
               title="Dossierbestand = het exportbestand (Dossier opslaan). Dit staat los van de automatische browseropslag hieronder."
             >
               {dirty ? <AlertCircle className="h-3 w-3 mt-0.5 shrink-0" /> : <FileSpreadsheet className="h-3 w-3 mt-0.5 shrink-0" />}
@@ -374,13 +375,13 @@ export default function AppSidebar({
         })()}
         {lastActionSnapshot && undoIngeklapt && (
           <button type="button" onClick={onUndoLastAction} title={`Laatste actie: ${lastActionSnapshot.label}`}
-            className="sb-label flex items-start gap-1.5 text-left text-[11px] text-slate-400 hover:text-slate-200">
+            className="sb-label flex items-start gap-1.5 text-left text-xs text-slate-400 hover:text-slate-200">
             <span aria-hidden="true">↶</span>
             <span className="underline decoration-dotted">Ongedaan maken: {lastActionSnapshot.label}</span>
           </button>
         )}
         {saveState && (
-          <div className="sb-label flex items-start gap-1.5 text-[11px] text-slate-500 leading-snug" title="Automatisch opgeslagen op dit apparaat (in de browser) — dat is geen dossierbestand. Gebruik 'Dossier opslaan' voor een bestand.">
+          <div className="sb-label flex items-start gap-1.5 text-xs text-slate-500 leading-snug" title="Automatisch opgeslagen op dit apparaat (in de browser) — dat is geen dossierbestand. Gebruik 'Dossier opslaan' voor een bestand.">
             {saveState === "saving" && (
               <>
                 <Loader2 className="h-3 w-3 animate-spin" /> Opslaan op dit apparaat…
@@ -412,19 +413,19 @@ export default function AppSidebar({
           {/* beide-V1R0 — abonnementen bekijken en er een aanvragen (bijv. privé naast zakelijk) */}
           {onAbonnementen && <IcoonKnop onClick={onAbonnementen} label="Abonnementen (zakelijk en privé)" Icon={CreditCard} />}
         </div>
-        <div className="flex items-center gap-2 text-[11px] text-slate-500" title={PRIVACY_TITEL}>
+        <div className="flex items-center gap-2 text-xs text-slate-500" title={PRIVACY_TITEL}>
           <span className="w-[7px] h-[7px] rounded-full bg-emerald-400 shrink-0" />
           <span className="sb-label">{PRIVACY_LABEL}</span>
         </div>
-        {ingelogdAls && <p className="sb-label text-[11px] leading-snug text-slate-400 break-all">Ingelogd als {ingelogdAls}</p>}
+        {ingelogdAls && <p className="sb-label text-xs leading-snug text-slate-400 break-all">Ingelogd als {ingelogdAls}</p>}
         {/* beide-V2R6 / V7R5 — welk abonnement je hebt; klikken opent de abonnementenpagina */}
         {abonnement?.length > 0 && (
-          <div className="sb-label text-[11px] leading-snug text-slate-400">
+          <div className="sb-label text-xs leading-snug text-slate-400">
             <span>Abonnement: </span>{abonnement.join(" · ")}
             {onAbonnementen && <> · <button type="button" onClick={onAbonnementen} style={{ minHeight: 0 }} className="underline hover:text-white">bekijken of wijzigen</button></>}
           </div>
         )}
-        <p className="sb-label text-[11px] leading-snug text-slate-400" title={`Versie van de app: ${APP_RELEASE}`}>{orgName} · {APP_RELEASE}</p>
+        <p className="sb-label text-xs leading-snug text-slate-400" title={`Versie van de app: ${APP_RELEASE}`}>{orgName} · {APP_RELEASE}</p>
       </div>
       {sbTip && (
         <span role="tooltip" className="pointer-events-none fixed z-[100] -translate-y-1/2 rounded-lg bg-slate-900 px-3 py-1.5 text-[13px] font-semibold text-white shadow-xl ring-1 ring-white/20"

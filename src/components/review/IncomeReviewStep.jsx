@@ -5,6 +5,7 @@ import SearchInput from "../shared/SearchInput.jsx";
 import ExpandableDescription from "../shared/ExpandableDescription.jsx";
 import BoekingenLijst from "../shared/BoekingenLijst.jsx";
 import RekeningLabels from "../shared/RekeningLabels.jsx";
+import { vraagBevestiging } from "../shared/bevestig.jsx"; // V3R6
 
 export default function IncomeReviewStep({ items, totalCount, doneCount, search, onSearch, onMark }) {
   const filtered = useMemo(() => {
@@ -38,13 +39,13 @@ export default function IncomeReviewStep({ items, totalCount, doneCount, search,
           {filtered.length > 1 && (
             <>
               <button
-                onClick={() => { if (window.confirm(`${filtered.length} inkomstenbron(nen)${search.trim() ? " (gefilterd)" : ""} allemaal als zakelijke klant markeren?`)) filtered.forEach((i) => onMark(i, "zakelijk")); }}
+                onClick={async () => { if (await vraagBevestiging({ titel: "Allemaal zakelijke klant?", tekst: `${filtered.length} inkomstenbron(nen)${search.trim() ? " (gefilterd)" : ""} allemaal als zakelijke klant markeren?`, bevestig: "Ja, allemaal zakelijk" })) filtered.forEach((i) => onMark(i, "zakelijk")); }}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-700 px-3 py-1.5 text-xs font-medium hover:bg-emerald-100"
               >
                 Alles zakelijk: ja ({filtered.length})
               </button>
               <button
-                onClick={() => { if (window.confirm(`${filtered.length} inkomstenbron(nen)${search.trim() ? " (gefilterd)" : ""} allemaal als NIET zakelijk markeren? Ze komen dan bij "Overig" te staan.`)) filtered.forEach((i) => onMark(i, "nee")); }}
+                onClick={async () => { if (await vraagBevestiging({ titel: "Allemaal niet zakelijk?", tekst: `${filtered.length} inkomstenbron(nen)${search.trim() ? " (gefilterd)" : ""} allemaal als niet zakelijk markeren? Ze komen dan bij "Overig" te staan.`, bevestig: "Ja, allemaal niet zakelijk" })) filtered.forEach((i) => onMark(i, "nee")); }}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 text-slate-600 px-3 py-1.5 text-xs font-medium hover:bg-slate-100"
               >
                 Alles zakelijk: nee ({filtered.length})

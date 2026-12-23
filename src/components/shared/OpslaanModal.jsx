@@ -8,7 +8,8 @@ import { KNOP_PRIMAIR_VET } from "../ui/stijl.js";
 // null (zonder), een nieuw wachtwoord, of BEHOUD (het huidige wachtwoord houden).
 export const BEHOUD = Object.freeze({ behoud: true });
 export default function OpslaanModal({ onOpslaan, onAnnuleer, heeftWachtwoord = false }) {
-  const [met, setMet] = useState(heeftWachtwoord);
+  // V3R6 — nieuw dossier: standaard "Met wachtwoord" (dossiers bevatten gegevens van cliënten).
+  const [met, setMet] = useState(true);
   const [zeker, setZeker] = useState(false);
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
@@ -51,13 +52,13 @@ export default function OpslaanModal({ onOpslaan, onAnnuleer, heeftWachtwoord = 
           <span className="text-sm"><strong>Zonder wachtwoord</strong><br /><span className="text-xs text-slate-500">Het wachtwoord gaat eraf. Iedereen met het bestand kan het openen.</span></span>
         </label>
         </>) : (<>
+        <label className={optie(met)}>
+          <input type="radio" name="pw" checked={met} onChange={() => setMet(true)} className="mt-1" />
+          <span className="text-sm"><strong>Met wachtwoord</strong> <span className="text-xs font-medium text-teal-700">(aanbevolen)</span><br /><span className="text-xs text-slate-500">Het bestand wordt versleuteld. Je krijgt een herstelcode; zonder wachtwoord én code is het bestand niet te openen.</span></span>
+        </label>
         <label className={optie(!met)}>
           <input type="radio" name="pw" checked={!met} onChange={() => setMet(false)} className="mt-1" />
           <span className="text-sm"><strong>Zonder wachtwoord</strong><br /><span className="text-xs text-slate-500">Iedereen met het bestand kan het openen.</span></span>
-        </label>
-        <label className={optie(met)}>
-          <input type="radio" name="pw" checked={met} onChange={() => setMet(true)} className="mt-1" />
-          <span className="text-sm"><strong>Met wachtwoord</strong><br /><span className="text-xs text-slate-500">Het bestand wordt versleuteld. Je krijgt een herstelcode; zonder wachtwoord én code is het bestand niet te openen.</span></span>
         </label>
         </>)}
         {met && !heeftWachtwoord && (

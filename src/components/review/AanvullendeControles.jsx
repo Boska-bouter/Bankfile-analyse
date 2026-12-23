@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { telAanvullend } from "../../calc/aanvullendTelling.js";
 import { ChevronDown, ChevronRight, Check, AlertCircle } from "lucide-react";
 import { MAANDEN } from "../../tax/controleSuggesties.js";
 import { eur } from "../../utils/amounts.js";
@@ -370,8 +371,7 @@ export default function AanvullendeControles({ data, onBevestig, onBevestigAlles
   const { dekking, terugkerend, sprongen } = data;
   const kostenIn = data.kostenIn || [];
   // 15V7: jaarverschillen (sprongen) zijn "inzicht" en tellen niet mee als punt om te bekijken.
-  const totaal = (dekking.aantalVerdacht > 0 ? 1 : 0) + terugkerend.length + kostenIn.length + (data.grooteTeruggaven || []).length
-    + (data.uitgavenAlsOmzet || []).length + (data.dubbeleBetalingen || []).length + (data.leaseSignalen || []).length + (data.btwSchuld ? 1 : 0) + (data.activaInclBtw || []).length + (data.buitenlandVerlegd || []).length + (data.korVerlegd || []).length + (data.korGrens || []).length + (data.kiaVragen || []).reduce((n, j) => n + j.open.length, 0);
+  const totaal = telAanvullend(data); // V3R7 — zelfde telling als kaart, menu en kop
   const gatenAlleen = !!data.gatenAlleen;
   const open = openOverride === null ? totaal > 0 : openOverride;
   const inzichtTekst = sprongen.length > 0 ? ` · inzicht: ${sprongen.length}` : "";

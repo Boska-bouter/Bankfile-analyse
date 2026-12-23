@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, X } from "lucide-react";
+import { toonMelding } from "../components/shared/bevestig.jsx"; // V3R6
 
 // release32V1 — waarschuwing voor het einde van de Cloudflare-inlogsessie. De Worker geeft op /api/sessie het
 // verlooptijdstip uit het Access-inlogbewijs terug (getest: gelijk aan de in Cloudflare ingestelde sessieduur).
@@ -76,7 +77,7 @@ export function useSessieWaarschuwing() {
       bezig = false;
       if (v && !weg) {
         setGeblokkeerd(true);
-        window.alert("Je inlogsessie is verlopen; daardoor kon dit niet worden geladen.\n\nKlik bovenaan op \"Sessie vernieuwen\" en probeer het daarna opnieuw. Je gegevens blijven bewaard.");
+        toonMelding("Je inlogsessie is verlopen; daardoor kon dit niet worden geladen.\nTik bovenaan op \"Sessie vernieuwen\" en probeer het daarna opnieuw. Je gegevens blijven bewaard.", "Sessie verlopen");
       }
     };
     document.addEventListener("visibilitychange", zichtbaar);

@@ -4,7 +4,7 @@ import CategorieSelect from "../shared/CategorieSelect.jsx";
 // nieuw-V9R8 — Boska 23-11: de signalen voor de balans per jaar in Controleren. Elk punt kan worden afgevinkt
 // ("Gezien, klopt"); een punt dat niet is afgevinkt telt als open punt. Verandert het bedrag, dan komt het terug.
 // lijst: [{ k, tekst (HTML, al ge-escaped), bevestigd }]
-export default function BalansCheck({ jaar, lijst = [], onBevestig, onHerroep, onBestandToevoegen, onOmzet, omzetRekeningen = [], onOmzetTerug, andereJaren = [], andereLijsten = {}, onWaarheen, onWaarheenKosten, waarheenAntwoorden = [], onWaarheenTerug, onStakingBoekwaarde }) {
+export default function BalansCheck({ jaar, lijst = [], onBevestig, onHerroep, onBestandToevoegen, onOmzet, omzetRekeningen = [], onOmzetTerug, andereJaren = [], andereLijsten = {}, onWaarheen, onWaarheenKosten, waarheenAntwoorden = [], onWaarheenTerug, onStakingBoekwaarde, onUitzoeken }) {
   const [keuze, setOpen] = useState(null);
   const [toonAfgevinkt, setToonAfgevinkt] = useState(false);
   if (!jaar) return null;
@@ -20,10 +20,18 @@ export default function BalansCheck({ jaar, lijst = [], onBevestig, onHerroep, o
   const groepen = {};
   for (const [m, j] of alleWaarheen) (groepen[m.k.split(":")[1]] ||= []).push({ m, j: Number(j), bedrag: Number(m.k.split(":")[3]) || 0 });
   const gegroepeerd = new Set(Object.entries(groepen).filter(([iban, g]) => g.length > 1 && !perJaar[iban]).flatMap(([, g]) => g.map((x) => `${x.j}|${x.m.k}`)));
-  const zichtbaar = (m, j) => !gegroepeerd.has(`${Number(j)}|${m.k}`);
-  const punt = (m, j) => m.k.startsWith("waarheen:") && onWaarheen ? <WaarheenPunt key={`${j}-${m.k}`} m={m} j={j} knop={knop} onWaarheen={onWaarheen} onWaarheenKosten={onWaarheenKosten} onBestandToevoegen={onBestandToevoegen} /> : (
+  // V3R7 — hetzelfde punt (zelfde sleutel) in meer jaren staat één keer, met de jaren erbij (mockup V3R7, punt 4).
+  const perSleutel = {};
+  for (const [m, j] of [...open_.map((m) => [m, String(jaar)]), ...Object.entries(andereLijsten).flatMap(([j, l]) => l.map((m) => [m, j]))]) {
+    if (m.k.startsWith("waarheen:") && onWaarheen) continue;
+    (perSleutel[`${m.k}\u0000${m.tekst}`] ||= { m, jaren: [] }).jaren.push(Number(j)); // alleen samen bij dezelfde tekst
+  }
+  const samen = Object.values(perSleutel).filter((x) => x.jaren.length > 1).map((x) => ({ ...x, jaren: [...new Set(x.jaren)].sort((a, b) => a - b) }));
+  const samenSet = new Set(samen.flatMap((x) => x.jaren.map((j) => `${j}|${x.m.k}`)));
+  const zichtbaar = (m, j) => !gegroepeerd.has(`${Number(j)}|${m.k}`) && !samenSet.has(`${Number(j)}|${m.k}`);
+  const punt = (m, j, jaren = null) => m.k.startsWith("waarheen:") && onWaarheen ? <WaarheenPunt key={`${j}-${m.k}`} m={m} j={j} knop={knop} onWaarheen={onWaarheen} onWaarheenKosten={onWaarheenKosten} onBestandToevoegen={onBestandToevoegen} /> : (
     <div key={`${j}-${m.k}`} className="rounded-lg border border-amber-200 bg-white p-3">
-      <p className="max-w-4xl text-sm text-slate-800" dangerouslySetInnerHTML={{ __html: m.tekst }} />
+      <p className="max-w-4xl text-sm text-slate-800">{jaren && <strong className="font-semibold">{jarenTekst(jaren)} · </strong>}<span dangerouslySetInnerHTML={{ __html: m.tekst }} /></p>
       <div className="mt-2 flex flex-wrap gap-2">
         {(m.k.startsWith("intern:") || m.k.startsWith("spaarsaldo:")) && onBestandToevoegen && (
           <button type="button" onClick={onBestandToevoegen} className={`${knop} border-teal-700 bg-teal-700 text-white hover:bg-teal-800`}>Bankbestand toevoegen</button>
@@ -31,7 +39,10 @@ export default function BalansCheck({ jaar, lijst = [], onBevestig, onHerroep, o
         {m.k.startsWith("stakingbw:") && onStakingBoekwaarde && (
           <button type="button" onClick={() => onStakingBoekwaarde(Number(m.k.split(":")[1]), Number(m.k.split(":")[3]))} className={`${knop} border-teal-700 bg-teal-700 text-white hover:bg-teal-800`}>Overnemen uit activa: € {Number(m.k.split(":")[3]).toLocaleString("nl-NL")}</button>
         )}
-        <button type="button" onClick={() => onBevestig?.(m.k, j)} className={`${knop} border-slate-300 bg-white text-slate-700 hover:bg-slate-50`}>{bevestigTekst(m.k)}</button>
+        <button type="button" onClick={() => (jaren || [j]).forEach((jj) => onBevestig?.(m.k, jj))} className={`${knop} border-slate-300 bg-white text-slate-700 hover:bg-slate-50`}>{bevestigTekst(m.k)}{jaren ? ` (${jarenTekst(jaren)})` : ""}</button>
+        {onUitzoeken && uitzoekTekst(m.k, j) && (
+          <button type="button" onClick={() => onUitzoeken(m.k, j)} className={`${knop} border-teal-700 bg-teal-50 text-teal-900 hover:bg-teal-100`}>{uitzoekTekst(m.k, j)}</button>
+        )}
         {m.k.startsWith("spaarsaldo:") && onOmzet && m.k.split(":")[1] !== "onbekend" && (
           <button type="button" onClick={() => onOmzet(m.k.split(":")[1])} className={`${knop} border-slate-300 bg-white text-slate-700 hover:bg-slate-50`}>Ja, omzet (geen bankbestand)</button>
         )}
@@ -49,6 +60,11 @@ export default function BalansCheck({ jaar, lijst = [], onBevestig, onHerroep, o
         <span className="flex-1" />
         {(lijst.length > 0 || nAnder > 0) && (open ? <ChevronDown className="h-4 w-4 text-slate-400" /> : <ChevronRight className="h-4 w-4 text-slate-400" />)}
       </button>
+      {open && samen.length > 0 && (
+        <div className="space-y-2 px-4 pb-3">
+          {samen.map((x) => punt(x.m, x.jaren.includes(Number(jaar)) ? Number(jaar) : x.jaren[0], x.jaren))}
+        </div>
+      )}
       {open && gegroepeerd.size > 0 && (
         <div className="space-y-2 px-4 pb-3">
           {Object.entries(groepen).filter(([iban, g]) => g.length > 1 && !perJaar[iban]).map(([iban, g]) => (
@@ -198,6 +214,15 @@ function WaarheenGroep({ iban, g, knop, onWaarheen, onWaarheenKosten, onBestandT
   );
 }
 
+const jarenTekst = (jaren) => jaren.length > 1 ? `${jaren.slice(0, -1).join(", ")} en ${jaren[jaren.length - 1]}` : String(jaren[0]);
+// V3R7 — tweede knop per punt: gaat naar de boekingen of de instelling die erbij hoort; sluit het punt niet af.
+const uitzoekTekst = (k, j) => k.startsWith("verschil:") ? `Uitzoeken: boekingen van ${j} per rekening`
+  : k.startsWith("btw:") ? "Btw-betalingen en kwartalen bekijken"
+  : k.startsWith("btwprive:") ? "Kwartaal op niet betaald zetten"
+  : k.startsWith("lease:") ? "Leasegegevens invullen"
+  : k.startsWith("lening:") ? "Leninggegevens invullen"
+  : k.startsWith("overig:") ? "Boekingen in Overig bekijken"
+  : null;
 const bevestigTekst = (k) => k.startsWith("spaarsaldo:") ? "Nee, geen omzet of kosten" : k === "geenprive" ? "Klopt, geen privérekening" : k.startsWith("verschil:") ? "Verschil is verklaard" : k.startsWith("btwprive:") ? "Klopt, privé betaald" : k.startsWith("stakingbw:") ? "Klopt, ook buiten de activalijst" : "Gezien, klopt";
 // "36.207", "36.207,50", "36207,5" en "36207.50" (punt met 1 of 2 cijfers aan het eind = decimaalteken).
 export function leesBedrag(t) {

@@ -1,3 +1,4 @@
+import { toonMelding } from "../components/shared/bevestig.jsx"; // V3R6
 // beide-V4R1 / V8R5 — één manier van downloaden voor alle rapporten (wens Boska 24-10): de gebruiker kiest PDF,
 // Excel of HTML. Het rapport is overal al een HTML-document; PDF en Excel worden daaruit gemaakt, in de browser.
 // - PDF: het rapport wordt in een onzichtbaar iframe opgemaakt en per pagina gefotografeerd (html2canvas) en in een
@@ -38,7 +39,7 @@ export async function downloadRapport({ soort = "html", html, naam, excel = null
     else if (soort === "excel") { if (excel) await excel(); else await htmlNaarExcel(h, naam); }
     else downloadHtmlBestand(h, naam);
   } catch (e) {
-    window.alert(`Downloaden als ${DOWNLOAD_SOORTEN[soort]?.label || soort} lukte niet: ${e?.message || e}`);
+    toonMelding(`Downloaden als ${DOWNLOAD_SOORTEN[soort]?.label || soort} lukte niet: ${e?.message || e}`);
   }
 }
 
