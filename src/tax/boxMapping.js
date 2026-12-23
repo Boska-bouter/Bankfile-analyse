@@ -32,7 +32,7 @@ const RUBRIEK_ANDERE_KOSTEN_BASIS = [
   "Bankkosten", "Betaalautomaat kosten", "Boekhouder, accountant & administratie", "Zakelijk mobiel", "Zakelijk internet/TV",
   "Privé - mobiel", "Privé - internet/TV", "Privé - streaming diensten", "Privé overige abonnementen", "Privé - bankkosten", // beide-V9R9 — zakelijk deel vanaf privé
   "Zakelijk overige abonnementen", "Verzekering: Zakelijk", "Schade-uitkering verzekering", "Verzekeringen", "AOV (arbeidsongeschiktheidsverzekering)", "Onderhoud apparatuur/machines",
-  "Webshops & online aankopen", "Winkels divers", "Loonadministratie", "Uitbetalen loon",
+  "Webshops & online aankopen", "Winkels divers", "Loonadministratie", "Uitbetalen loon", "Personeel: eten en overige kosten",
   "Belastingen: LH", "Belastingen: Naheffingen LH voorgaande jaren", // nieuw-V10R2 — loonkosten personeel
   "Incasso, juridisch & schulden",
   // De twee "deels zakelijk"-abonnementscategorieën (zie categorySplit.js) horen in dezelfde

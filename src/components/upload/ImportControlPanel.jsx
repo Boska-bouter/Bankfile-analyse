@@ -1,3 +1,5 @@
+import { useSubkaartDicht } from "../shared/subkaart.js";
+import { useOpenOnJump } from "../shared/useOpenOnJump.js";
 import { useState } from "react";
 import { ChevronDown, ChevronRight, Check, AlertCircle, Trash2 } from "lucide-react";
 import { eur } from "../../utils/amounts.js";
@@ -33,17 +35,19 @@ export default function ImportControlPanel({ diagnostics, onReviewFile, continui
   // patroon als de andere Controleren-secties — een expliciete klik wint daarna, ongeacht of er
   // later nog een bestand bijkomt.
   const [openOverride, setOpenOverride] = useState(null);
+  const dicht = useSubkaartDicht();
+  const sprongRef = useOpenOnJump(setOpenOverride);
   if (diagnostics.length === 0) return null;
 
   const anyIssue =
     diagnostics.some(
       (d) => d.skippedNoDate > 0 || d.skippedBadAmount > 0 || d.missingCounterparty > 0 || (d.balanceCheck && !d.balanceCheck.ok && !isMinorDiff(d.balanceCheck.diff) && !bevestigd[saldoControleSleutel(d)])
     ) || continuity.some((c) => !c.ok && classifyContinuityGap(c.diff) !== "groen") || overlap.some((o) => o.zonderTegenhanger > 0);
-  const open = openOverride === null ? anyIssue : openOverride;
+  const open = openOverride === null ? !dicht && anyIssue : openOverride;
 
   return (
-    <section className={`rounded-xl border-2 ${anyIssue ? "border-amber-300 bg-amber-50" : "border-emerald-200 bg-emerald-50"}`}>
-      <button onClick={() => setOpenOverride(!open)} className="w-full flex items-center gap-2 px-4 py-3 text-left">
+    <section ref={sprongRef} className={`rounded-xl border-2 ${anyIssue ? "border-amber-300 bg-amber-50" : "border-emerald-200 bg-emerald-50"}`}>
+      <button aria-expanded={open} onClick={() => setOpenOverride(!open)} className="w-full flex items-center gap-2 px-4 py-3 text-left">
         {anyIssue ? <AlertCircle className="h-4 w-4 text-amber-600 shrink-0" /> : <Check className="h-4 w-4 text-emerald-600 shrink-0" />}
         <span className={`text-sm font-semibold ${anyIssue ? "text-amber-900" : "text-emerald-900"}`}>
           Importcontrole — {diagnostics.length} bestand{diagnostics.length === 1 ? "" : "en"} ingelezen

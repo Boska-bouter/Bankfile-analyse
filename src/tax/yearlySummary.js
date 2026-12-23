@@ -78,7 +78,8 @@ export function computeYearlySummary(classified, year, categoryBtwRates, btwVerl
     // (welke rekening het geld verliet, voor de "Tekort/Over"-vergelijking) — blijft dus bewust
     // op tx.type gebaseerd, niet op categorie.
     if (tx.type === "Zakelijk") {
-      if (tx.category === "Belastingen: ZVW" || tx.category === "Belastingen: IH") alBetaaldeZvwIh += Math.abs(tx.amount);
+      // V4R4 — een teruggaaf (geld binnen) verlaagt wat al betaald is; Math.abs telde hem als extra betaling.
+      if (tx.category === "Belastingen: ZVW" || tx.category === "Belastingen: IH") alBetaaldeZvwIh -= tx.amount;
       // "Ontvangen van zakelijk" is sinds v213 de privé-kant van deze overboeking (zie classify.js) en
       // hoort normaliter dus niet met tx.type "Zakelijk" voor te komen — maar een bestaande, handmatige
       // override kan een zakelijke transactie wél op deze categorie hebben staan (bijv. na de v213-

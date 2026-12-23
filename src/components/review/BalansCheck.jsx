@@ -1,3 +1,5 @@
+import { useSubkaartDicht } from "../shared/subkaart.js";
+import { useOpenOnJump } from "../shared/useOpenOnJump.js";
 import { useState } from "react";
 import { AlertCircle, Check, ChevronDown, ChevronRight } from "lucide-react";
 import CategorieSelect from "../shared/CategorieSelect.jsx";
@@ -7,12 +9,14 @@ import CategorieSelect from "../shared/CategorieSelect.jsx";
 export default function BalansCheck({ jaar, lijst = [], onBevestig, onHerroep, onBestandToevoegen, onOmzet, omzetRekeningen = [], onOmzetTerug, andereJaren = [], andereLijsten = {}, onWaarheen, onWaarheenKosten, waarheenAntwoorden = [], onWaarheenTerug, onStakingBoekwaarde, onUitzoeken }) {
   const [keuze, setOpen] = useState(null);
   const [toonAfgevinkt, setToonAfgevinkt] = useState(false);
+  const dicht = useSubkaartDicht();
+  const sprongRef = useOpenOnJump(setOpen);
   if (!jaar) return null;
   const open_ = lijst.filter((m) => !m.bevestigd);
   const af = lijst.filter((m) => m.bevestigd);
   const n = open_.length;
   const nAnder = Object.values(andereLijsten).reduce((a, l) => a + l.length, 0);
-  const open = keuze ?? (n + nAnder) > 0;
+  const open = keuze ?? (!dicht && (n + nAnder) > 0);
   const knop = "min-h-[44px] rounded-full border px-4 text-sm font-semibold";
   // V1R7 — Boska 7-12: dezelfde rekening in meerdere jaren = één vraag voor alle jaren.
   const [perJaar, setPerJaar] = useState({});
@@ -50,8 +54,8 @@ export default function BalansCheck({ jaar, lijst = [], onBevestig, onHerroep, o
     </div>
   );
   return (
-    <section className={`rounded-xl border-2 ${n || nAnder ? "border-amber-300 bg-amber-50" : "border-emerald-200 bg-emerald-50"}`}>
-      <button type="button" onClick={() => setOpen(!open)} className="flex min-h-[44px] w-full items-center gap-2 px-4 py-3 text-left">
+    <section ref={sprongRef} className={`rounded-xl border-2 ${n || nAnder ? "border-amber-300 bg-amber-50" : "border-emerald-200 bg-emerald-50"}`}>
+      <button aria-expanded={open} type="button" onClick={() => setOpen(!open)} className="flex min-h-[44px] w-full items-center gap-2 px-4 py-3 text-left">
         {n || nAnder ? <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" /> : <Check className="h-4 w-4 shrink-0 text-emerald-600" />}
         <span className={`text-sm font-semibold ${n || nAnder ? "text-amber-900" : "text-emerald-900"}`}>
           Balanscheck {jaar} — {n ? `${n} ${n === 1 ? "punt" : "punten"} open` : nAnder ? "geen punten in dit jaar" : lijst.length ? "alles afgevinkt" : "geen bijzonderheden"}

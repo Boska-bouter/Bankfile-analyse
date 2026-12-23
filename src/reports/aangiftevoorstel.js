@@ -1206,6 +1206,7 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
   // V2R1 — Boska 9-12: de winst-en-verliesrekening met precies de rubrieken en regels van het aangifteformulier
   // (Belastingdienst, scherm Winst-en-verliesrekening), met de categorieën uit de app eronder.
   const PERSONEEL_LONEN = ["Uitbetalen loon", "Belastingen: LH", "Belastingen: Naheffingen LH voorgaande jaren"];
+  const PERSONEEL_OVERIG = ["Personeel: eten en overige kosten"]; // V4R2 — OLA-regel "Overige personeelskosten"
   const olaWvHtml = (() => {
     let nr = 0;
     const neg = (n) => `${n < 0 ? "− " : ""}${eur(Math.abs(n))}`;
@@ -1213,8 +1214,14 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
     const regel = (naam, totaal, perCat, extra = "", na = "") => `<div class="subrubriek"><span>${esc(naam)}</span><span class="num">${neg(totaal)}</span></div>${extra}${categorieDetailHtml(perCat)}${na}`;
     const vind = (naam) => overigeRubrieken.find((r) => r.naam === naam);
     const andere = vind("Andere kosten");
-    const personeelCats = (andere?.perCategorie || []).filter((r) => PERSONEEL_LONEN.some((c) => (r.bronCats || [r.categorie]).includes(c)));
-    const personeel = personeelCats.reduce((t, r) => t + (r.getekend != null ? r.getekend : r.totaal), 0);
+    const isCat = (lijst) => (r) => lijst.some((c) => (r.bronCats || [r.categorie]).includes(c));
+    const bedragVan = (rijen) => rijen.reduce((t, r) => t + (r.getekend != null ? r.getekend : r.totaal), 0);
+    const lonenCats = (andere?.perCategorie || []).filter(isCat(PERSONEEL_LONEN));
+    const personeelOverigCats = (andere?.perCategorie || []).filter((r) => !lonenCats.includes(r) && isCat(PERSONEEL_OVERIG)(r));
+    const personeelCats = [...lonenCats, ...personeelOverigCats];
+    const lonen = bedragVan(lonenCats);
+    const personeelOverig = bedragVan(personeelOverigCats);
+    const personeel = lonen + personeelOverig;
     const andereCats = (andere?.perCategorie || []).filter((r) => !personeelCats.includes(r));
     const andereBedrag = (andere?.totaal || 0) - personeel + nogNietSom;
     const vervoer = vind("Overig vervoer");
@@ -1247,7 +1254,9 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
     if (Math.abs(inkoopGroep) >= 0.005) delen.push(kopR("Inkoopkosten, uitbesteed werk en andere externe kosten", inkoopGroep)
       + regel("Kosten van grond- en hulpstoffen en inkoopprijs van de verkopen", inkoopkostenBedrag, ib.inkoopkosten.perCategorie.filter((r) => INKOOP.includes(r.categorie) && r.totaal))
       + (uitbesteedWerkBedrag >= 0.005 ? regel("Kosten van uitbesteed werk en andere externe kosten", uitbesteedWerkBedrag, ib.inkoopkosten.perCategorie.filter((r) => r.categorie === "Inhuur personeel" && r.totaal)) : ""));
-    if (Math.abs(personeel) >= 0.005) delen.push(kopR("Personeelskosten", personeel) + regel("Lonen en salarissen", personeel, personeelCats));
+    if (Math.abs(personeel) >= 0.005) delen.push(kopR("Personeelskosten", personeel)
+      + (Math.abs(lonen) >= 0.005 ? regel("Lonen en salarissen", lonen, lonenCats) : "")
+      + (Math.abs(personeelOverig) >= 0.005 ? regel("Overige personeelskosten", personeelOverig, personeelOverigCats) : ""));
     if (machineAfschr >= 0.005) delen.push(kopR("Afschrijvingen", machineAfschr)
       + regel("Machines en installaties", machineAfschr, ib.afschrijvingen.perCategorie,
         (getStakingBoekwaarde(year) >= 0.5 ? categorieDetailHtml([{ categorie: "waarvan boekwaarde overgedragen bij verkoop onderneming", totaal: getStakingBoekwaarde(year) }]) : "")

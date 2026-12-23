@@ -2,7 +2,8 @@ import { echtePartijAchterDienst } from "./betaaldienst.js";
 import { parseDate } from "../utils/dates.js";
 import { parseEuroNumber } from "../utils/amounts.js";
 import { normalizeIban, zonderCcv } from "../utils/normalization.js";
-import { guessOwnAccountColumn, OWN_ACCOUNT_UITSLUITEN } from "./bankProfiles.js";
+import { guessOwnAccountColumn, OWN_ACCOUNT_UITSLUITEN, guessColumn, HEADER_ALIASES } from "./bankProfiles.js";
+import { schoonKenmerk } from "../utils/kenmerk.js";
 
 // release30V1 — herstel voor dossiers die vóór deze versie zijn ingelezen: bij Rabobank-CSV's werd
 // "Tegenrekening IBAN/BBAN" als eigen rekening gekozen (de zoekterm "rekening" zat in die kolomnaam).
@@ -11,9 +12,11 @@ export function herstelMapping(pf) {
   const m = pf.mapping || {};
   const kol = m.ownAccount;
   const fout = kol && (OWN_ACCOUNT_UITSLUITEN.test(String(kol).toLowerCase()) || kol === m.counterpartyIban);
-  if (!fout) return m;
-  const headers = pf.headers || Object.keys(pf.rows?.[0] || {});
-  return { ...m, ownAccount: guessOwnAccountColumn(headers, m.counterpartyIban) };
+  const headers = () => pf.headers || Object.keys(pf.rows?.[0] || {});
+  // V4R4 — dossiers van vóór V4R4 hebben nog geen kolom voor het betalingskenmerk: alsnog zoeken, zonder opnieuw inlezen.
+  const metKenmerk = (mm) => (mm.kenmerk ? mm : { ...mm, kenmerk: guessColumn(headers(), HEADER_ALIASES.kenmerk) });
+  if (!fout) return metKenmerk(m);
+  return metKenmerk({ ...m, ownAccount: guessOwnAccountColumn(headers(), m.counterpartyIban) });
 }
 
 const BETAALWIJZE_KOLOMMEN = ["Betaalwijze", "Mutatiesoort", "Code", "Transactiecode"];
@@ -56,6 +59,7 @@ export function buildTransactions(parsedFiles) {
       const ownAccount = pf.eigenRekening ? normalizeIban(pf.eigenRekening) : mapping.ownAccount ? normalizeIban(r[mapping.ownAccount]) : "";
       const description = mapping.description ? String(r[mapping.description] || "").trim() : "";
       const fullDescription = mapping.fullDescription ? String(r[mapping.fullDescription] || "").trim() : description;
+      const kenmerk = mapping.kenmerk ? schoonKenmerk(r[mapping.kenmerk]) : "";
       // V37 — ING zet bij o.a. incasso-stornoboekingen de tegenrekening niet in de kolom "Tegenrekening"
       // maar alleen in de mededelingen ("... IBAN: NL32ABNA0442706820 Kenmerk: ..."). Zonder
       // terugvaller miste zo'n boeking zijn IBAN (en dus de koppeling met de oorspronkelijke boeking).
@@ -107,6 +111,7 @@ export function buildTransactions(parsedFiles) {
         ownAccount,
         description,
         fullDescription,
+        ...(kenmerk ? { kenmerk } : {}),
         source: sourceLabel,
         balance: isNaN(balance) ? null : balance,
         betaalwijze,

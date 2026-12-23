@@ -1,7 +1,9 @@
 import { SPLIT_CATEGORY_NAMES, DEFAULT_RULES, fiscalTreatmentOf, REKENING_VOORKEUR_KEYWORDS, getCategorieProfiel, INTERNET_TV, displayCategory, CATEGORY_COLOR } from "./categories.js";
 import { gedeeldeKeuze } from "./gedeeldeNamen.js";
 import { brancheCategorie, getZakelijkVanPrive, bouwmarktNietZakelijk, inkoopEten, INKOOP_ETEN } from "./branche.js";
-import { looksLikePerson, counterpartyKey, ibanKey, ibansMatch, textHasKeyword, ALGEMEEN_TREFWOORD } from "../utils/normalization.js";
+import { looksLikePerson, counterpartyKey, ibanKey, ibansMatch, textHasKeyword, ALGEMEEN_TREFWOORD, betaaldienstVariant } from "../utils/normalization.js";
+import { dienstVanNaam } from "../importers/betaaldienst.js";
+import { schoonKenmerk } from "../utils/kenmerk.js";
 
 // beide-V5R0 / V9R2 — rente of aflossing die de bank incasseert: hypotheek of lening (zie shouldSkip… hieronder).
 export const HYPOTHEEK_BIJ_BANK = /inzake\s+rente|inzake\s+aflossing|hypothe|leningdeel|rente\s+lening|aflossing\s+lening/;
@@ -863,7 +865,9 @@ function resolveClassificationBasis(tx, rules, businessKeywords, businessExpense
   if (ibanOverride && !isStaleOverigForKnownTransfer(ibanOverride, tx, accountType, zakelijkeSpaarKeywords, ownAccountsElsewhere, rules)) return withAccountType(ibanOverride, accountType);
   const key = counterpartyKey(tx.counterparty || tx.description, tx.amount);
   // release31V2 — keuzes die vóór het uitlezen van de winkelnaam (ABN "BEA, ...") op de volledige regel zijn gemaakt, blijven gelden.
-  const keyOverride = keuzeVoorRekening((key && overridesByCounterparty[key]) || (tx.counterpartyOrigineel && overridesByCounterparty[counterpartyKey(tx.counterpartyOrigineel, tx.amount)]), accountType);
+  const org = origineelSleutel(tx);
+  const variant = key && !overridesByCounterparty[key] && betaaldienstVariant(key, overridesByCounterparty);
+  const keyOverride = keuzeVoorRekening((key && overridesByCounterparty[key]) || (variant && overridesByCounterparty[variant]) || (org && overridesByCounterparty[org]), accountType);
   if (keyOverride && !isStaleOverigForKnownTransfer(keyOverride, tx, accountType, zakelijkeSpaarKeywords, ownAccountsElsewhere, rules) && !hoortBijAndereRekening(keyOverride, accountType)) return withAccountType(keyOverride, accountType);
   // V37 — een storno/terugboeking (bijv. een teruggeboekte incasso, "Reden: Terugboeking op verzoek klant")
   // hoort bij dezelfde categorie als de oorspronkelijke afschrijving van dezelfde tegenpartij (op IBAN).
@@ -915,12 +919,16 @@ const WEBWINKEL_NAAM = /\bwww\.|[a-z0-9-]\.(nl|com|eu|de|be|shop|store)\b/i;
 // V3R3 — controle 22-12 punt 3.4: Overig vanaf de zakelijke rekening via een betaaldienst of webwinkel (webadres in de naam)
 // → voorstel Zakelijke inkoop, altijd te controleren (geel). Pas NA het leren van eigen keuzes (useClassified), zodat dat voorgaat.
 export const BETAALDIENST_VOORSTEL = "Zakelijke inkoop non-voedingsmiddelen";
+const GC_RE = /^gc re\s/i;
 export function betaaldienstVoorstel(tx, accountType, category) {
-  if (category !== "Overig" || accountType !== "Zakelijk" || !(Number(tx?.amount) < 0) || getCategorieProfiel()) return null;
+  if (accountType !== "Zakelijk" || !(Number(tx?.amount) < 0) || getCategorieProfiel()) return null;
   const naam = String(tx.counterparty || "");
+  // V4R3 — "GC re Werkspot": GC (GlobalCollect) is een betaaldienst, Werkspot een bedrijf; de app zag het als persoon (Koenders 22×).
+  const gc = GC_RE.test(naam);
+  if (category !== "Overig" && !(gc && category === "Overboekingen aan personen")) return null;
   const eigenNaam = naam.split(/\s+(via|by)\s+/i)[0];
-  if (BETAALDIENST.test(naam)) return BETAALDIENST_VOORSTEL;
-  return !eigenNaam.includes("@") && WEBWINKEL_NAAM.test(eigenNaam) ? BETAALDIENST_VOORSTEL : null;
+  if (gc || BETAALDIENST.test(naam)) return leverancierSoortVan(tx) || BETAALDIENST_VOORSTEL;
+  return !eigenNaam.includes("@") && WEBWINKEL_NAAM.test(eigenNaam) ? leverancierSoortVan(tx) || BETAALDIENST_VOORSTEL : null;
 }
 // beide-V11R6 — een tegenpartij met een bedrijfsnaam (rechtsvorm of branchewoord) die vanaf de zakelijke rekening wordt betaald, is
 // bijna altijd een leverancier (test Koenders: € 13.000–56.000 per jaar bleef in Overig/personen, bijv. "Houthandel Smetsers",
@@ -937,6 +945,36 @@ export function bedrijfsnaamVan(tx, eigenNamen = []) {
   const laag = naam.toLowerCase();
   return !(eigenNamen || []).some((n) => { const w = String(n || "").toLowerCase().split(/[\s.]+/).filter((x) => x.length >= 4).pop(); return w && laag.includes(w); });
 }
+// V4R3 — vergelijking Koenders v10/v13 (23-12, akkoord Boska): een leverancier die de app op factuurnummer of bedrijfsnaam herkent,
+// krijgt eerst de soort uit zijn naam (garage → Autokosten, energie → Energie-water …), pas daarna Zakelijke inkoop.
+// Koenders: 50 van 50 goed; andere testdossiers 31 beter, 0 slechter. Alleen de naam telt (vóór " via ").
+export const AUTO_NAAM = /\bauto(?:\s|-|bedrijf|service|schade|motive|materialen|parts|onderdelen|vriend|centrum|handel|garage|ruit|was|poets)|\bcar(?:\s|-|glass|lux|pro\b|wash|service|line)|garage|ruitenservice|ruitschade|\bbanden|polish(?!op)/i;
+const LEVERANCIER_SOORT = [
+  [AUTO_NAAM, "Autokosten"],
+  [/^(?!q1\b)(?!.*zonne).*energie(?!tech|groot|syst|install|advies|bouw)/i, "Energie-water"], // Q1 Energie = tankstation; geen zonne-energie/energietechniek
+  [/reclame|beletter|vistaprint|sponsor/i, "Marketing-website"],
+  [/accountan|administrat|boekhoud/i, "Boekhouder, accountant & administratie"],
+  [/verzeker/i, "Verzekering: Zakelijk"],
+];
+export const naamVoorDienst = (tx) => String(tx?.counterparty || "").split(/\s+(?:via|by)\s+/i)[0];
+export function leverancierSoortVan(tx) {
+  const naam = naamVoorDienst(tx);
+  return LEVERANCIER_SOORT.find(([re]) => re.test(naam))?.[1] || null;
+}
+// V4R3 — vereniging of club met een factuur vanaf de zakelijke rekening = sponsoring (Koenders: ruiters, AJK, stichting TT; 5 van 5).
+export const CLUB_NAAM = /ruiters\b|rijvereniging|voetbal|(?:^|\s)v\.?v\.?\s|sportclub|sportvereniging|tennisclub|tennisvereniging|hockeyclub|korfbal|harmonie\s|fanfare|schutterij|carnaval|\bajk\b|stichting tt\b|\bkermis/i;
+export function sponsoringVan(tx) {
+  return CLUB_NAAM.test(naamVoorDienst(tx)) && FACTUUR_BETALING.test(`${tx.description || ""} ${tx.fullDescription || ""}`);
+}
+// V4R3 — verzekering op de zakelijke rekening: voorstel Verzekering: Zakelijk, als vraag (confidence.js). Zorg, leven, uitvaart,
+// overlijdensrisico en reis blijven Verzekeringen (privé). Koenders: NH 1816 Combipolis en ANWB (32 van 33); Houtman 14 beter.
+export const PRIVE_VERZEKERING_NAAM = /zorg|\bvgz\b|zilveren kruis|\bcz\b|menzis|\bdsw\b|onvz|ditzo|zekur|leven|uitvaart|\bdela\b|monuta|yarden|overlijden|\borv\b|independer|your benefits|reisverzeker|\bohra\b|\buniv[eé]\b/i;
+export function verzekeringZakelijkVoorstel(tx, category, accountType) {
+  return category === "Verzekeringen" && accountType === "Zakelijk" && Number(tx.amount) < 0 && !getCategorieProfiel()
+    && !PRIVE_VERZEKERING_NAAM.test(`${tx.counterparty || ""} ${tx.description || ""} ${tx.fullDescription || ""}`);
+}
+// V4R3 — Microsoft vanaf de zakelijke rekening: voorstel Software & Online diensten (geel, de categorie heeft bewust geen zoekwoorden).
+export const SOFTWARE_NAAM = /\bmicrosoft\b/i;
 // beide-V16R3 — horeca, tabak, kiosk in de naam van de tegenpartij bij een pinbetaling.
 // beide-V16R4 — niet meer Privé opnames maar de soort uitgave (wens Boska 5-11): horeca → vrije tijd/uit eten, tabak/snoep/bakker → boodschappen.
 export const HORECA_TABAK = /caf[eé]\b|restaurant|eethuis|lunch|tave?erne|cafetaria|bistro|brasserie|eetcaf|lunchroom|pizz|burger|kebab|d[oö]ner|shoarma|snack|friet|frituur|grill\b|sushi|ijssalon|\bbar\b|\bpub\b|kiosk|quiosk|koffie|coffee|\bthee\b|theehuis|bakker|patisserie|tabak|sigaren|sigaret|snoep|tabac/i;
@@ -972,7 +1010,8 @@ const ZAKELIJKE_VERZEKERING = /\bmkb\b|zakelijke? ?verzekering|bedrijfs ?verzeke
 // inkomstenbelasting (voorlopige aanslag IB/Zvw), 75 Zvw, 23-28 toeslagen, 76/78 houderschapsbelasting (motorrijtuigen).
 // Ook "kenteken + periode … t/m …" is motorrijtuigenbelasting. Wens Boska 6-11 (trefkans voorbij 75%).
 export function belastingSoortUitKenmerk(tx) {
-  const tekst = `${tx.description || ""} ${tx.fullDescription || ""}`;
+  // V4R5 — ook het losse betalingskenmerk (Rabobank-kolom e.d., V4R4); Boska 23-12 "Ja".
+  const tekst = `${tx.description || ""} ${tx.fullDescription || ""} ${schoonKenmerk(tx.kenmerk)}`;
   if (/\b[A-Z0-9]{1,3}-[A-Z0-9]{1,3}-[A-Z0-9]{1,3}\b\s+\d{2}-\d{2}-\d{4}\s+t\/m\b/i.test(tekst)) return "Belastingen: MRB";
   // nieuw-V7R4 — "TERUGGAAF NR. … OB.2EKWART25": btw-teruggaaf (analyse Dakhlaoui v23, Boska 17-11)
   if (/teruggaaf/i.test(tekst) && /\bOB\.|\bOB\s+\d|omzetbelasting/i.test(tekst)) return "Belastingen: OB";
@@ -992,6 +1031,48 @@ export function belastingSoortUitKenmerk(tx) {
   if (/^2[3-8]$/.test(twee)) return "Toeslagen";
   if (twee === "76" || twee === "78") return "Belastingen: MRB";
   return null;
+}
+
+// V4R5 — jaar en periode uit het kenmerk (specificatie "Betalingskenmerk bepalen" 1.5): OB/LH positie 11 = laatste cijfer jaar,
+// 14-15 = tijdvak (01-12 maand, 21/24/27/30 = kwartaal 1-4; gemeten op de testdossiers 21 van 21 bij de btw-aangifte);
+// aanslagen 70-75: positie 12 = laatste cijfer jaar. Het jaar is het laatste jaar met dat cijfer, niet na het jaar van betalen.
+const MAANDEN = ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"];
+const KWARTAAL = { 21: "1e kwartaal", 24: "2e kwartaal", 27: "3e kwartaal", 30: "4e kwartaal" };
+export function belastingKenmerkInfo(tx) {
+  const soort = belastingSoortUitKenmerk(tx);
+  if (!soort) return null;
+  const tekst = `${tx.description || ""} ${tx.fullDescription || ""} ${schoonKenmerk(tx.kenmerk)}`;
+  const m = /(?<![\d])(\d{4})[ .]?(\d{4})[ .]?(\d{4})[ .]?(\d{4})(?![\d])/.exec(tekst);
+  const jaarTx = tx.date instanceof Date ? tx.date.getFullYear() : Number(String(tx.month || "").slice(0, 4));
+  const jaarUit = (c) => { if (!jaarTx || !/\d/.test(c || "")) return null; let y = jaarTx; while (y % 10 !== Number(c)) y--; return y; };
+  if (!m) return { soort, jaar: null, periode: "", vanKenmerk: false };
+  const k = m.slice(1).join("");
+  const p10 = k[9];
+  if ("0156".includes(p10)) {
+    const tv = Number(k.slice(13, 15));
+    const periode = KWARTAAL[tv] || (tv >= 1 && tv <= 12 ? MAANDEN[tv - 1] : "");
+    return { soort, jaar: jaarUit(k[10]), periode, vanKenmerk: true, code: p10 };
+  }
+  const twee = k.slice(9, 11);
+  if (/^7[0135]$/.test(twee)) return { soort, jaar: jaarUit(k[11]), periode: "", vanKenmerk: true, code: twee };
+  return { soort, jaar: null, periode: "", vanKenmerk: true, code: twee };
+}
+export const BELASTINGDIENST_IBAN = /NL86INGB0002445588|NL36INGB0003445588|NL04RABO0200112244|NL89INGB0000004820/;
+const isBelastingdienst = (tx) => /belastingdienst/i.test(String(tx.counterparty || "")) || BELASTINGDIENST_IBAN.test(String(tx.counterpartyIban || "").replace(/\s+/g, "").toUpperCase());
+// V4R5 — Boska 23-12 ("Ja"): heb je één keuze gemaakt voor de hele Belastingdienst (tegenpartij), dan stelt de app per boeking de
+// soort uit het betalingskenmerk voor, op "nakijken". Een keuze per boeking blijft altijd staan. Alleen bij een belastingsoort of Overig
+// als eerdere keuze; motorrijtuigenbelasting alleen via kenteken + periode (code 76/78 klopte niet altijd: JvS).
+const VOORSTEL_OVER = (c) => c === "Overig" || /^Belastingen: /.test(c || "") || c === "Toeslagen";
+export function belastingKenmerkVoorstel(tx, overridesByCounterparty = {}, overridesByRow = {}, accountType = tx.type) {
+  if (!tx || overridesByRow?.[tx.id] || getCategorieProfiel() || !isBelastingdienst(tx)) return null;
+  const sl = overrideSleutel(tx, overridesByCounterparty, accountType);
+  const eerder = sl && keuzeVoorRekening(overridesByCounterparty[sl], accountType)?.category;
+  if (!eerder || !VOORSTEL_OVER(eerder)) return null;
+  const info = belastingKenmerkInfo(tx);
+  if (!info?.soort || info.soort === eerder) return null;
+  if (info.soort === "Belastingen: MRB" && /^7[68]$/.test(info.code || "")) return null;
+  if (info.soort === "Toeslagen" && Number(tx.amount) < 0 && accountType === "Zakelijk") return null;
+  return { ...info, eerder };
 }
 
 export function resolveClassification(tx, ...rest) {
@@ -1015,6 +1096,8 @@ function resolveClassificationZonderTarief(tx, ...rest) {
     const soort = belastingSoortUitKenmerk(tx);
     if (soort) return { ...uitkomst, category: soort };
   }
+  const kv = eigenKeuze && belastingKenmerkVoorstel(tx, rest[4] || {}, overridesByRow, rest[3]);
+  if (kv) return { ...uitkomst, category: kv.soort };
   const naar = !eigenKeuze && TELECOM_SOORT[uitkomst.category]?.[telecomSoort(tx)];
   if (naar) return { ...uitkomst, category: naar };
   // beide-V16R0 — een verhuurder (vastgoed, makelaar, "beheer b.v.", onroerend goed) vanaf de zakelijke rekening is huur, ook met
@@ -1053,17 +1136,26 @@ function resolveClassificationZonderTarief(tx, ...rest) {
   }
   // huishoudboekje-V6R5 — ook vanaf de privérekening als in de wizard "zakelijke rekeningen ook vanaf privé" is gekozen (branche.js).
   const zakelijkeKant = rest[3] === "Zakelijk" || getZakelijkVanPrive();
+  if (!eigenKeuze && ONBEKEND_UIT.has(uitkomst.category) && zakelijkeKant && Number(tx.amount) < 0 && !getCategorieProfiel() && sponsoringVan(tx)) {
+    return { ...uitkomst, category: "Marketing-website", type: "Zakelijk" };
+  }
+  if (!eigenKeuze && ONBEKEND_UIT.has(uitkomst.category) && rest[3] === "Zakelijk" && Number(tx.amount) < 0 && Number(tx.amount) > -450 && !getCategorieProfiel() && SOFTWARE_NAAM.test(naamVoorDienst(tx))) {
+    return { ...uitkomst, category: "Software & Online diensten", type: "Zakelijk" };
+  }
   if (!eigenKeuze && ONBEKEND_UIT.has(uitkomst.category) && zakelijkeKant && Number(tx.amount) < 0 && !getCategorieProfiel()
     && FACTUUR_BETALING.test(`${tx.description || ""} ${tx.fullDescription || ""}`)) {
-    return { ...uitkomst, category: "Zakelijke inkoop non-voedingsmiddelen", type: "Zakelijk" };
+    return { ...uitkomst, category: leverancierSoortVan(tx) || "Zakelijke inkoop non-voedingsmiddelen", type: "Zakelijk" };
   }
   if (!eigenKeuze && ONBEKEND_UIT.has(uitkomst.category) && zakelijkeKant && Number(tx.amount) < 0 && !getCategorieProfiel() && bedrijfsnaamVan(tx, rest[7])) {
-    return { ...uitkomst, category: "Zakelijke inkoop non-voedingsmiddelen", type: "Zakelijk" };
+    return { ...uitkomst, category: leverancierSoortVan(tx) || "Zakelijke inkoop non-voedingsmiddelen", type: "Zakelijk" };
   }
   // beide-V10R4 — een verzekeraar (bijv. Centraal Beheer) is niet altijd zakelijk; staat in de omschrijving dat het een zakelijke
   // verzekering is ("MKB", "zakelijke verzekering", "bedrijfsverzekering"), dan Verzekering: Zakelijk (vergelijking R. Meijer, Boska 28-10).
   if (PRIVE_VERZEKERING.has(uitkomst.category) && !getCategorieProfiel() && ZAKELIJKE_VERZEKERING.test(tx.description || "")) {
     return { ...uitkomst, category: "Verzekering: Zakelijk" };
+  }
+  if (!eigenKeuze && verzekeringZakelijkVoorstel(tx, uitkomst.category, rest[3]) && !/auto ?verzekering/i.test(`${tx.description || ""} ${tx.counterparty || ""}`)) {
+    return { ...uitkomst, category: "Verzekering: Zakelijk", type: "Zakelijk" };
   }
   if (!AUTOVERZ_NAAR_AUTO.has(uitkomst.category)) return uitkomst;
   return /auto ?verzekering/i.test(`${tx.description || ""} ${tx.counterparty || ""}`) ? { ...uitkomst, category: "Verzekering: Auto" } : uitkomst;
@@ -1079,8 +1171,17 @@ export function overrideSleutel(tx, overridesByCounterparty = {}, accountType = 
   if (geldt(ik)) return ik;
   const key = counterpartyKey(tx.counterparty || tx.description, tx.amount);
   if (geldt(key)) return key;
-  const org = tx.counterpartyOrigineel && counterpartyKey(tx.counterpartyOrigineel, tx.amount);
+  const variant = key && !overridesByCounterparty[key] && betaaldienstVariant(key, overridesByCounterparty); // V4R3
+  if (geldt(variant)) return variant;
+  const org = origineelSleutel(tx);
   return geldt(org) ? org : "";
+}
+// V4R3 — de sleutel van de oorspronkelijke naam (vóór "<naam> via <dienst>"), behalve bij geld dat binnenkomt via alleen een
+// Rabo-betaalverzoek-naam (besluit 23-12 alleen Rabo; Tikkie/ING blijven zoals huishoudboekje-V6R6): die keuze gold voor iedereen die zo betaalde (Koenders: klantbetalingen op privé).
+export function origineelSleutel(tx) {
+  if (!tx.counterpartyOrigineel) return "";
+  if (Number(tx.amount) > 0 && dienstVanNaam(tx.counterpartyOrigineel) === "Rabo Betaalverzoek" && tx.counterparty !== tx.counterpartyOrigineel) return "";
+  return counterpartyKey(tx.counterpartyOrigineel, tx.amount);
 }
 
 // beide-V11R3 — onder welke sleutel staat (of komt) de keuze voor deze tegenpartij, ook als er nog niets is gekozen.
@@ -1089,16 +1190,21 @@ export function sleutelVoorTegenpartij(tx, overridesByCounterparty = {}) {
   if (ik && overridesByCounterparty[ik]) return ik;
   const key = counterpartyKey(tx.counterparty || tx.description, tx.amount);
   if (key && overridesByCounterparty[key]) return key;
-  const org = tx.counterpartyOrigineel && counterpartyKey(tx.counterpartyOrigineel, tx.amount);
+  const variant = key && betaaldienstVariant(key, overridesByCounterparty); // V4R3 — zelfde winkel, andere schrijfwijze van de dienst
+  if (variant) return variant;
+  const org = origineelSleutel(tx);
   return org && overridesByCounterparty[org] ? org : key;
 }
 
 // V7R6 / beide-V3R0, per boeking € 300 sinds V7R7 / beide-V3R1 — een herkende naam met een bedrag dat er niet bij past,
 // gaat naar "Overig" om na te kijken: meer dan € 300 in één keer past niet in een tank.
 const MAX_BEDRAG = { Brandstof: 300 };
+const TANKPAS = /travelcard|multi ?tank ?card|\bdkv\b/i;
 function nietAannemelijk(tx, uitkomst, accountType) {
   // huishoudboekje-V6R4 — een pinbetaling is nooit een lening ("CCV*Floryn Grand Cafe UDEN" ving het trefwoord van geldverstrekker Floryn).
   if ((uitkomst?.category === "Leningen" || uitkomst?.category === "Leningen (privé)") && PINBETALING.test(`${tx.description || ""} ${tx.fullDescription || ""}`)) return { ...uitkomst, category: "Overig" };
+  // V4R3 — een tankpas (TRAVELCARD, Multi Tank Card, DKV) rekent een hele maand af: geen grens per boeking (Koenders 4×).
+  if (uitkomst?.category === "Brandstof" && TANKPAS.test(`${tx.counterparty || ""} ${tx.description || ""}`)) return uitkomst;
   const max = MAX_BEDRAG[uitkomst?.category];
   return max && Math.abs(Number(tx.amount) || 0) > max ? { ...uitkomst, category: "Overig" } : uitkomst;
 }

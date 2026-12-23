@@ -91,6 +91,7 @@ export function useDashboardCards(p) {
         hint: "Mogelijk dubbele transacties bekijken",
         onClick: () => {
           if (pendingDuplicateCount > 0) setDismissedDuplicateNotice(false);
+          p.setShowDuplicateDetails?.(true); // V4R4 — in de kaart staat het paneel anders dicht
           jumpToSection(duplicatesSectionRef);
         },
       },

@@ -291,3 +291,26 @@ export function textHasKeyword(text, kw) {
   if (nk.trim().length < 3) return false;
   return normTekst(text).includes(nk);
 }
+
+// V4R3 — vergelijking Koenders 23-12: dezelfde winkel komt via een betaaldienst onder verschillende schrijfwijzen binnen ("Bergeijk Centraal
+// via Mollie" en "… via Stichting Mollie Payments", "via MultiSafepay" en "by MultiSafepay"). Die tellen als één tegenpartij: een keuze voor
+// de een geldt ook voor de ander. kernSleutel maakt van de dienst één vaste schrijfwijze; betaaldienstVariant zoekt een bestaande keuze.
+const DIENST_ACHTER = /\s+(?:via|by)\s+(?:stichting\s+|stg\s+)?(mollie|multisafepay|icepay|pay ?nl|buckaroo|ingenico|tikkie)\b.*$/;
+export function kernSleutel(key) {
+  const m = /^(.*)::(pos|neg)$/.exec(String(key || ""));
+  if (!m || !DIENST_ACHTER.test(m[1])) return null;
+  return `${m[1].replace(DIENST_ACHTER, (_, d) => ` via ${d.replace(/\s/g, "")}`)}::${m[2]}`;
+}
+const KERN_CACHE = new WeakMap();
+export function betaaldienstVariant(key, overridesByCounterparty) {
+  const kern = kernSleutel(key);
+  if (!kern || !overridesByCounterparty) return null;
+  let map = KERN_CACHE.get(overridesByCounterparty);
+  if (!map) {
+    map = new Map();
+    for (const k of Object.keys(overridesByCounterparty)) { const kk = kernSleutel(k); if (kk && !map.has(kk)) map.set(kk, k); }
+    KERN_CACHE.set(overridesByCounterparty, map);
+  }
+  const gevonden = map.get(kern);
+  return gevonden && gevonden !== key ? gevonden : null;
+}

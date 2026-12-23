@@ -78,7 +78,11 @@ export function parseMT940Field86(text) {
       // (beter een rommelige regel dan helemaal niets); is er wél een tegenpartij, dan blijft een
       // ontbrekende omschrijving gewoon leeg in plaats van de ruwe "/CNTP/.../"-tags te tonen.
       const fallbackDescription = counterparty ? "" : text;
-      return { counterparty: normalizeAllCapsName(counterparty), description: description || fallbackDescription, iban };
+      // V4R4 — /REMI/STRD/CUR/<kenmerk>: gestructureerd betalingskenmerk.
+      const remiDelen = String(tags.REMI || "").split("/").map((p) => p.trim()).filter(Boolean);
+      const laatste = remiDelen[remiDelen.length - 1] || "";
+      const kenmerk = /^STRD$/i.test(remiDelen[0] || "") && remiDelen.length > 1 && !/^(STRD|CUR|ISO|SCOR)$/i.test(laatste) ? laatste : "";
+      return { counterparty: normalizeAllCapsName(counterparty), description: description || fallbackDescription, iban, kenmerk };
     }
   }
   // Sommige banken (o.a. ABN AMRO) gebruiken in :86: geen SEPA-slashvelden maar losse,
@@ -101,6 +105,7 @@ export function parseMT940Field86(text) {
       counterparty: normalizeAllCapsName(labeled.NAAM || leading || ""),
       description: labeled.OMSCHRIJVING || leading || text,
       iban: labeled.IBAN || "",
+      kenmerk: labeled.KENMERK || "",
     };
   }
   return { counterparty: text, description: text, iban: "" };
@@ -150,7 +155,7 @@ export function parseMT940(text) {
             j++;
           }
         }
-        const { counterparty, description, iban } = parseMT940Field86(field86.trim());
+        const { counterparty, description, iban, kenmerk } = parseMT940Field86(field86.trim());
         const yyyy = "20" + valueDate.slice(0, 2);
         const mm = valueDate.slice(2, 4);
         const dd = valueDate.slice(4, 6);
@@ -160,6 +165,7 @@ export function parseMT940(text) {
           "Af Bij": isCredit ? "C" : "D",
           "Bedrag (EUR)": amountRaw,
           "Omschrijving": description || "",
+          "Betalingskenmerk": kenmerk || "", // V4R4
           "Tegenrekening IBAN/BBAN": iban || "",
           "Rekening": ownAccount,
         });

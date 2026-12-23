@@ -1,3 +1,4 @@
+import { useSubkaartDicht } from "../shared/subkaart.js";
 import VerliesVragen, { verliesKeuze } from "./VerliesVragen.jsx";
 import StakingVragen, { stakingVraagOpen } from "./StakingVragen.jsx";
 import { kmBekend, kmMaxVoorJaar } from "../../tax/kmVergoeding.js";
@@ -96,8 +97,9 @@ export default function PersoonlijkeAannamesPanel({
     (gedeeldeEnergie && energieZakelijkPercentageStatus?.[activeYear] == null) ||
     (gedeeldeGemeentelijkeKosten && gemeentelijkeKostenZakelijkPercentageStatus?.[activeYear] == null);
   const verliesOpen = (winst < 0 && !verliesKeuze(tariefOverrides, activeYear).vastgesteld) || (rechtsvorm !== "bv" && stakingVraagOpen(tariefOverrides, activeYear));
-  const [open, setOpen] = useState(!!percentageOpen || verliesOpen);
-  useEffect(() => { if (percentageOpen || verliesOpen) setOpen(true); }, [percentageOpen, verliesOpen, activeYear]);
+  const dicht = useSubkaartDicht();
+  const [open, setOpen] = useState(!dicht && (!!percentageOpen || verliesOpen));
+  useEffect(() => { if (!dicht && (percentageOpen || verliesOpen)) setOpen(true); }, [percentageOpen, verliesOpen, activeYear, dicht]);
   // V1R3 — knop "Verkocht in …" in de kop springt hierheen en klapt het onderdeel open.
   const sectieRef = useOpenOnJump(setOpen);
   // Dit paneel blijft altijd zichtbaar zodra er een actief jaar is — de auto-status-vraag hieronder

@@ -1,3 +1,4 @@
+import { useSubkaartDicht } from "../shared/subkaart.js";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import ReviewStep from "./ReviewStep.jsx";
 import JaarFilter, { inJaar, jaarMetOpen } from "./JaarFilter.jsx";
@@ -47,7 +48,8 @@ export default function OpschonenPanel({
 
   onOpenHelp,
 }) {
-  const overigOpen = showOverigReview === null ? pendingOverigReview.length > 0 : showOverigReview;
+  const dicht = useSubkaartDicht(); // V4R4 — in een uitgeklapte kaart niet vanzelf open
+  const overigOpen = showOverigReview === null ? !dicht && pendingOverigReview.length > 0 : showOverigReview;
   const alleOverigOpen = pendingOverigReview;
   const jaar = jaarMetOpen(lijstJaar, overigSummary);
   const zichtbaar = pendingOverigReview.filter(inJaar(jaar));
@@ -56,7 +58,7 @@ export default function OpschonenPanel({
   const priveZichtbaar = zichtbaar.filter((i) => i.type !== "Zakelijk");
   const alleJaren = jaar != null ? ` (ook hun boekingen in andere jaren)` : "";
   const needsJudgment = duplicatePendingBreakdown.onzeker > 0;
-  const duplicatesOpen = showDuplicateDetails === null ? needsJudgment : showDuplicateDetails;
+  const duplicatesOpen = showDuplicateDetails === null ? !dicht && needsJudgment : showDuplicateDetails;
 
   return (
     <div className="space-y-3">

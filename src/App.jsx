@@ -419,7 +419,10 @@ export default function App() {
     // release33V9 — één kaart tegelijk open: een andere kaart openen klapt de vorige dicht, en het geopende
     // paneel komt in beeld (anders bleef bijv. "Herkomst & opschonen" open staan en viel "Import & kwaliteit" buiten beeld).
     const wordtOpen = !expandedLiveRef.current?.[key];
-    startTransition(() => setExpandedCardKeys((prev) => (prev[key] ? { ...prev, [key]: false } : { [key]: true })));
+    // V4R4 — Boska 23-12: een geopende Detailtabellen blijft open tot je hem zelf sluit, ook als je een andere kaart opent.
+    startTransition(() => setExpandedCardKeys((prev) => (prev[key] ? { ...prev, [key]: false }
+      : key === "detailTabellen" ? { ...prev, detailTabellen: true }
+      : { [key]: true, ...(prev.detailTabellen ? { detailTabellen: true } : {}) })));
     if (wordtOpen) {
       setTimeout(() => {
         const el = document.querySelector(`[data-paneel="${key}"]`);
@@ -1077,6 +1080,7 @@ export default function App() {
     transactions, zakelijkeSpaarKeywords, categoryZakelijkPercentage, werkruimteStatus, herkenning,
     leaseSoortWizard: autoWizardStatus?.soort || null,
     reviewedOverigKeys, // V3R3 — "Klopt zo" bij Overig: geen betaaldienst-voorstel
+    reviewedPersonKeys, // V4R3 — idem bij personen (GC re …)
     factuurjaar: bevestigdeControles?.factuurjaar || null,
     verkoopJaar: Number(bevestigdeControles?.verkoopJaar) || null,
     kostenVorigJaar: bevestigdeControles?.kostenVorigJaar || null,
@@ -1533,7 +1537,7 @@ export default function App() {
     incompleteLoansCount, jumpToSection, korRegeling: korJaarActief, leaseDetails, leaseSummary,
     leasesSectionRef, loanDetails, loanSummary, loansSectionRef, overigReviewSectionRef,
     pendingDuplicateCount, pendingIncomeReview, pendingOverigReview, pendingPersonReview, personReviewSectionRef,
-    quarterlyBtwData, rechtsvorm, setDismissedDuplicateNotice, setOpenConfidenceLevel, setShowAangifteYearPicker,
+    quarterlyBtwData, rechtsvorm, setDismissedDuplicateNotice, setShowDuplicateDetails, setOpenConfidenceLevel, setShowAangifteYearPicker,
     setShowMultiYearModal, setShowOverigReview, setShowPersonReview, setShowQuarterlyBtwModal, transactions, startBtwOverzicht: () => startBtwOverzicht(), // beide-V7R8 — komt verderop uit useRapporten
     vpbStatus, yearlyProgress, yearlySummary, zvwStatus,
   });
