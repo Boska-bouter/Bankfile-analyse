@@ -10,7 +10,7 @@ export function useControlerenDashboardCards(p) {
     importControleSectionRef, incomeReviewSectionRef, jumpToSection, overigReviewSectionRef, pendingDuplicateCount,
     pendingIncomeReview, pendingOverigReview, pendingPersonReview, personReviewSectionRef, setDismissedDuplicateNotice,
     setOpenConfidenceLevel, setShowOverigReview, setShowPersonReview, transactions, activeYear = null, setActiveYear = null,
-    balansOpen = null, balansCheckRef = null,
+    balansOpen = null, balansCheckRef = null, aanvullendOpen = 0, aanvullendRef = null,
   } = p;
   // nieuw-V5R7 — jaartal bij de open punten (Boska 16-11)
   const metJaren = (n, jaren) => (n > 0 && jaren?.length ? `${n} (${korteJaren(jaren)})` : n);
@@ -136,8 +136,22 @@ export function useControlerenDashboardCards(p) {
           },
         };
       })()] : []),
+      // V3R7 — Aanvullende controles tellen mee als open punt (stap Controleren), zoals de Balanscheck.
+      ...(aanvullendOpen > 0 && aanvullendRef ? [{
+        key: "aanvullende",
+        title: "Aanvullende controles",
+        icon: <HelpCircle className="h-3.5 w-3.5" />,
+        value: aanvullendOpen,
+        openCount: aanvullendOpen,
+        subtitle: "om te bekijken",
+        tone: "attention",
+        hint: "Naar Aanvullende controles",
+        onClick: () => jumpToSection(aanvullendRef),
+      }] : []),
     ];
   }, [
+    aanvullendOpen,
+    aanvullendRef,
     transactions.length,
     controlerenImportProblemCount,
     confidenceSummary,

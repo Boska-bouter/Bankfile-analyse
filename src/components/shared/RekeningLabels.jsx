@@ -6,7 +6,7 @@ export default function RekeningLabels({ rekeningen }) {
   return (
     <span className="ml-1 inline-flex flex-wrap gap-1 align-middle">
       {lijst.map(([label, n]) => (
-        <span key={label} className={`inline-block rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${label.startsWith("Zakelijk") ? "bg-sky-100 text-sky-800" : label.startsWith("Privé") ? "bg-violet-100 text-violet-800" : "bg-slate-100 text-slate-700"}`}>
+        <span key={label} className={`inline-block rounded-md px-1.5 py-0.5 text-xs font-semibold ${label.startsWith("Zakelijk") ? "bg-sky-100 text-sky-800" : label.startsWith("Privé") ? "bg-violet-100 text-violet-800" : "bg-slate-100 text-slate-700"}`}>
           {label}{lijst.length > 1 ? ` (${n}x)` : ""}
         </span>
       ))}

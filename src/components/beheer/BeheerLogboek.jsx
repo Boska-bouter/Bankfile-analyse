@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { VELD_KLEIN, KNOP_SECUNDAIR_KLEIN } from "../ui/stijl.js";
+import { vraagBevestiging } from "../shared/bevestig.jsx"; // V3R6
 
 // beide-V6R8 — Beheer → Logboek: wie wijzigde wanneer wat (worker/logboek.js, laatste 200 regels, met zoeken).
 // beide-V7R7 — exporteren (CSV voor Excel) en daarna opschonen; boven de grens een waarschuwing (en een mail).
@@ -37,7 +38,7 @@ export default function BeheerLogboek() {
       a.href = url; a.download = `beheerlogboek-${new Date().toISOString().slice(0, 10)}.csv`;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      if (!window.confirm(`Het logboek is gedownload (${d.aantal} regels).\n\nDeze regels nu uit het logboek verwijderen? Doe dit alleen als het bestand goed is opgeslagen.`)) {
+      if (!(await vraagBevestiging({ titel: "Logboek opschonen?", tekst: `Het logboek is gedownload (${d.aantal} regels).\nDeze regels nu uit het logboek verwijderen? Doe dit alleen als het bestand goed is opgeslagen.`, bevestig: "Regels verwijderen", annuleer: "Niet opschonen", gevaar: true }))) {
         setMelding(`Gedownload: ${d.aantal} regels. Het logboek is niet opgeschoond.`);
         return;
       }

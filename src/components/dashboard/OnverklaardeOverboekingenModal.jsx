@@ -6,6 +6,7 @@ import { naamLijktOpEigen } from "../../classification/mogelijkeEigenRekeningen.
 import ExpandableDescription from "../shared/ExpandableDescription.jsx";
 import CategorieSelect from "../shared/CategorieSelect.jsx";
 import { betaalSoort } from "../../classification/classify.js";
+import { vraagBevestiging } from "../shared/bevestig.jsx"; // V3R6
 
 // V73 — bij een verschil in "Controle zakelijk ↔ privé": toont precies welke boekingen aan de andere
 // kant geen tegenboeking hebben (zelfde bedrag, binnen 5 dagen), met per boeking wat je eraan kunt doen.
@@ -40,7 +41,7 @@ function RedenKiezer({ aantal, notitieBasis = "", onOpslaan, onAnnuleer }) {
           <button disabled={!notitie.trim()} onClick={() => kies(REDENEN[3], notitie.trim())} className="rounded-full bg-teal-700 px-3 py-1 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-40">Opslaan</button>
         </div>
       )}
-      <button onClick={onAnnuleer} className="text-[11px] text-slate-500 underline decoration-dotted">Annuleren</button>
+      <button onClick={onAnnuleer} className="text-xs text-slate-500 underline decoration-dotted">Annuleren</button>
     </div>
   );
 }
@@ -52,7 +53,7 @@ const normIban = (x) => String(x || "").replace(/\s/g, "").toUpperCase();
 const ibanTekst = (x) => normIban(x).replace(/(.{4})(?=.)/g, "$1 ");
 // nieuw-V4R9 — de huidige indeling duidelijk in beeld (melding Boska 15-11: "er staat niet bij in welke categorie het nu ingedeeld is").
 const Indeling = ({ categorie, aantal }) => (
-  <span className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${hoofdKleur(mainCategoryOf(categorie))}`}>
+  <span className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-xs font-semibold ${hoofdKleur(mainCategoryOf(categorie))}`}>
     {keuzeLabel(categorie)}{aantal ? ` (${aantal})` : ""}
   </span>
 );
@@ -67,13 +68,13 @@ function Boeking({ tx, kant, sleutel, openSleutel, setOpenSleutel, onToelichten:
   return (
                 <div className={`p-2.5 text-xs ${aangepast ? "bg-slate-50" : ""}`}>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-medium ${kant === "Zakelijk" ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}`}>
+                    <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-xs font-medium ${kant === "Zakelijk" ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}`}>
                       {kant === "Zakelijk" ? "Zakelijke rekening" : "Privérekening"}
                     </span>
                     <div className="flex-1 min-w-[9rem]">
                       <p className="font-medium truncate">{tx.counterparty || tx.description || "(geen omschrijving)"}</p>
-                      <ExpandableDescription tx={tx} className="text-[11px] text-slate-400" />
-                      <p className="text-[11px] text-slate-400 font-mono select-all">
+                      <ExpandableDescription tx={tx} className="text-xs text-slate-400" />
+                      <p className="text-xs text-slate-400 font-mono select-all">
                         {tx.date.toLocaleDateString("nl-NL")} · {tx.counterpartyIban || "geen tegenrekening"}
                       </p>
                     </div>
@@ -107,16 +108,16 @@ function Boeking({ tx, kant, sleutel, openSleutel, setOpenSleutel, onToelichten:
                         >
                           Indelen als interne overboeking
                         </button>
-                        <span className="text-[11px] text-slate-400">Kwam dit geld niet van zakelijk (bijv. terugbetaling)? Dan hoort het hier niet.</span>
+                        <span className="text-xs text-slate-400">Kwam dit geld niet van zakelijk (bijv. terugbetaling)? Dan hoort het hier niet.</span>
                       </>
                     ) : kant === "Prive" ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] text-slate-500"><Lock className="h-3 w-3" /> Herkend op rekeningnummer — de categorie ligt vast. Controleer of het zakelijke bankbestand compleet is.</span>
+                      <span className="inline-flex items-center gap-1 text-xs text-slate-500"><Lock className="h-3 w-3" /> Herkend op rekeningnummer — de categorie ligt vast. Controleer of het zakelijke bankbestand compleet is.</span>
                     ) : opwaardering ? (
-                      <span className="text-[11px] text-slate-500">
+                      <span className="text-xs text-slate-500">
                         Dit is een opwaardering van een betaaldienst: het geld staat daarna als tegoed bij die dienst, niet op de privérekening.
                       </span>
                     ) : (
-                      <span className="text-[11px] text-slate-500">
+                      <span className="text-xs text-slate-500">
                         {tx.amount > 0
                           ? "Op de privérekening staat geen betaling met dit bedrag. Klopt de indeling niet (bijv. een terugbetaling of inkomsten), kies dan Categorie wijzigen."
                           : "Op de privérekening staat geen ontvangst met dit bedrag. Klopt de indeling niet (bijv. een zakelijke uitgave of terugbetaling), kies dan Categorie wijzigen."}
@@ -229,15 +230,15 @@ export default function OnverklaardeOverboekingenModal({ items: itemsNu, toegeli
                       Ja, alle {lijst.length} kloppen
                     </button>
                   )}
-                  <button onClick={() => setGroepOpen((p) => ({ ...p, [iban]: !p[iban] }))} className="text-[11px] text-slate-500 underline decoration-dotted">
+                  <button onClick={() => setGroepOpen((p) => ({ ...p, [iban]: !p[iban] }))} className="text-xs text-slate-500 underline decoration-dotted">
                     {groepOpen[iban] ? "Boekingen verbergen" : "Boekingen tonen"}
                   </button>
                 </div>
                 {kanToch && !bekijken && (
-                  <p className="mt-1.5 text-[11px] text-slate-500">
+                  <p className="mt-1.5 text-xs text-slate-500">
                     De naam lijkt niet op de rekeninghouder of het bedrijf, dus waarschijnlijk geen eigen rekening.{" "}
-                    <button onClick={() => {
-                      if (!window.confirm(`Is ${ibanTekst(iban)} (${alleNamen || naam}) toch een eigen rekening van de rekeninghouder?`)) return;
+                    <button onClick={async () => {
+                      if (!(await vraagBevestiging({ titel: "Toch een eigen rekening?", tekst: `Is ${ibanTekst(iban)} (${alleNamen || naam}) toch een eigen rekening van de rekeninghouder?`, bevestig: "Ja, eigen rekening" }))) return;
                       onEigenRekeningToevoegen(iban, kanten.includes("Zakelijk") ? "Prive" : "Zakelijk");
                       onToelichten?.(lijst.map((x) => ({ sleutel: x.sleutel })), { reden: "contant", redenTekst: "Eigen rekening buiten dit dossier (niet geladen)", notitie: ibanTekst(iban) });
                     }} className="underline decoration-dotted hover:text-slate-700">Toch een eigen rekening?</button>
@@ -271,7 +272,7 @@ export default function OnverklaardeOverboekingenModal({ items: itemsNu, toegeli
               <summary className="cursor-pointer px-3 py-2 text-xs font-semibold text-slate-700">
                 Buiten de gezamenlijke periode — niet te controleren ({buitenPeriode.length})
               </summary>
-              <p className="px-3 pb-2 text-[11px] text-slate-500">
+              <p className="px-3 pb-2 text-xs text-slate-500">
                 {eenzijdigTekst ? `Geladen: ${eenzijdigTekst}. ` : ""}In die maanden is de andere rekening niet geladen, dus het bedrag kan daar niet teruggevonden worden. Deze boekingen tellen niet als open punt. Laad je de ontbrekende afschriften alsnog, dan worden ze vanzelf gecontroleerd. De indeling (categorie) verandert hier niet door.
               </p>
               <div className="divide-y divide-slate-100 border-t border-slate-200 bg-white">
@@ -289,13 +290,13 @@ export default function OnverklaardeOverboekingenModal({ items: itemsNu, toegeli
           {toegelicht.length > 0 && (
             <div className="mt-4">
               <p className="text-xs font-semibold text-slate-700 mb-1.5 flex items-center gap-1"><Check className="h-3.5 w-3.5 text-emerald-600" /> Contant, gepind, aan anderen of naar een eigen rekening die niet is geladen ({toegelichtNu.length})</p>
-              <p className="text-[11px] text-slate-500 mb-1.5">Een aangepaste boeking blijft hier staan met "Aangepast naar …".</p>
+              <p className="text-xs text-slate-500 mb-1.5">Een aangepaste boeking blijft hier staan met "Aangepast naar …".</p>
               <div className="divide-y divide-slate-100 border border-slate-100 rounded-lg">
                 {toegelicht.map(({ tx, kant, sleutel, uitleg, aangepast }) => aangepast ? (
                   <div key={sleutel} className="p-2.5 text-xs flex flex-wrap items-center gap-2 bg-slate-50">
                     <div className="flex-1 min-w-[10rem]">
                       <p className="font-medium truncate">{tx.counterparty || tx.description || "(geen omschrijving)"} <span className="text-slate-400 font-normal">· {kant === "Zakelijk" ? "zakelijk" : "privé"} · {tx.date.toLocaleDateString("nl-NL")}</span></p>
-                      <p className="text-[11px] text-emerald-800 flex items-center gap-1"><Check className="h-3 w-3" /> Aangepast naar <Indeling categorie={tx.category} />. Telt niet meer mee in deze controle.</p>
+                      <p className="text-xs text-emerald-800 flex items-center gap-1"><Check className="h-3 w-3" /> Aangepast naar <Indeling categorie={tx.category} />. Telt niet meer mee in deze controle.</p>
                     </div>
                     <span className="shrink-0 font-mono text-slate-700 w-24 text-right">{eur(tx.amount)}</span>
                   </div>
@@ -303,15 +304,15 @@ export default function OnverklaardeOverboekingenModal({ items: itemsNu, toegeli
                   <div key={sleutel} className="p-2.5 text-xs flex flex-wrap items-center gap-2">
                     <div className="flex-1 min-w-[10rem]">
                       <p className="font-medium truncate">{tx.counterparty || tx.description || "(geen omschrijving)"} <span className="text-slate-400 font-normal">· {kant === "Zakelijk" ? "zakelijk" : "privé"} · {tx.date.toLocaleDateString("nl-NL")}</span></p>
-                      <p className="text-[11px] text-slate-500">{uitleg?.redenTekst}{uitleg?.notitie ? ` — ${uitleg.notitie}` : ""}</p>
+                      <p className="text-xs text-slate-500">{uitleg?.redenTekst}{uitleg?.notitie ? ` — ${uitleg.notitie}` : ""}</p>
                     </div>
                     {onRequestChange && !(tx.transferLocked && !tx.transferAanpasbaar) ? (
                       <CategorieSelect value={tx.category} onChange={(c) => onRequestChange(tx, { category: c, type: tx.type })}
-                        className={`shrink-0 max-w-[13rem] rounded-md px-1.5 py-1 text-[11px] font-medium border-0 focus:outline-none focus:ring-2 focus:ring-emerald-500 ${hoofdKleur(mainCategoryOf(tx.category))}`} />
+                        className={`shrink-0 max-w-[13rem] rounded-md px-1.5 py-1 text-xs font-medium border-0 focus:outline-none focus:ring-2 focus:ring-emerald-500 ${hoofdKleur(mainCategoryOf(tx.category))}`} />
                     ) : <Indeling categorie={tx.category} />}
                     <span className="shrink-0 font-mono text-slate-700 w-24 text-right">{eur(tx.amount)}</span>
                     {uitleg?.automatisch
-                      ? <span className="text-[11px] text-slate-400" title="Automatisch: deze rekening staat bij Instellingen → Eigen rekeningen zonder bankbestand. Verwijder hem daar om dit terug te draaien.">automatisch</span>
+                      ? <span className="text-xs text-slate-400" title="Automatisch: deze rekening staat bij Instellingen → Eigen rekeningen zonder bankbestand. Verwijder hem daar om dit terug te draaien.">automatisch</span>
                       : onHerroepToelichting && <button onClick={() => onHerroepToelichting(sleutel)} className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-slate-600 hover:bg-slate-50">Intrekken</button>}
                   </div>
                 ))}

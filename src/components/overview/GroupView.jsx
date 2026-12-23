@@ -72,7 +72,7 @@ export function CategorySummaryCard({ group, categoryBtwRates, btwVerlegd, onOpe
       <h3 className="text-sm font-semibold text-slate-900 mb-3 flex items-center gap-2">
         {titel || <>Categorieën — {group.label}</>}
         {onOpenHelp && <HelpHint chapter="categorieen-overzicht" onOpen={onOpenHelp} />}
-        <label className="ml-auto inline-flex items-center gap-1 text-[11px] font-normal normal-case text-slate-400 cursor-pointer select-none" title="Toon elke soort apart (bijv. Boodschappen, Kleding, Huur) in plaats van per groep">
+        <label className="ml-auto inline-flex items-center gap-1 text-xs font-normal normal-case text-slate-400 cursor-pointer select-none" title="Toon elke soort apart (bijv. Boodschappen, Kleding, Huur) in plaats van per groep">
           <input type="checkbox" checked={toonFijn} onChange={(e) => setToonFijn(e.target.checked)} className="h-3 w-3" />
           alle soorten tonen
         </label>
@@ -129,7 +129,7 @@ export function CategorySummaryCard({ group, categoryBtwRates, btwVerlegd, onOpe
                   subtypesPresent.map((s) => (
                     <tr key={`${c}__${s}`} className="border-b border-slate-50 bg-slate-50/60">
                       <td className="py-1 pl-6">
-                        <span className={`inline-block rounded-md px-1.5 py-0.5 text-[11px] font-medium truncate max-w-[16rem] ${CATEGORY_COLOR[s === PRIVE_OPNAME_WEERGAVE ? "Privé opnames" : s] || "bg-slate-200 text-slate-700"}`} title={s === PRIVE_OPNAME_WEERGAVE ? "Alles wat privé van de zakelijke rekening is betaald (opnames, boodschappen, winkels, vrije tijd, wonen, telecom, verzekeringen, schulden). De losse soorten zie je met \"alle soorten tonen\"." : undefined}>{s}</span>
+                        <span className={`inline-block rounded-md px-1.5 py-0.5 text-xs font-medium truncate max-w-[16rem] ${CATEGORY_COLOR[s === PRIVE_OPNAME_WEERGAVE ? "Privé opnames" : s] || "bg-slate-200 text-slate-700"}`} title={s === PRIVE_OPNAME_WEERGAVE ? "Alles wat privé van de zakelijke rekening is betaald (opnames, boodschappen, winkels, vrije tijd, wonen, telecom, verzekeringen, schulden). De losse soorten zie je met \"alle soorten tonen\"." : undefined}>{s}</span>
                       </td>
                       <td className="py-1 px-2 text-right font-mono text-xs whitespace-nowrap text-slate-500">{eur(subRows[s].amount)}</td>
                       {!zonderBtw && <td className="py-1 px-2 text-right font-mono text-xs whitespace-nowrap text-slate-400">{eur(subRows[s].btw)}</td>}
@@ -142,7 +142,7 @@ export function CategorySummaryCard({ group, categoryBtwRates, btwVerlegd, onOpe
         </tbody>
         <tfoot>
           <tr className="border-t border-slate-200 font-semibold">
-            <td className="pt-2">Totaal {!group.items.every((t) => t.isMirror) && <span className="font-normal text-[11px] text-slate-400">(verandering van het saldo)</span>}</td>
+            <td className="pt-2">Totaal {!group.items.every((t) => t.isMirror) && <span className="font-normal text-xs text-slate-400">(verandering van het saldo)</span>}</td>
             <td className="pt-2 px-2 text-right font-mono">{eur(grandTotal)}</td>
             {!zonderBtw && <td className="pt-2 px-2 text-right font-mono">{eur(grandBtw)}</td>}
             {!zonderBtw && <td className="pt-2 text-right font-mono">{eur(grandTotal - grandBtw)}</td>}
@@ -157,7 +157,7 @@ export function CategorySummaryCard({ group, categoryBtwRates, btwVerlegd, onOpe
             <span className="ml-auto font-mono font-normal">{eur(opnames.reduce((a, r) => a + r.bedrag, 0))}</span>
           </button>
           {terugVanPrive !== 0 && (
-            <p className="px-3 pb-2 -mt-1 text-[11px] text-slate-500">
+            <p className="px-3 pb-2 -mt-1 text-xs text-slate-500">
               Opgenomen {eur(opnames.reduce((a, r) => a + r.bedrag, 0))}, {toonFijn ? "teruggestort" : "teruggestort of terugbetaald"} {eur(terugVanPrive)}: netto naar privé {eur(opnames.reduce((a, r) => a + r.bedrag, 0) + terugVanPrive)}. {toonFijn ? "Dat nettobedrag staat bij de controle zakelijk ↔ privé." : ` De controle zakelijk ↔ privé telt alleen de soort Privé opnames en terugboekingen: ${eur(Math.round(group.items.filter((t) => !t.isMirror && (t.category === "Privé opnames" || t.category === "Terugboeking van privé")).reduce((x, t) => x + t.amount, 0) * 100) / 100)}.`}{(() => { const ov = Math.round((group.items.filter((t) => mainCategoryOf(t.category) === "Privé" || teltAlsPriveOpname(t)).reduce((a, t) => a + t.amount, 0) - (opnames.reduce((a, r) => a + r.bedrag, 0) + terugVanPrive)) * 100) / 100; return Math.abs(ov) >= 0.01 ? ` De regel Privé in de tabel bevat daarnaast ${eur(ov)} aan andere privéboekingen.` : ""; })()}
             </p>
           )}
@@ -205,7 +205,7 @@ const DetailRij = memo(function DetailRij({ t, cpOpen, descOpen, bewerken, noteD
             {heeftConfirm && (
               <button
                 onClick={() => acties.call("onConfirmCorrect", t)}
-                className="inline-flex items-center gap-0.5 rounded-md border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700 hover:bg-emerald-100"
+                className="inline-flex items-center gap-0.5 rounded-md border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100"
                 title="Categorie en subtype kloppen — bevestigen (wordt voortaan 🟢)"
               >
                 ✓ OK
@@ -244,7 +244,7 @@ const DetailRij = memo(function DetailRij({ t, cpOpen, descOpen, bewerken, noteD
               "Wordt de categorie gewijzigd, dan wordt de originele zakelijke boeking aangepast; " +
               "is die geen privé-opname/terugboeking meer, dan verdwijnt deze spiegel vanzelf."}
           >
-            Privé <span className="text-[11px] font-normal">↔ spiegel</span>
+            Privé <span className="text-xs font-normal">↔ spiegel</span>
           </span>
         ) : (
         <span
@@ -530,11 +530,11 @@ export function DetailTable({
                   <p className="text-xs text-slate-500 mb-2">Filter op periode</p>
                   <div className="space-y-2">
                     <div>
-                      <label className="block text-[11px] text-slate-400 mb-0.5">Van</label>
+                      <label className="block text-xs text-slate-400 mb-0.5">Van</label>
                       <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="w-full min-w-0 max-w-full box-border rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm" style={{ minWidth: 0, maxWidth: "100%", boxSizing: "border-box", WebkitAppearance: "none", appearance: "none", display: "block" }} />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-slate-400 mb-0.5">Tot en met</label>
+                      <label className="block text-xs text-slate-400 mb-0.5">Tot en met</label>
                       <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="w-full min-w-0 max-w-full box-border rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm" style={{ minWidth: 0, maxWidth: "100%", boxSizing: "border-box", WebkitAppearance: "none", appearance: "none", display: "block" }} />
                     </div>
                   </div>

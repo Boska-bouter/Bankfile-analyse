@@ -1,6 +1,7 @@
 // beide-V7R8 — rapporten uit App.jsx gehaald: indicatieve aangifteberekening (voorstel), samenvatting voor de klant,
 // onderbouwing en BTW per kwartaal, elk met jaarkeuze en voorbeeldvenster (download, print). App geeft de dossiergegevens
 // mee; de hook houdt welk rapport openstaat en geeft de vensters terug als `rapportVensters`.
+import { korHeelJaar } from "../tax/korPeriode.js";
 import { useState } from "react";
 import { berekenBetrouwbaarheid, maakBevestigd } from "../calc/eenvoudig.js";
 import AangifteVoorstelPreviewModal from "../components/modals/AangifteVoorstelPreviewModal.jsx";
@@ -23,6 +24,7 @@ import { printHtmlDocument } from "./printReport.js";
 import { buildPriveSamenvattingHtml } from "./prive/budgetRapport.js";
 import { metRapportKop } from "./rapportKop.js";
 import { voorlopigPerJaar } from "./voorlopigeAanslag.js";
+import { toonMelding } from "../components/shared/bevestig.jsx"; // V3R6
 
 export function useRapporten({
   accountTypeByFile, activaDetails, activaSummary, activeYear, alleStappen, beginsaldoZakelijk, autoActivaDetails, autoStatus,
@@ -63,7 +65,7 @@ export function useRapporten({
   const exportAangiftevoorstel = (yearsOverride, balans = "zonder") => {
     const targetYears = yearsOverride || selectedAangifteYears;
     if (targetYears.length === 0) {
-      window.alert("Selecteer minstens één jaar.");
+      toonMelding("Selecteer minstens één jaar.");
       return;
     }
     if (yearsOverride) setSelectedAangifteYears(yearsOverride);
@@ -91,7 +93,7 @@ export function useRapporten({
     let delen = [];
     let btwSaldo = null;
     let aftrekken = null, belastbaar = null, hkNoot = null;
-    if (!korRegeling) {
+    if (!korHeelJaar(y)) { // V3R5
       const q = computeQuarterlyBtwForYear(classified, y, effectiveCategoryBtwRates, btwVerlegd, voorbelastingExcluded, periodeQuarterOverrides, huurZakelijkPercentageStatus, categoryZakelijkPercentageEff, autoStatus, heeftLeaseAutoDossierBreed, energieZakelijkPercentageStatus, gemeentelijkeKostenZakelijkPercentageStatus, computeBtwPrivegebruikAuto(y, { leaseSummary, leaseDetails, autoActivaDetails, autoWizardStatus, autoStatus, classified, categoryBtwRates: effectiveCategoryBtwRates, btwVerlegd, rechtsvorm }));
       btwSaldo = [1, 2, 3, 4].reduce((acc, k) => { const r = q.find((i) => i.kwartaal === k); return acc + (r ? r.verschuldigdBtw21 + r.verschuldigdBtw9 - r.voorbelasting + (r.btwPrivegebruikAuto || 0) : 0); }, 0);
     }

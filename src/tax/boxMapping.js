@@ -1,4 +1,5 @@
 import { fiscalTreatmentOf, isKorFiscaal } from "../classification/categories.js";
+import { heeftKorPeriode } from "./korPeriode.js";
 import { computeBtw } from "./btw.js";
 import { AUTOKOSTEN_CATEGORIEN } from "./autoBijtelling.js";
 import { effectiveZakelijkPercentage, rawBtw } from "./categorySplit.js";
@@ -45,8 +46,19 @@ const BELASTINGEN_GEEN_KOSTENPOST_ALLE = [
   "Belastingen: Naheffingen OB voorgaande jaren", "Belastingen: Naheffingen IB voorgaande jaren",
 ];
 // V3R2 — onder de KOR is "Belastingen: OB" een kostenpost (zie setKorFiscaal in categories.js): dan bij Andere kosten.
+// V3R5 — met een KOR-periode staat "Belastingen: OB" in beide lijsten; per boeking beslist fiscalTreatmentOf(cat, tx) waar hij telt (inCats).
 const RUBRIEK_ANDERE_KOSTEN_FN = () => (isKorFiscaal() ? [...RUBRIEK_ANDERE_KOSTEN_BASIS, "Belastingen: OB"] : RUBRIEK_ANDERE_KOSTEN_BASIS);
-const BELASTINGEN_GEEN_KOSTENPOST_FN = () => (isKorFiscaal() ? BELASTINGEN_GEEN_KOSTENPOST_ALLE.filter((c) => c !== "Belastingen: OB") : BELASTINGEN_GEEN_KOSTENPOST_ALLE);
+const BELASTINGEN_GEEN_KOSTENPOST_FN = () => (isKorFiscaal() && !heeftKorPeriode() ? BELASTINGEN_GEEN_KOSTENPOST_ALLE.filter((c) => c !== "Belastingen: OB") : BELASTINGEN_GEEN_KOSTENPOST_ALLE);
+// Een OB-boeking telt bij de kosten als hij onder de KOR valt, anders bij de afdrachten. Bij een lijst met beide soorten (of een
+// losse categorie) bepaalt de lijst zelf: komt er een kostencategorie in voor, dan alleen de KOR-boekingen.
+const isGeenLijst = (cats) => cats.length > 0 && cats.every((c) => BELASTINGEN_GEEN_KOSTENPOST_ALLE.includes(c));
+export function inCats(tx, cats, soort = null) {
+  if (!cats.includes(tx.category)) return false;
+  if (tx.category !== "Belastingen: OB" || !heeftKorPeriode()) return true;
+  const kosten = fiscalTreatmentOf(tx.category, tx) === "kosten";
+  const lijstSoort = soort || (isGeenLijst(cats) ? "geen" : "kosten");
+  return lijstSoort === "geen" ? !kosten : kosten;
+}
 // Alles wat hierboven niet met naam genoemd wordt, en dus zonder toelichting in "nog niet
 // ingedeeld" terecht zou komen als het toch een keer als Zakelijk voorkomt.
 const AL_APART_BEHANDELD = ["Zakelijk - apparatuur/machines", "Verkoop activa", "Leningen", "Lease (financieel)"];
@@ -65,7 +77,7 @@ const eur0 = (n) => `€ ${Number(n || 0).toLocaleString("nl-NL", { minimumFract
 // Privéonttrekkingen bleef leeg, want die categorieën zijn fiscaal "geen"). Ze tellen niet mee in de winst.
 const PRIVE_MUTATIE = new Set([...RUBRIEK_ONTTREKKINGEN, ...RUBRIEK_STORTINGEN]);
 export function zakItemsVoorIb(classified, year, categoryZakelijkPercentage = null, autoStatus = null) {
-  return classified.filter((tx) => !tx.isMirror && tx.year === year && (fiscalTreatmentOf(tx.category) !== "geen"
+  return classified.filter((tx) => !tx.isMirror && tx.year === year && (fiscalTreatmentOf(tx.category, tx) !== "geen"
     || (PRIVE_MUTATIE.has(tx.category) && tx.type === "Zakelijk")
     || effectiveZakelijkPercentage(tx.category, year, categoryZakelijkPercentage, autoStatus, false, tx) > 0));
 }
@@ -81,11 +93,11 @@ export function computeIbBoxMapping(zakItems, loanRenteForYear, leaseRenteForYea
   const factorFor = (category, tx = null) => {
     // beide-V9R9 — privé-categorie met een zakelijk percentage: alleen dat deel (zelfde als yearlySummary.js).
     if (PRIVE_MUTATIE.has(category)) return 1;
-    if (year != null && fiscalTreatmentOf(category) === "geen") return effectiveZakelijkPercentage(category, year, categoryZakelijkPercentage, autoStatus, heeftLeaseAuto, tx) / 100;
-    if (year == null || fiscalTreatmentOf(category) !== "kosten") return 1;
+    if (year != null && fiscalTreatmentOf(category, tx) === "geen") return effectiveZakelijkPercentage(category, year, categoryZakelijkPercentage, autoStatus, heeftLeaseAuto, tx) / 100;
+    if (year == null || fiscalTreatmentOf(category, tx) !== "kosten") return 1;
     return effectiveZakelijkPercentage(category, year, categoryZakelijkPercentage, autoStatus, heeftLeaseAuto, tx) / 100;
   };
-  const sumCat = (cats) => Math.abs(zakItems.filter((tx) => cats.includes(tx.category)).reduce((a, tx) => a + tx.amount * factorFor(tx.category, tx), 0));
+  const sumCat = (cats) => Math.abs(zakItems.filter((tx) => inCats(tx, cats)).reduce((a, tx) => a + tx.amount * factorFor(tx.category, tx), 0));
   const perCategorieVan = (cats) =>
     cats.map((c) => ({ categorie: c, totaal: sumCat([c]) })).filter((r) => r.totaal > 0);
   const rubriek = (naam, cats, toelichting) => ({
@@ -97,11 +109,11 @@ export function computeIbBoxMapping(zakItems, loanRenteForYear, leaseRenteForYea
   // correctie die elders al gebeurt (summary.winst in yearlySummary.js, en de netto-kolom van het
   // categorieoverzicht in het aangiftevoorstel zelf), nu ook toegepast op de rubrieken hieronder
   // zodat de losse regels van deze winst-en-verliesrekening optellen tot hetzelfde resultaat.
-  const nettoOf = (tx) => (tx.amount - (fiscalTreatmentOf(tx.category) === "geen" ? rawBtw(tx, categoryBtwRates || {}, btwVerlegd) : computeBtw(tx, categoryBtwRates || {}, btwVerlegd))) * factorFor(tx.category, tx);
-  const sumCatNetto = (cats) => Math.abs(zakItems.filter((tx) => cats.includes(tx.category)).reduce((a, tx) => a + nettoOf(tx), 0));
+  const nettoOf = (tx) => (tx.amount - (fiscalTreatmentOf(tx.category, tx) === "geen" ? rawBtw(tx, categoryBtwRates || {}, btwVerlegd) : computeBtw(tx, categoryBtwRates || {}, btwVerlegd))) * factorFor(tx.category, tx);
+  const sumCatNetto = (cats) => Math.abs(zakItems.filter((tx) => inCats(tx, cats)).reduce((a, tx) => a + nettoOf(tx), 0));
   // 15V5: voor KOSTEN-categorieën met per saldo een teruggave (bijv. een netto creditboeking op Brandstof):
   // geen abs, want de winst telt zo'n teruggave als opbrengst — met abs() telde ze in de rubrieken als kosten.
-  const sumKostenNettoGetekend = (cats) => -zakItems.filter((tx) => cats.includes(tx.category)).reduce((a, tx) => a + nettoOf(tx), 0);
+  const sumKostenNettoGetekend = (cats) => -zakItems.filter((tx) => inCats(tx, cats, "kosten")).reduce((a, tx) => a + nettoOf(tx), 0);
   const perCategorieVanNetto = (cats) =>
     cats.map((c) => ({ categorie: c, totaal: sumCatNetto([c]) })).filter((r) => r.totaal > 0);
   const rubriekNetto = (naam, cats, toelichting) => ({
@@ -114,7 +126,7 @@ export function computeIbBoxMapping(zakItems, loanRenteForYear, leaseRenteForYea
   // betaalde premie of kosten: per categorie twee regels, betaald en ontvangen. Het rubriektotaal (per saldo) blijft gelijk.
   const ONTVANGEN_NAAM = { "Verzekering: Zakelijk": "Schade-uitkering verzekering (ontvangen)", "Verzekeringen": "Schade-uitkering verzekering (ontvangen)" };
   const kostRegels = (naam, cats) => {
-    const items = zakItems.filter((tx) => cats.includes(tx.category));
+    const items = zakItems.filter((tx) => inCats(tx, cats, "kosten"));
     const betaald = -items.filter((tx) => tx.amount < 0).reduce((a, tx) => a + nettoOf(tx), 0);
     const ontvangen = -items.filter((tx) => tx.amount > 0).reduce((a, tx) => a + nettoOf(tx), 0);
     const ontvNaam = cats.length === 1 && cats[0] === "Schade-uitkering verzekering" ? "Schade-uitkering verzekering" : ONTVANGEN_NAAM[cats[0]] || `${naam} (ontvangen)`;

@@ -18,17 +18,22 @@ export const rechtVoorSoort = (soorten, soort, recht, accountRecht) =>
 export function useDossierSoort({ soorten, soortDossier, setSoortDossier, heeftDossier, setDialog, onNieuwDossier }) {
   const beschikbaar = useMemo(() => beschikbareSoorten(soorten), [soorten]);
   const [verder, setVerder] = useState(null); // wat er na de keuze gebeurt (Eenvoudig/Uitgebreid kiezen)
+  const [gekozen, setGekozen] = useState(false); // V3R7 — pas na een keuze toont de zijbalk de soort en de rekeninghouder
 
   // Nieuw dossier: met één soort meteen door, met meer eerst de vraag.
   const startMetSoort = (daarna) => {
-    if (beschikbaar.length === 1) { setSoortDossier(beschikbaar[0]); daarna(beschikbaar[0]); return; }
+    if (beschikbaar.length === 1) { setSoortDossier(beschikbaar[0]); setGekozen(true); daarna(beschikbaar[0]); return; }
+    setGekozen(false);
     setVerder(() => daarna);
   };
-  const keuze = verder ? (
+  // V3R7 — vierde keuze "Bestaand dossier openen" (mockup V3R7): onOpenen opent het kiesvenster voor een dossierbestand.
+  const keuzeVoor = (onOpenen = null) => verder ? (
     <SoortKeuze beschikbaar={beschikbaar}
-      onKies={(s) => { const v = verder; setVerder(null); setSoortDossier(s); v(s); }}
+      onKies={(s) => { const v = verder; setVerder(null); setSoortDossier(s); setGekozen(true); v(s); }}
+      onOpenen={onOpenen ? () => { setVerder(null); onOpenen(); } : null}
       onClose={() => setVerder(null)} />
   ) : null;
+  const keuze = keuzeVoor();
 
   // Geladen of hervat dossier van een soort zonder abonnement: melden, met de weg naar een abonnement of een nieuw dossier.
   const soortBekend = !!soorten && typeof soorten === "object";
@@ -46,5 +51,5 @@ export function useDossierSoort({ soorten, soortDossier, setSoortDossier, heeftD
     });
   }, [toegestaan, heeftDossier, soortDossier]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { beschikbaar, startMetSoort, keuze, toegestaan, meerdereSoorten: beschikbaar.length > 1 };
+  return { beschikbaar, startMetSoort, keuze, keuzeVoor, gekozen: gekozen || !!heeftDossier, kiest: !!verder, toegestaan, meerdereSoorten: beschikbaar.length > 1 };
 }

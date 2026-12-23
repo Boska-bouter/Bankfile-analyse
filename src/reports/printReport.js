@@ -1,3 +1,4 @@
+import { toonMelding } from "../components/shared/bevestig.jsx"; // V3R6
 // beide-V8R0 — het zakelijke geldstroomoverzicht (buildReportHtml/printReport) is weg (wens Boska 27-10); hier staat
 // alleen nog het printen van een kant-en-klaar HTML-rapport.
 
@@ -7,8 +8,8 @@ export function printHtmlDocument(html) {
     (typeof window.navigator.standalone !== "undefined" && window.navigator.standalone) ||
     (typeof window.matchMedia === "function" && window.matchMedia("(display-mode: standalone)").matches);
   if (isStandaloneApp) {
-    window.alert(
-      "Printen lukt helaas niet vanuit de app-versie op het beginscherm — dit is een bekende beperking van iOS zelf.\n\n" +
+    toonMelding(
+      "Printen lukt helaas niet vanuit de app-versie op het beginscherm. Dat is een beperking van iOS zelf.\n" +
         'Gebruik in plaats daarvan "Downloaden": open het gedownloade bestand daarna in de browser, en gebruik van daaruit het deel-menu om te printen of als PDF op te slaan.'
     );
     return;
@@ -29,5 +30,5 @@ export function printHtmlDocument(html) {
       try { win.close(); } catch (e2) { /* ignore */ }
     }
   }
-  window.alert('Kon geen nieuw venster openen om te printen — gebruik in plaats daarvan "Downloaden".');
+  toonMelding('Kon geen nieuw venster openen om te printen. Gebruik in plaats daarvan "Downloaden".');
 }

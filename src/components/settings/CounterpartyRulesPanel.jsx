@@ -68,10 +68,10 @@ export default function CounterpartyRulesPanel({ overridesByCounterparty, setOve
                     <p className="text-xs font-medium truncate flex items-center gap-1.5">
                       {r.displayName}
                       {r.viaIban && (
-                        <span className="shrink-0 rounded-md bg-indigo-100 text-indigo-700 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide">IBAN</span>
+                        <span className="shrink-0 rounded-md bg-indigo-100 text-indigo-700 px-1.5 py-0.5 text-xs font-semibold uppercase tracking-wide">IBAN</span>
                       )}
                     </p>
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-xs text-slate-400">
                       {r.sign} ·{" "}
                       <span className={`inline-block rounded-md px-1.5 py-0.5 font-medium ${hoofdKleur(mainCategoryOf(r.category))}`}>
                         {mainCategoryOf(r.category)}

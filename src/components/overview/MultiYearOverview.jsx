@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { korHeelJaar, heeftKorPeriode } from "../../tax/korPeriode.js";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { eurTight } from "../../utils/amounts.js";
 import { estimateIncomeTax, estimateZvw } from "../../tax/incomeTax.js";
@@ -70,7 +71,7 @@ export default function MultiYearOverview({
     // computeBusinessAdvies, anders verdwijnt dit bedrag zodra priUitgegeven > 0 is.
     const effectievePriveUitgegeven =
       (summary.priUitgegeven > 0 ? summary.priUitgegeven : summary.uitkeringenAanPrive) + (summary.persoonlijkVanZakelijkeRekening || 0);
-    const verschil = (summary.winstWv ?? summary.winst) - effectievePriveUitgegeven - (korRegeling ? 0 : openOB) - ibBelastingEffectief;
+    const verschil = (summary.winstWv ?? summary.winst) - effectievePriveUitgegeven - (korRegeling && korHeelJaar(year) ? 0 : openOB) - ibBelastingEffectief;
     return { summary, openOB, ibEstimate, zvwEstimate, ibGedaan, zvwGedaan, priUitgegevenIsAanname, effectievePriveUitgegeven, verschil };
   };
 
@@ -114,7 +115,7 @@ export default function MultiYearOverview({
                 <th className="text-right font-medium py-2 px-3" title="Netto omzet min zakelijke kosten min aftrekbare rente — zelfde bedrag als 'Resultaat uit onderneming' in de indicatieve aangifteberekening">WUO (netto)</th>
                 <th className="text-right font-medium py-2 px-3">Overboeking naar privé</th>
                 <th className="text-right font-medium py-2 px-3">Privé uitgaven</th>
-                {!korRegeling && <th className="text-right font-medium py-2 px-3">Te betalen BTW</th>}
+                {!(korRegeling && !heeftKorPeriode()) && <th className="text-right font-medium py-2 px-3">Te betalen BTW</th>}
                 <th
                   className="text-right font-medium py-2 px-3"
                   title="Grove basisindicatie over de winst — zonder zelfstandigenaftrek, startersaftrek of heffingskortingen. Zie de Indicatieve aangifteberekening voor de uitgebreidere berekening met de persoonlijke fiscale aannames."
@@ -155,7 +156,7 @@ export default function MultiYearOverview({
                     <td className="py-2 pr-3 font-medium">{year}</td>
                     <td className="py-2 px-3 text-right font-mono text-emerald-700 whitespace-nowrap">{eurTight(summary.zakelijkeInkomsten)}</td>
                     <td className="py-2 px-3 text-right font-mono text-slate-500 whitespace-nowrap">-{eurTight(summary.verschuldigdBtw)}</td>
-                    <td className="py-2 px-3 text-right font-mono font-medium whitespace-nowrap">{eurTight(summary.zakelijkeInkomstenNetto)}{Math.abs(summary.verkoopOnderneming || 0) >= 0.5 && <div className="text-[10px] font-normal text-slate-500">waarvan verkoop onderneming {eurTight(summary.verkoopOnderneming)}</div>}</td>
+                    <td className="py-2 px-3 text-right font-mono font-medium whitespace-nowrap">{eurTight(summary.zakelijkeInkomstenNetto)}{Math.abs(summary.verkoopOnderneming || 0) >= 0.5 && <div className="text-xs font-normal text-slate-500">waarvan verkoop onderneming {eurTight(summary.verkoopOnderneming)}</div>}</td>
                     <td className="py-2 px-3 text-right font-mono text-rose-700 whitespace-nowrap">-{eurTight(kostenTotaalByYear?.[year] ?? summary.zakelijkeKostenNetto)}</td>
                     <td className="py-2 px-3 text-right font-mono text-slate-500 whitespace-nowrap">
                       <button
@@ -171,7 +172,7 @@ export default function MultiYearOverview({
                     <td className="py-2 px-3 text-right font-mono text-rose-700 whitespace-nowrap">
                       {eurTight(effectievePriveUitgegeven)}{priUitgegevenIsAanname ? "*" : ""}
                     </td>
-                    {!korRegeling && (
+                    {!(korRegeling && !heeftKorPeriode()) && (
                       <td className="py-2 px-3 text-right font-mono font-medium whitespace-nowrap">{openOB >= 0 ? "-" : "+"}{eurTight(Math.abs(openOB))}</td>
                     )}
                     <td className="py-2 px-3 text-right whitespace-nowrap">
@@ -210,7 +211,7 @@ export default function MultiYearOverview({
                       {!prev ? (
                         <span className="text-slate-300">—</span>
                       ) : !beideJarenVolledig ? (
-                        <span className="text-slate-400 text-[11px]">— (jaar niet compleet)</span>
+                        <span className="text-slate-400 text-xs">— (jaar niet compleet)</span>
                       ) : Math.abs(trendDelta) < 1 ? (
                         <span className="text-slate-500">≈ gelijk aan vorig jaar</span>
                       ) : trendDelta > 0 ? (

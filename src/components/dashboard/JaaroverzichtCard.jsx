@@ -1,3 +1,4 @@
+import { heeftKorPeriode, korHeelJaar, korTekstVoorJaar } from "../../tax/korPeriode.js";
 import { eur } from "../../utils/amounts.js";
 
 // Fase 1, dashboard-restyling (Stijl F) — de "Jaaroverzicht {jaar}"-kaart naast de "Wat deze app
@@ -76,6 +77,9 @@ export default function JaaroverzichtCard({ year, summary, previousSummary, show
       </div>
       {hasSummary && Math.abs(verkoop) >= 0.5 && (
         <p className="-mt-1 text-xs text-slate-500">Verkoop onderneming <span className="font-semibold text-slate-700">{eur(verkoop)}</span>: niet in de omzet, wel in de winst.</p>
+      )}
+      {hasSummary && heeftKorPeriode() && korTekstVoorJaar(year) && !korHeelJaar(year) && (
+        <p className="-mt-1 text-xs text-slate-500">{korTekstVoorJaar(year)}: kwartalen buiten de KOR rekenen met btw.</p>
       )}
       {hasSummary && (summary?.kia || 0) >= 0.5 && (
         <p className="-mt-1 text-xs text-slate-500">Investeringsaftrek (KIA) <span className="font-semibold text-slate-700">{eur(summary.kia)}</span>: gaat van de winst af voor de belasting.</p>

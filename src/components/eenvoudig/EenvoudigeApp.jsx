@@ -205,8 +205,8 @@ export default function EenvoudigeApp({
           <div className="text-center leading-tight">
               <span className="inline-block rounded-full border border-amber-300/60 bg-amber-400/15 px-3 py-1 text-sm font-semibold text-amber-200">Eenvoudig</span>
               {!onUitgebreid && <>
-              <p className="mt-1 text-[11px] text-slate-300">Uitgebreid zit niet in dit abonnement{onToegangAanvragen && <> · <button type="button" onClick={onToegangAanvragen} style={{ minHeight: 0 }} className="underline hover:text-white">Uitgebreid aanvragen</button></>}</p>
-              {toegangInfo && <p className="mt-0.5 text-[10px] text-slate-400">{{
+              <p className="mt-1 text-xs text-slate-300">Uitgebreid zit niet in dit abonnement{onToegangAanvragen && <> · <button type="button" onClick={onToegangAanvragen} style={{ minHeight: 0 }} className="underline hover:text-white">Uitgebreid aanvragen</button></>}</p>
+              {toegangInfo && <p className="mt-0.5 text-xs text-slate-400">{{
                 laden: "toegang wordt gecontroleerd…",
                 geenEmail: "inloggen is niet gelukt; log opnieuw in",
                 geenLijst: `ingelogd als ${toegangInfo.email} · er is (nog) geen account voor dit mailadres`,
@@ -214,8 +214,8 @@ export default function EenvoudigeApp({
                 fout: "het abonnement kon even niet worden gecontroleerd",
               }[toegangInfo.status] || ""}</p>}
               </>}
-              {abonnement?.length > 0 && <p className="mt-0.5 text-[10px] text-slate-300">Abonnement: {abonnement.join(" · ")}{onAbonnementen && <> · <button type="button" onClick={onAbonnementen} style={{ minHeight: 0 }} className="underline hover:text-white">bekijken of wijzigen</button></>}</p>}
-              {onUitloggen && toegangInfo?.email && <p className="mt-0.5 text-[10px] text-slate-400">{onUitgebreid ? `ingelogd als ${toegangInfo.email} · ` : ""}<button type="button" onClick={onUitloggen} style={{ minHeight: 0 }} className="underline hover:text-white">uitloggen</button></p>}
+              {abonnement?.length > 0 && <p className="mt-0.5 text-xs text-slate-300">Abonnement: {abonnement.join(" · ")}{onAbonnementen && <> · <button type="button" onClick={onAbonnementen} style={{ minHeight: 0 }} className="underline hover:text-white">bekijken of wijzigen</button></>}</p>}
+              {onUitloggen && toegangInfo?.email && <p className="mt-0.5 text-xs text-slate-400">{onUitgebreid ? `ingelogd als ${toegangInfo.email} · ` : ""}<button type="button" onClick={onUitloggen} style={{ minHeight: 0 }} className="underline hover:text-white">uitloggen</button></p>}
             </div>
         </div>
         <div className="relative">
@@ -361,8 +361,8 @@ export default function EenvoudigeApp({
                 <div className="grid gap-2 sm:grid-cols-2">
                   {KEUZES.map((c) => (
                     <button key={c.k} type="button" onClick={() => beantwoord(c.keuze || c.k)} className={`rounded-xl border-2 p-3 text-left text-[15px] font-semibold hover:border-teal-600 ${(terug ? terug.keuze === c.k : voorstel === c.k) ? (terug ? "border-amber-500 bg-amber-50" : "border-teal-600 bg-teal-50") : "border-slate-300 bg-white"}`}>
-                      {terug ? terug.keuze === c.k && <span className="mb-1 inline-block rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white">Gekozen</span>
-                        : voorstel === c.k && <span className="mb-1 inline-block rounded-full bg-teal-600 px-2 py-0.5 text-[10px] font-bold text-white">Voorstel</span>}
+                      {terug ? terug.keuze === c.k && <span className="mb-1 inline-block rounded-full bg-amber-500 px-2 py-0.5 text-xs font-bold text-white">Gekozen</span>
+                        : voorstel === c.k && <span className="mb-1 inline-block rounded-full bg-teal-600 px-2 py-0.5 text-xs font-bold text-white">Voorstel</span>}
                       <span className="block">{c.t}</span><span className="block text-xs font-normal text-slate-500">{c.s}</span>
                     </button>
                   ))}

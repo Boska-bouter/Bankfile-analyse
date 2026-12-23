@@ -20,7 +20,7 @@ export function factuurjarenInTekst(tekst) {
 }
 
 export function factuurjaarVan(tx) {
-  if (tx.isMirror || !(tx.amount > 0) || fiscalTreatmentOf(tx.category) !== "omzet" || tx.category === "Verkoop onderneming (goodwill)") return null;
+  if (tx.isMirror || !(tx.amount > 0) || fiscalTreatmentOf(tx.category, tx) !== "omzet" || tx.category === "Verkoop onderneming (goodwill)") return null;
   const maand = Number(String(tx.month || "").split("-")[1]);
   if (!(maand >= 1 && maand <= 6)) return null;
   const jaren = factuurjarenInTekst(`${tx.description || ""} ${tx.fullDescription || ""}`);
@@ -58,7 +58,7 @@ export function jaarUitOmschrijving(tx) {
   return jaren.size === 1 ? [...jaren][0] : null;
 }
 
-const isKostenTeruggave = (t) => !t.isMirror && t.amount > 0 && fiscalTreatmentOf(t.category) === "kosten";
+const isKostenTeruggave = (t) => !t.isMirror && t.amount > 0 && fiscalTreatmentOf(t.category, t) === "kosten";
 const beginVanJaar = (t) => { const m = Number(String(t.month || "").split("-")[1]); return m >= 1 && m <= 6; };
 
 export function verschuifKostenNaarVorigJaar(lijst, ids = null, niet = null) {

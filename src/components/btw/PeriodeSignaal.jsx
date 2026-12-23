@@ -21,10 +21,10 @@ export default function PeriodeSignaal({ items, onConfirm, onMove }) {
               {tx.date.toLocaleDateString("nl-NL")} · {eur(tx.amount)} · {tx.counterparty || tx.description || "(geen omschrijving)"}
               <span className="block text-xs text-slate-500">Boekdatum {boekingKwartaal} — periode lijkt {voorgesteldKwartaal}</span>
             </span>
-            <button type="button" onClick={() => onMove(tx, voorgesteldKwartaal)} className="rounded-full bg-sky-600 hover:bg-sky-700 text-white font-semibold px-3 py-1 text-[11.5px]">
+            <button type="button" onClick={() => onMove(tx, voorgesteldKwartaal)} className="rounded-full bg-sky-600 hover:bg-sky-700 text-white font-semibold px-3 py-1 text-xs">
               Verplaats naar {voorgesteldKwartaal}
             </button>
-            <button type="button" onClick={() => onConfirm(tx)} className="rounded-full border border-slate-300 bg-white px-3 py-1 text-[11.5px] font-semibold text-slate-700 hover:bg-slate-50">
+            <button type="button" onClick={() => onConfirm(tx)} className="rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50">
               Laten staan
             </button>
           </div>

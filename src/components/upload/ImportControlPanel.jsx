@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ChevronDown, ChevronRight, Check, AlertCircle, Trash2 } from "lucide-react";
 import { eur } from "../../utils/amounts.js";
 import { INTRA_FILE_BALANCE_THRESHOLD, classifyContinuityGap, saldoControleSleutel } from "../../importers/transactions.js";
+import { vraagBevestiging } from "../shared/bevestig.jsx"; // V3R6
 
 // Tolerantie voor de saldocontrole bínnen één bestand (klopt begin- + mutaties = eindsaldo van dit
 // ene bestand) — losstaand van de drie niveaus voor de aansluiting tússen bestanden bij een
@@ -67,7 +68,7 @@ export default function ImportControlPanel({ diagnostics, onReviewFile, continui
                         elders. accountTypeByFile komt uit diezelfde bron (de basisvragen-wizard). */}
                     {accountTypeByFile[d.fileName] && (
                       <span
-                        className={`ml-2 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold align-middle ${
+                        className={`ml-2 inline-block rounded-full px-2 py-0.5 text-xs font-semibold align-middle ${
                           accountTypeByFile[d.fileName] === "Zakelijk" ? "bg-emerald-100 text-emerald-700" : "bg-indigo-100 text-indigo-700"
                         }`}
                       >
@@ -78,12 +79,13 @@ export default function ImportControlPanel({ diagnostics, onReviewFile, continui
                   {onRemoveFile && (
                     <button
                       onClick={() => {
-                        if (window.confirm(`Bestand "${d.fileName}" en alle bijbehorende transacties verwijderen?`)) onRemoveFile(d.fileName);
+                        vraagBevestiging({ titel: "Bankbestand verwijderen?", tekst: `"${d.fileName}" en alle boekingen uit dit bestand worden uit het dossier verwijderd. Keuzes die je voor die boekingen hebt gemaakt, gelden dan niet meer.`, bevestig: "Verwijderen", gevaar: true }).then((ok) => { if (ok) onRemoveFile(d.fileName); });
                       }}
-                      className="shrink-0 text-slate-300 hover:text-rose-600 p-1"
+                      className="shrink-0 inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:text-rose-600 hover:bg-rose-50"
                       title="Dit bestand verwijderen"
+                      aria-label="Dit bestand verwijderen"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Trash2 className="h-4 w-4" />
                     </button>
                   )}
                 </div>

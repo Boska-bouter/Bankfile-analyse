@@ -364,14 +364,14 @@ export default function InkomenPerMaandModal({
                         <div className="w-full" style={{ background: ROOD, height: `${(100 * Math.max(0, m.viaPrive)) / max}%` }} />
                       </div>
                     ) : (
-                      <div className="flex-1 h-full flex items-end justify-center"><span className="text-[9px] text-slate-400" style={{ writingMode: "vertical-rl", transform: "rotate(180deg)" }}>onbekend</span></div>
+                      <div className="flex-1 h-full flex items-end justify-center"><span className="text-xs text-slate-400" style={{ writingMode: "vertical-rl", transform: "rotate(180deg)" }}>onbekend</span></div>
                     )}
                   </div>
                 );
               })}
             </div>
-            <div className="flex gap-1.5 mt-1">{KORT.map((k) => <span key={k} className="flex-1 text-center text-[10px] text-slate-500">{k}</span>)}</div>
-            <div className="flex flex-wrap gap-3 mt-1.5 text-[11px] text-slate-600">
+            <div className="flex gap-1.5 mt-1">{KORT.map((k) => <span key={k} className="flex-1 text-center text-xs text-slate-500">{k}</span>)}</div>
+            <div className="flex flex-wrap gap-3 mt-1.5 text-xs text-slate-600">
               {!isBV && <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-teal-600" /> Omzet excl. BTW</span>}
               {pv && <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-sky-400" /> Privé-inkomen</span>}
               <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: ROOD }} /> Privé-uitgaven via privérekening</span>
@@ -417,7 +417,7 @@ export default function InkomenPerMaandModal({
                             <td className={`px-2 py-1.5 text-right font-mono font-semibold ${m.verschil < 0 ? "text-rose-700" : "text-emerald-700"}`}>{eur(m.verschil)}</td>
                           </>
                         ) : (
-                          <td colSpan={zk ? 3 : 2} className="px-2 py-1.5 text-center text-[11px] italic text-slate-500">kan niet worden bepaald: {!m.priGeladen ? "privérekening" : "zakelijke rekening"} niet (volledig) geladen</td>
+                          <td colSpan={zk ? 3 : 2} className="px-2 py-1.5 text-center text-xs italic text-slate-500">kan niet worden bepaald: {!m.priGeladen ? "privérekening" : "zakelijke rekening"} niet (volledig) geladen</td>
                         )}
                       </tr>
                       {isOpen && (
@@ -425,13 +425,13 @@ export default function InkomenPerMaandModal({
                           <td colSpan={zk ? 5 : 4} className="px-3 py-2">
                             <div className={`grid gap-4 text-xs ${zk ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
                               <div>
-                                <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-slate-600">Inkomen</p>
+                                <p className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-600">Inkomen</p>
                                 {kol.map((c) => <Regel key={c.key} label={c.label} m={m} k={c.key} />)}
                                 {kol.length === 0 && <p className="text-slate-400">Geen inkomen</p>}
                               </div>
                               {zk && (
                                 <div>
-                                  <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-slate-600">Zakelijk</p>
+                                  <p className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-600">Zakelijk</p>
                                   {m.volledig ? <>
                                     <Regel label="Kosten excl. BTW" m={m} k="zakKosten" neg />
                                     {data.heeftAflossing && <Regel label="Aflossing lease / leningen" m={m} k="aflossing" neg />}
@@ -439,7 +439,7 @@ export default function InkomenPerMaandModal({
                                 </div>
                               )}
                               <div>
-                                <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-rose-700">Privé-uitgaven</p>
+                                <p className="mb-1 text-xs font-bold uppercase tracking-wide text-rose-700">Privé-uitgaven</p>
                                 {m.volledig ? <>
                                   <Regel label="Via privérekening" m={m} k="viaPrive" neg />
                                   <Regel label="Via zakelijke rekening" m={m} k="viaZak" neg />
@@ -469,12 +469,12 @@ export default function InkomenPerMaandModal({
               <input type="checkbox" checked={alleOpen} onChange={(e) => setAlleOpen(e.target.checked)} /> Alle maanden uitgesplitst tonen
             </label>
             {onvolledig.length > 0 && (
-              <p className="mt-1.5 text-[11px] text-slate-500">Ter informatie: omzet excl. BTW over het hele jaar (ook {bereik(onvolledig)}) {eur(data.omzetJaar.excl)}. Die wordt niet met de uitgaven vergeleken, omdat de uitgaven van die maanden niet bekend zijn.</p>
+              <p className="mt-1.5 text-xs text-slate-500">Ter informatie: omzet excl. BTW over het hele jaar (ook {bereik(onvolledig)}) {eur(data.omzetJaar.excl)}. Die wordt niet met de uitgaven vergeleken, omdat de uitgaven van die maanden niet bekend zijn.</p>
             )}
           </div>
 
           {data.zakVanPrive !== 0 && (
-            <p className="-mt-2 text-[11px] text-slate-500">{zk ? "Waarvan" : "Zakelijke kosten"} betaald vanaf de privérekening (bijv. autokosten bij een lease- of zaakauto, het zakelijke deel van huur): {eur(data.zakVanPrive)} in de {nVol} volledige maand{nVol === 1 ? "" : "en"}. {zk ? "Die staan bij de zakelijke kosten, niet bij de privé-uitgaven" : "Die tellen niet als privé-uitgave"}, net als in de aangifte.</p>
+            <p className="-mt-2 text-xs text-slate-500">{zk ? "Waarvan" : "Zakelijke kosten"} betaald vanaf de privérekening (bijv. autokosten bij een lease- of zaakauto, het zakelijke deel van huur): {eur(data.zakVanPrive)} in de {nVol} volledige maand{nVol === 1 ? "" : "en"}. {zk ? "Die staan bij de zakelijke kosten, niet bij de privé-uitgaven" : "Die tellen niet als privé-uitgave"}, net als in de aangifte.</p>
           )}
 
           <label className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-700 cursor-pointer hover:bg-slate-50">
@@ -548,7 +548,7 @@ export default function InkomenPerMaandModal({
             </div>
           )}
 
-          <p className="text-[11px] text-slate-500">
+          <p className="text-xs text-slate-500">
             {zk && <><b>Zakelijke kosten</b> = kosten excl. BTW, voor het zakelijke deel zoals in de aangifte (ook als ze vanaf privé zijn betaald), investeringen tellen mee in de maand van betaling.{data.heeftAflossing && <> <b>Aflossing lease/leningen</b> = termijnen financiële lease en aflossingen op zakelijke leningen: geen kosten, wel geld dat niet voor het huishouden beschikbaar is.</>} <b>Verschil</b> = inkomen − zakelijk − privé-uitgaven. Tik op een maand voor de uitsplitsing. </>}
             <b>Uitgaven via privérekening</b> = alle afschrijvingen op de privérekening(en), zonder overboekingen tussen eigen rekeningen en sparen. <b>Uitgaven via zakelijke rekening</b> = privé-categorieën en privé opnames (pin, geldautomaat, direct betaald) vanaf de zakelijke rekening, plus het privédeel van gemengde kosten volgens de percentages zakelijk/privé en soort ruimte, plus autokosten bij een privéauto (zoals in de aangifte). Overboekingen naar de eigen privérekening tellen niet mee: die staan al aan de privékant. * = niet alle rekeningen de hele maand geladen: uitgaven en verschil worden niet berekend (geen aanname) en de hele maand, ook het inkomen, telt niet mee in totaal en gemiddelde.{pv ? ' Loon, uitkering en overig = boekingen in de categorie "Inkomsten" op de privérekening.' : ""} Klik op een bedrag om de boekingen te zien.
           </p>

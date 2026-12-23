@@ -1,4 +1,5 @@
 import { brancheLabel } from "../../classification/branche.js";
+import { heeftKorPeriode, korPeriodeTekst } from "../../tax/korPeriode.js";
 import { ClipboardList, Upload } from "lucide-react";
 
 // release21V4 — lege staat van Controleren en Instellingen zolang er nog geen bankbestand is: toont
@@ -67,7 +68,7 @@ export default function VastgelegdeBasisgegevens({
         ["Zakelijke rekeningen vanaf privé", eigenNamen === null ? null : eigenNamen?.zakelijkVanPrive === true ? "Ja" : eigenNamen?.zakelijkVanPrive === false ? "Nee" : "Niet ingevuld"],
         ["Rechtsvorm", rechtsvorm == null ? null : isBV ? "BV" : "Eenmanszaak/zzp"],
         ...(isBV ? [["Holding", jaNee(heeftHolding, "Ja, holding + werkmaatschappij", "Nee")]] : []),
-        ...(!isBV ? [["KOR", jaNee(korRegeling)], ["BTW verlegd", jaNee(btwVerlegd)]] : []),
+        ...(!isBV ? [["KOR", korRegeling === true && heeftKorPeriode() ? `Ja, ${korPeriodeTekst()}` : jaNee(korRegeling)], ["BTW verlegd", jaNee(btwVerlegd)]] : []),
         ["Opdrachtgevers", opdrachtgeversGevraagd ? "Opgegeven (herkenning omzet)" : null],
       ],
     },
@@ -111,7 +112,7 @@ export default function VastgelegdeBasisgegevens({
         <div className="grid gap-4 md:grid-cols-3">
           {groepen.map((g) => (
             <div key={g.titel}>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">{g.titel}</p>
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">{g.titel}</p>
               <dl className="space-y-1.5">
                 {g.rijen.map(([label, waarde]) => (
                   <div key={label} className="text-sm">

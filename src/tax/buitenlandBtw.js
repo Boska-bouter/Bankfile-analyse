@@ -4,6 +4,7 @@
 // het hele bankbedrag; er zit geen 21% voorbelasting in. Heeft de leverancier toch Nederlandse btw gerekend (geen btw-nummer
 // opgegeven), dan zet de gebruiker dat per leverancier om bij Aanvullende controles (bevestigdeControles["verlegdNL|<naam>"]).
 import { fiscalTreatmentOf } from "../classification/categories.js";
+import { heeftKorPeriode, korOpDatum, korVoorObBetaling } from "./korPeriode.js";
 
 // rubriek: "4b" = dienst van een ondernemer uit een ander EU-land, "4a" = van buiten de EU. Consumentenafrekeningen (Google Play,
 // Microsoft 365 Personal via msbill) en AWS (rekent via een Nederlands filiaal Nederlandse btw) staan er bewust niet in (review V3R0).
@@ -33,7 +34,7 @@ export function verlegdRubriek(tx) { return buitenlandLeverancierInfo(tx)?.rubri
 export function isVerlegdeInkoop(tx) {
   if (!tx || tx.isMirror || tx.btwBedrag != null || !Number(tx.amount)) return false;
   if ((tx.viewType || tx.type) !== "Zakelijk") return false;
-  if (fiscalTreatmentOf(tx.category) !== "kosten") return false;
+  if (fiscalTreatmentOf(tx.category, tx) !== "kosten") return false;
   const naam = buitenlandLeverancier(tx);
   return !!naam && !_nl.has(naam);
 }
@@ -51,9 +52,10 @@ export function verlegdNietAftrekbaar(tx, factor = 1, uitgesloten = false) {
 export function buitenlandOverzicht(classified, bevestigdeControles) {
   const per = {};
   for (const tx of classified || []) {
-    if (tx.isMirror || !(Number(tx.amount) < 0) || (tx.viewType || tx.type) !== "Zakelijk" || fiscalTreatmentOf(tx.category) !== "kosten") continue;
+    if (tx.isMirror || !(Number(tx.amount) < 0) || (tx.viewType || tx.type) !== "Zakelijk" || fiscalTreatmentOf(tx.category, tx) !== "kosten") continue;
     const naam = buitenlandLeverancier(tx);
     if (!naam) continue;
+    if (heeftKorPeriode() && korOpDatum(tx)) continue; // V3R5 — binnen de KOR: korVerlegdOverzicht
     const p = (per[naam] ||= { naam, aantal: 0, bedrag: 0, jaren: new Set(), nl: !!bevestigdeControles?.[`verlegdNL|${naam}`], bevestigd: !!bevestigdeControles?.[`verlegd|${naam}`] });
     p.aantal++; p.bedrag += -tx.amount; p.jaren.add(tx.year);
   }
@@ -67,10 +69,10 @@ export function korVerlegdOverzicht(classified, bevestigdeControles) {
   const jaar = (y) => (per[y] ||= { jaar: y, bedrag: 0, btw: 0, betaald: 0, leveranciers: new Set(), bevestigd: !!bevestigdeControles?.[`korVerlegd|${y}`] });
   for (const tx of classified || []) {
     if (tx.isMirror) continue;
-    if (isVerlegdeInkoop(tx)) { const j = jaar(tx.year); j.bedrag += -tx.amount; j.btw += btw4bVan(tx.amount); j.leveranciers.add(buitenlandLeverancier(tx)); }
+    if (isVerlegdeInkoop(tx) && (!heeftKorPeriode() || korOpDatum(tx))) { const j = jaar(tx.year); j.bedrag += -tx.amount; j.btw += btw4bVan(tx.amount); j.leveranciers.add(buitenlandLeverancier(tx)); }
   }
   for (const tx of classified || []) {
-    if (tx.isMirror || tx.category !== "Belastingen: OB" || !per[tx.year]) continue;
+    if (tx.isMirror || tx.category !== "Belastingen: OB" || !per[tx.year] || (heeftKorPeriode() && !korVoorObBetaling(tx))) continue;
     per[tx.year].betaald += -tx.amount;
   }
   const r2 = (n) => Math.round(n * 100) / 100;

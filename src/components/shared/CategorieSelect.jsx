@@ -133,7 +133,7 @@ export default function CategorieSelect({ value, onChange, className = "", place
             {gefilterd.length === 0 && <p className="px-3 py-2 text-xs text-slate-500">Geen categorie gevonden.</p>}
             {gefilterd.map((g) => (
               <div key={g.groep}>
-                <div className="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{g.groep}</div>
+                <div className="px-3 pt-2 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">{g.groep}</div>
                 {g.opties.map((o) => (
                   <button
                     type="button"

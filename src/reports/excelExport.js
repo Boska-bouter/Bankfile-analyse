@@ -1,5 +1,6 @@
 import { CATEGORY_ORDER } from "../classification/categories.js";
 import { computeBtw } from "../tax/btw.js";
+import { toonMelding } from "../components/shared/bevestig.jsx"; // V3R6
 
 // Eén platte lijst van álle transacties (alle jaren, zakelijk en privé) — de vorm die een boekhouder
 // of boekhoudpakket het makkelijkst inleest: één rij per transactie, jaar en rekeningtype als kolom.
@@ -19,7 +20,7 @@ function platteRijen(groups, categoryBtwRates, btwVerlegd) {
 
 export function exportCsv(groups, categoryBtwRates, btwVerlegd) {
   const rijen = platteRijen(groups, categoryBtwRates, btwVerlegd);
-  if (rijen.length === 0) { window.alert("Er is nog geen data om te exporteren — upload eerst een bankbestand."); return; }
+  if (rijen.length === 0) { toonMelding("Er is nog geen data om te exporteren. Laad eerst een bankbestand."); return; }
   const kop = Object.keys(rijen[0]);
   const cel = (v) => { const s = typeof v === "number" ? String(v).replace(".", ",") : String(v ?? ""); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const tekst = [kop.join(";"), ...rijen.map((r) => kop.map((k) => cel(r[k])).join(";"))].join("\r\n");

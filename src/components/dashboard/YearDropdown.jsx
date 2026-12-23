@@ -71,7 +71,7 @@ export default function YearDropdown({ years, activeYear, onSelectYear, yearlyPr
                 {status && <span>{metBolletjes(STATUS_EMOJI[status] || "⚪")}</span>}
                 <span className="flex-1 font-medium text-slate-700">{year}{yearPeriod[year] && <span className="ml-1.5 text-xs font-normal text-slate-400">· {yearPeriod[year].label}</span>}</span>
                 {showBreakdown && yearCoverage?.[year] && coverageNote(yearCoverage[year]) && (
-                  <span className="text-[11px] text-amber-600" title={coverageNote(yearCoverage[year])}>{yearCoverage[year].zakelijk ? "alleen Z" : "alleen P"}</span>
+                  <span className="text-xs text-amber-600" title={coverageNote(yearCoverage[year])}>{yearCoverage[year].zakelijk ? "alleen Z" : "alleen P"}</span>
                 )}
                 {year === activeYear && <Check className="h-4 w-4 text-teal-600" />}
               </button>

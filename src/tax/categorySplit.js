@@ -19,6 +19,7 @@
 import { fiscalTreatmentOf } from "../classification/categories.js";
 import { isCardPaymentTx } from "../classification/classify.js";
 import { isVerlegdeInkoop } from "./buitenlandBtw.js";
+import { heeftKorPeriode, korOpDatum } from "./korPeriode.js";
 
 // nieuw-V2R8 — melding Boska 11-11: een grote teruggave (bijv. "Restitutie creditsaldo" van de energieleverancier, € 16.365)
 // werd voor 21% van de voorbelasting afgetrokken. De btw hoort bij de oorspronkelijke nota's: die zijn al met btw geboekt.
@@ -35,7 +36,7 @@ export function genoemdeBtw(tx) {
   return Number.isFinite(n) && n >= 0 && n < Math.abs(tx.amount) ? n : null;
 }
 export function btwBijTeruggave(tx, rate) {
-  if (!(tx.amount > 0) || fiscalTreatmentOf(tx.category) !== "kosten") return null; // geen teruggave: gewone berekening
+  if (!(tx.amount > 0) || fiscalTreatmentOf(tx.category, tx) !== "kosten") return null; // geen teruggave: gewone berekening
   const genoemd = genoemdeBtw(tx);
   if (genoemd != null) return genoemd;
   if (isCardPaymentTx(tx)) return tx.amount - tx.amount / (1 + rate / 100);
@@ -102,8 +103,8 @@ export function isSplitsbareCategorie(category) {
   return SPLITSBARE_CATEGORIEEN.includes(category);
 }
 
-export function defaultZakelijkPercentage(category) {
-  return fiscalTreatmentOf(category) === "kosten" ? 100 : 0;
+export function defaultZakelijkPercentage(category, tx = null) {
+  return fiscalTreatmentOf(category, tx) === "kosten" ? 100 : 0; // V3R5 — tx: btw-betaling binnen of buiten de KOR-periode
 }
 
 // Brandstof/Parkeren zijn WEL splitsbaar (zie SPLITSBARE_CATEGORIEEN), behalve in een jaar waarin
@@ -174,16 +175,16 @@ export function effectiveZakelijkPercentage(category, year, categoryZakelijkPerc
   // beide-V9R1 — bij een privéauto met km-aftrek zit de autoverzekering in de vergoeding per km; ook als de boeking zelf
   // (per regel) op een zakelijke categorie staat, telt hij niet als kosten (vergelijking Houtman 27-10, besluit Boska).
   if (tx && isPriveAutoJaar(year, autoStatus) && /auto ?verzekering/i.test(`${tx.description || ""} ${tx.counterparty || ""}`)) return 0;
-  if (!isSplitsbareCategorie(category)) return defaultZakelijkPercentage(category);
+  if (!isSplitsbareCategorie(category)) return defaultZakelijkPercentage(category, tx);
   if (AUTO_SPLIT_UITSLUITING.includes(category) && (autoOpDeZaak(year, autoStatus) || heeftLeaseAuto)) {
-    return defaultZakelijkPercentage(category);
+    return defaultZakelijkPercentage(category, tx);
   }
   if (tx) {
     const perRekening = categoryZakelijkPercentage?.[category]?.[`${year}:${rekeningVan(tx)}`];
     if (perRekening != null) return perRekening;
   }
   const override = categoryZakelijkPercentage?.[category]?.[year];
-  return override != null ? override : defaultZakelijkPercentage(category);
+  return override != null ? override : defaultZakelijkPercentage(category, tx);
 }
 
 // BTW van een transactie, ZONDER de "fiscalTreatmentOf === 'geen' → altijd 0"-kortsluiting die
@@ -201,6 +202,7 @@ export const LOGIES_21_VANAF = 2026;
 export const PARKEERGARAGE = /garage|q-?park|interparking|\bp1\b|apcoa|indigo|parkeerterrein|transferium|p\+r/i;
 export const PARKEERBELASTING = /gemeente|\bgem[a-z]*\.?\s?\S*\s*parkeer|parkeerbelasting|parkeerheffing|naheffingsaanslag|easypark|parkmobile|yellowbrick|parkline|anwb parkeren|park-?bee|mkb parkeren|sms ?parking/i;
 export function btwTariefVoor(tx, categoryBtwRates) {
+  if (heeftKorPeriode() && korOpDatum(tx)) return 0; // V3R5 — boeking binnen de KOR-periode: geen btw (tax/korPeriode.js)
   const rate = categoryBtwRates?.[tx.category];
   if (tx.category === "Parkeren" && rate === 21) {
     const t = `${tx.counterparty || ""} ${tx.description || ""}`;
@@ -214,7 +216,8 @@ export function btwTariefVoor(tx, categoryBtwRates) {
   return rate;
 }
 export function rawBtw(tx, categoryBtwRates, btwVerlegd) {
-  if (isVerlegdeInkoop(tx)) return 0; // V3R0 — buitenlandse dienst, btw verlegd (tax/buitenlandBtw.js)
+  if (isVerlegdeInkoop(tx)) return 0;
+  if (heeftKorPeriode() && korOpDatum(tx)) return 0; // V3R5 // V3R0 — buitenlandse dienst, btw verlegd (tax/buitenlandBtw.js)
   // V2R7 — handmatig bedrijfsmiddel: opgegeven btw (tax/activaBtw.js).
   if (tx.btwBedrag != null) return tx.amount < 0 ? -tx.btwBedrag : tx.btwBedrag;
   const effectiefVerlegd = tx.btwVerlegd != null ? tx.btwVerlegd : btwVerlegd;

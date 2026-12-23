@@ -838,15 +838,18 @@ export function mainCategoryOf(subtype) {
 // vermelding (bijv. een oudere, zelf toegevoegde categorie van vóór deze keuze bestond) valt terug
 // op "kosten", exact het gedrag dat hij al had (mainCategoryOf valt ook terug op een zakelijke
 // hoofdcategorie).
-export function fiscalTreatmentOf(subtype) {
+export function fiscalTreatmentOf(subtype, tx = null) {
   if (_cp) { const f = _cp.fiscaal(subtype); if (f) return f; }
-  if (_korKosten && subtype === "Belastingen: OB") return "kosten"; // V3R2 — zie setKorFiscaal
+  // V3R2 — zie setKorFiscaal. V3R5: met een KOR-periode per boeking (korVoorObBetaling in tax/korPeriode.js); zonder boeking telt de vlag.
+  if (subtype === "Belastingen: OB" && (tx && _korPerBoeking ? _korPerBoeking(tx) : _korKosten)) return "kosten";
   return CATEGORY_FISCAL_TREATMENT[subtype] || "kosten";
 }
 // V3R2 — besluit Boska 22-12: onder de KOR is een betaling van omzetbelasting (verlegde btw op buitenlandse diensten) niet
 // aftrekbaar en dus een kostenpost. Naheffingen over eerdere jaren blijven een afdracht ("geen"). App.jsx zet dit per render.
 let _korKosten = false;
-export function setKorFiscaal(v) { _korKosten = !!v; }
+let _korPerBoeking = null;
+// V3R5 — tweede argument: functie (boeking → onder de KOR?) als het dossier een KOR-periode heeft.
+export function setKorFiscaal(v, perBoeking = null) { _korKosten = !!v; _korPerBoeking = v && typeof perBoeking === "function" ? perBoeking : null; }
 export function isKorFiscaal() { return _korKosten; }
 
 // Alle subtypes die onder één hoofdcategorie vallen — voor de subtype-dropdown naast de

@@ -9,6 +9,7 @@ import BoekingenLijst from "../shared/BoekingenLijst.jsx";
 import CategorieSelect from "../shared/CategorieSelect.jsx";
 import RekeningLabels from "../shared/RekeningLabels.jsx";
 import { vergelijkbareItems } from "../../review/vergelijkbaar.js";
+import { vraagBevestiging } from "../shared/bevestig.jsx"; // V3R6
 
 function ReviewRow({ item, defaultCategory, onMark, onConfirm, confirmButtonClass, onSplits, klaar = false }) {
   const [category, setCategory] = useState(item.category || defaultCategory);
@@ -25,9 +26,9 @@ function ReviewRow({ item, defaultCategory, onMark, onConfirm, confirmButtonClas
     <div className={`flex flex-wrap items-center gap-2 p-3 ${klaar ? "bg-emerald-50/60" : ""}`}>
       <div className="flex-1 min-w-[10rem]">
         <p className="text-sm font-medium truncate">
-          {klaar && <span className="mr-1 inline-block rounded-md bg-emerald-100 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-800 align-middle">✓ Gecontroleerd</span>}
+          {klaar && <span className="mr-1 inline-block rounded-md bg-emerald-100 px-1.5 py-0.5 text-xs font-semibold text-emerald-800 align-middle">✓ Gecontroleerd</span>}
           {item.name}{" "}
-          <span className={`ml-1 inline-block rounded-md px-1.5 py-0.5 text-[11px] font-semibold align-middle ${item.amount >= 0 ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"}`}>
+          <span className={`ml-1 inline-block rounded-md px-1.5 py-0.5 text-xs font-semibold align-middle ${item.amount >= 0 ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"}`}>
             {item.amount >= 0 ? "ontvangen" : "betaald"}
           </span>
         </p>
@@ -37,7 +38,7 @@ function ReviewRow({ item, defaultCategory, onMark, onConfirm, confirmButtonClas
             <button type="button" onClick={() => onSplits(item, true)} className="ml-2 text-xs font-medium text-sky-700 underline hover:text-sky-900">Splitsen per rekening</button>
           )}
           {onSplits && item.rekeningSoort && (
-            <button type="button" onClick={() => { if (window.confirm(`${item.name}: weer samenvoegen? De keuzes per rekening vervallen; daarna geldt één keuze voor beide rekeningen.`)) onSplits(item, false); }} className="ml-2 text-xs text-slate-500 underline hover:text-slate-700">Samenvoegen</button>
+            <button type="button" onClick={async () => { if (await vraagBevestiging({ titel: `${item.name}: weer samenvoegen?`, tekst: "De keuzes per rekening vervallen; daarna geldt één keuze voor beide rekeningen.", bevestig: "Samenvoegen" })) onSplits(item, false); }} className="ml-2 text-xs text-slate-500 underline hover:text-slate-700">Samenvoegen</button>
           )}
         </p>
         {item.description && <ExpandableDescription tx={item} prefix="Omschrijving bank: " className="text-xs text-slate-400" />}
@@ -149,8 +150,8 @@ export default function ReviewStep({ items, allItems, allDone, search, onSearch,
         {!allDone && (Array.isArray(bulkAction) ? bulkAction : bulkAction ? [bulkAction] : []).map((ba) => (
           <button
             key={ba.label}
-            onClick={() => {
-              if (window.confirm(ba.confirmText || "Weet je het zeker?")) ba.onApply();
+            onClick={async () => {
+              if (await vraagBevestiging({ titel: ba.label, tekst: ba.confirmText || "Weet je het zeker?", bevestig: ba.label })) ba.onApply();
             }}
             className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-700 px-3 py-1.5 text-xs font-medium hover:bg-amber-100"
           >

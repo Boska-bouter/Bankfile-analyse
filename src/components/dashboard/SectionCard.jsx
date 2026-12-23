@@ -55,7 +55,7 @@ export function SectionCard({ title, icon, value, lines, subtitle, tone = "neutr
           <div className={`rounded-full ${t.bg} flex items-center justify-center text-sm shrink-0`} style={{ width: 26, height: 26 }}>
             {icon}
           </div>
-          <span className={`flex-grow text-basis font-bold text-slate-900 truncate ${helpChapter ? "pr-4" : ""}`}>{title}</span>
+          <span className={`flex-grow text-basis font-bold leading-snug text-slate-900 ${helpChapter ? "pr-4" : ""}`}>{title}</span>
           {/* v284 — voorheen verborgen zodra een kaart ook `lines` toont (elke kaart met `lines` zette
               tot nu toe geen top-level `value`, dus dit veranderde tot nu toe niets) — "BTW-kwartalen"
               wil nu juist wél een badge (het jaartotaal) tonen NAAST de per-kwartaal regels. */}

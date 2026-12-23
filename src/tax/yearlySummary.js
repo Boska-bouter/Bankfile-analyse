@@ -1,4 +1,5 @@
 import { fiscalTreatmentOf, GEDEELDE_HUUR_CATEGORIE, GEDEELDE_ENERGIE_CATEGORIE, GEDEELDE_GEMEENTELIJKE_KOSTEN_CATEGORIE } from "../classification/categories.js";
+import { heeftKorPeriode, korOpDatum } from "./korPeriode.js";
 import { effectiveZakelijkPercentage, rawBtw } from "./categorySplit.js";
 import { activaBtwBoekingen } from "./activaBtw.js";
 import { verlegdNietAftrekbaar } from "./buitenlandBtw.js";
@@ -69,7 +70,7 @@ export function computeYearlySummary(classified, year, categoryBtwRates, btwVerl
       // zakelijke kostenpost (hieronder, via fiscalTreatmentOf) én als persoonlijk uitgegeven
       // (hierboven) — allebei terecht, maar dat kan de Tekort/Over-indicatie iets strenger maken
       // bij wie vaak zakelijke kosten van de privérekening betaalt. Puur signalerend, geen fout.
-      if (fiscalTreatmentOf(tx.category) !== "geen") zakelijkVanPriveRekening += Math.abs(tx.amount);
+      if (fiscalTreatmentOf(tx.category, tx) !== "geen") zakelijkVanPriveRekening += Math.abs(tx.amount);
     }
     if (tx.isMirror || tx.year !== year) continue;
 
@@ -104,7 +105,7 @@ export function computeYearlySummary(classified, year, categoryBtwRates, btwVerl
 
     // De fiscale zakelijke berekening (winst/BTW) zelf: gebaseerd op de categorie, niet op
     // tx.type — zie fiscalTreatmentOf hierboven.
-    const behandeling = fiscalTreatmentOf(tx.category);
+    const behandeling = fiscalTreatmentOf(tx.category, tx);
     if (behandeling === "geen") {
       // Generieke %-splitsing (zie categorySplit.js): een privé-categorie kan een ingesteld
       // zakelijk-percentage >0 hebben (bijv. 30% van Boodschappen blijkt toch zakelijk) — dan
@@ -265,9 +266,10 @@ export function computeYearlyOpenOB(classified, categoryBtwRates, btwVerlegd, vo
   const perQuarter = {};
   for (const tx of [...classified, ...activaBtwBoekingen()]) { // V2R7 — btw handmatige bedrijfsmiddelen
     if (tx.isMirror) continue;
+    if (heeftKorPeriode() && korOpDatum(tx)) continue; // V3R5 — binnen de KOR geen btw-aangifte
     const [y, m] = tx.month.split("-");
     const year = Number(y);
-    const behandeling = fiscalTreatmentOf(tx.category);
+    const behandeling = fiscalTreatmentOf(tx.category, tx);
     // Standaard 100 voor "omzet"/"financiering" (dit mechanisme raakt die niet) — voor "kosten"/
     // "geen" geldt effectiveZakelijkPercentage (100/0 zonder ingesteld percentage, dus ongewijzigd
     // gedrag zolang niemand een percentage instelt).

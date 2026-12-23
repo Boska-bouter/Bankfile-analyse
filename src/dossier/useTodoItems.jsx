@@ -6,7 +6,7 @@ export function useTodoItems({
     pendingDuplicateCount, dismissedDuplicateNotice, duplicatesSectionRef, pendingPersonReview, personReviewSectionRef,
     pendingOverigReview, overigReviewSectionRef, loanSummary, loanDetails, loansSectionRef, leaseSummary, leaseDetails,
     confirmedLeaseTypeKeys, leasesSectionRef, verwachteLease, setVerwachteLease, verwachteLeaseOverig, setVerwachteLeaseOverig,
-    verwachteLening, setVerwachteLening, verwachteAOV, setVerwachteAOV, transactions, korRegeling, btwSettingsSectionRef,
+    verwachteLening, setVerwachteLening, verwachteAOV, setVerwachteAOV, transactions, korRegeling, korPeriode = null, btwSettingsSectionRef,
     btwVerlegd, incomeBtwTarieven, meerdereTarievenBevestigd, incomeRatesSectionRef, confidenceSummary, confidenceSectionRef,
     activeYear, quarterlyBtwData, kwartaalStatus,
     btwAan = true, // beide-V1R3 — false in een privédossier: geen KOR/BTW-punten
@@ -91,7 +91,10 @@ export function useTodoItems({
     if (btwAan && transactions.length > 0 && korRegeling === null) {
       items.push({ key: "kor", text: "KOR-vraag nog niet beantwoord", ref: btwSettingsSectionRef });
     }
-    if (btwAan && transactions.length > 0 && korRegeling === false && btwVerlegd === null) {
+    if (btwAan && transactions.length > 0 && korRegeling === true && !korPeriode) { // V3R5
+      items.push({ key: "korPeriode", text: "KOR: vanaf wanneer (en tot wanneer)? Nu geldt de KOR voor alle jaren", ref: btwSettingsSectionRef });
+    }
+    if (btwAan && transactions.length > 0 && (korRegeling === false || (korRegeling === true && korPeriode)) && btwVerlegd === null) {
       items.push({ key: "btwVerlegd", text: "BTW-verlegd-vraag nog niet beantwoord", ref: btwSettingsSectionRef });
     }
     if (btwAan && (incomeBtwTarieven?.length || 0) > 1 && !meerdereTarievenBevestigd) {
@@ -113,7 +116,7 @@ export function useTodoItems({
     return items;
   }, [
     pendingDuplicateCount, dismissedDuplicateNotice, pendingPersonReview, pendingOverigReview,
-    activeYear, korRegeling, quarterlyBtwData, kwartaalStatus, transactions, btwVerlegd,
+    activeYear, korRegeling, korPeriode, quarterlyBtwData, kwartaalStatus, transactions, btwVerlegd,
     loanSummary, loanDetails, leaseSummary, leaseDetails, confirmedLeaseTypeKeys,
     confidenceSummary, verwachteLease, verwachteLeaseOverig, verwachteLening, verwachteAOV,
     incomeBtwTarieven, meerdereTarievenBevestigd, btwAan,

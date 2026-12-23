@@ -11,14 +11,14 @@ const KAARTEN = {
   huishoudboekje: { titel: "Huishoudboekje", tekst: "Voor wie per week en per maand wil zien waar het geld blijft.", punten: ["Vaste lasten en variabele uitgaven", "Budget per categorie", "Past het bij je inkomen, waar kun je besparen"] },
 };
 
-export default function SoortKeuze({ beschikbaar, onKies, onClose }) {
+export default function SoortKeuze({ beschikbaar, onKies, onOpenen = null, onClose }) {
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-3">
       <div className="relative w-full max-w-4xl max-h-[95vh] overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
         <button type="button" onClick={onClose} className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-slate-500 hover:bg-slate-100"><X className="h-4 w-4" /> Sluiten</button>
-        <h2 className="text-xl font-bold">Nieuw dossier</h2>
-        <p className="mb-4 text-sm text-slate-600">Wat voor dossier wordt dit? Dit is later niet meer te wijzigen. Voor meer soorten: maak nog een dossier.</p>
-        <div className="flex flex-col gap-3 md:flex-row">
+        <h2 className="text-xl font-bold">{onOpenen ? "Wat wil je doen?" : "Nieuw dossier"}</h2>
+        <p className="mb-4 text-sm text-slate-600">{onOpenen ? "Begin een nieuw dossier of open een opgeslagen dossier. " : "Wat voor dossier wordt dit? "}De soort van een nieuw dossier is later niet meer te wijzigen. Voor meer soorten: maak nog een dossier.</p>
+        <div className={`grid gap-3 ${onOpenen ? "md:grid-cols-4" : "md:grid-cols-3"}`}>
           {Object.entries(KAARTEN).map(([soort, k]) => {
             const mag = beschikbaar.includes(soort);
             return mag ? (
@@ -35,6 +35,13 @@ export default function SoortKeuze({ beschikbaar, onKies, onClose }) {
               </div>
             );
           })}
+          {onOpenen && (
+            <button type="button" data-soort="openen" onClick={onOpenen} className="rounded-2xl border-2 border-t-[6px] border-slate-300 border-t-slate-500 bg-slate-50 p-5 text-left hover:border-slate-500 hover:bg-slate-100">
+              <span className="block text-lg font-bold text-slate-800">Bestaand dossier openen</span>
+              <span className="mt-1 block text-sm text-slate-600">Een opgeslagen dossierbestand laden.</span>
+              <ul className="mt-3 space-y-1 text-xs text-slate-500"><li>• Verder waar je gebleven was</li><li>• Ook met wachtwoord beveiligd</li></ul>
+            </button>
+          )}
         </div>
       </div>
     </div>

@@ -13,7 +13,7 @@ const fmtDatum = (d) => (d ? new Date(d).toLocaleDateString("nl-NL") : "onbekend
 export function buildOnderbouwingHtml({ klantNaam, jaren, classified, vandaag = new Date(), categoryZakelijkPercentage = null, werkruimteStatus = null }) {
   const titel = jarenBereik(jaren);
   const jaarHtml = jaren.map((y) => {
-    const items = classified.filter((t) => !t.isMirror && t.year === y && fiscalTreatmentOf(t.category) !== "geen");
+    const items = classified.filter((t) => !t.isMirror && t.year === y && fiscalTreatmentOf(t.category, t) !== "geen");
     const perRubriek = {};
     for (const t of items) {
       const r = rubriekVanCategorie(t.category);

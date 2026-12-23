@@ -1,4 +1,5 @@
 import { getLeaseSegments } from "../tax/financialLease.js";
+import { heeftKorPeriode, korPeriodeTekst } from "../tax/korPeriode.js";
 import { huishoudenRegels } from "../modus/prive/huishouden.js";
 // Dossierprofiel: een compacte, leesbare samenvatting van wat het dossier "weet" uit de wizard en
 // de instellingen — zodat de gebruiker in één oogopslag kan nagaan of het klopt. Puur lezen: er
@@ -67,10 +68,10 @@ export function bouwDossierProfiel(p) {
 
   // BTW
   const btw = [];
-  if (korRegeling === true) btw.push("Kleineondernemersregeling (KOR)");
+  if (korRegeling === true) btw.push(heeftKorPeriode() ? `Kleineondernemersregeling (KOR): ${korPeriodeTekst()}` : "Kleineondernemersregeling (KOR), periode niet opgegeven (alle jaren)");
   else if (korRegeling === false) btw.push("Geen KOR — gewone BTW-plicht");
   else btw.push("KOR: nog niet opgegeven");
-  if (korRegeling !== true) {
+  if (korRegeling !== true || heeftKorPeriode()) {
     if (btwVerlegd === true) btw.push("BTW-verlegd op zakelijke inkomsten");
     else if (btwVerlegd === false) btw.push("Geen BTW-verlegd");
     const kw = Object.entries(kwartaalStatus).filter(([, s]) => s?.aangegeven);

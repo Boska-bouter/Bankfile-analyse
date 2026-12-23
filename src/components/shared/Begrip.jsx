@@ -21,7 +21,7 @@ export function Begrip({ children, begrip }) {
         className="cursor-help underline decoration-dotted decoration-slate-400 underline-offset-2"
       >{children}</span>
       {open && (
-        <span role="tooltip" className="absolute left-0 top-full z-50 mt-1 block w-64 max-w-[80vw] rounded-lg border border-slate-200 bg-white p-2.5 text-left text-[11.5px] font-normal normal-case leading-snug tracking-normal text-slate-700 shadow-lg">
+        <span role="tooltip" className="absolute left-0 top-full z-50 mt-1 block w-64 max-w-[80vw] rounded-lg border border-slate-200 bg-white p-2.5 text-left text-xs font-normal normal-case leading-snug tracking-normal text-slate-700 shadow-lg">
           <strong className="block text-slate-900">{begrip.term}</strong>{begrip.uitleg}
         </span>
       )}

@@ -1,3 +1,4 @@
+import { korHeelJaar } from "../tax/korPeriode.js";
 import { useMemo } from "react";
 import { activaBtwSleutel } from "../tax/activaBtw.js";
 import { kiaSleutel } from "../tax/kia.js";
@@ -156,7 +157,7 @@ export function useJaarBerekening(p) {
     [eigenRekeningenGeladen, eigenRekeningenExtra]
   );
   const fiscaalVoorJaar = (y) => {
-    const uit = { jaar: y, ib: null, zvw: null, betaald: 0, btw: null, isBV: rechtsvorm === "bv", kor: !!korRegeling };
+    const uit = { jaar: y, ib: null, zvw: null, betaald: 0, btw: null, isBV: rechtsvorm === "bv", kor: korHeelJaar(y) };
     const ys = yearlySummaries?.[y];
     if (rechtsvorm !== "bv" && ys) {
       const aftrek = ondernemersaftrekPerJaar[y];
@@ -170,7 +171,7 @@ export function useJaarBerekening(p) {
       uit.zvw = Math.round((zvw?.bijdrage || 0) * 100) / 100;
     }
     uit.betaald = Math.round(-classified.filter((tx) => !tx.isMirror && tx.year === y && (tx.category === "Belastingen: IB" || tx.category === "Belastingen: ZVW")).reduce((a, tx) => a + tx.amount, 0) * 100) / 100;
-    if (!korRegeling) {
+    if (!korHeelJaar(y)) { // V3R5 — KOR per periode
       const privegebruik = computeBtwPrivegebruikAuto(y, { leaseSummary, leaseDetails, autoActivaDetails, autoWizardStatus, autoStatus, classified, categoryBtwRates: effectiveCategoryBtwRates, btwVerlegd, rechtsvorm });
       const qs = computeQuarterlyBtwForYear(classified, y, effectiveCategoryBtwRates, btwVerlegd, voorbelastingExcluded, periodeQuarterOverrides, huurZakelijkPercentageStatus, categoryZakelijkPercentageEff, autoStatus, heeftLeaseAutoDossierBreed, energieZakelijkPercentageStatus, gemeentelijkeKostenZakelijkPercentageStatus, privegebruik);
       uit.btw = [1, 2, 3, 4].map((k) => {

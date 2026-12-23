@@ -12,7 +12,7 @@ const norm = (s) => String(s || "").replace(/\s+/g, "").toUpperCase();
 
 // Velden die alleen in een zakelijk dossier betekenis hebben; ze gaan niet mee.
 const ALLEEN_ZAKELIJK = [
-  "btwVerlegd", "korRegeling", "kwartaalStatus", "voorbelastingExcluded", "periodeQuarterOverrides", "reviewedPeriodeKeys",
+  "btwVerlegd", "korRegeling", "korPeriode", "kwartaalStatus", "voorbelastingExcluded", "periodeQuarterOverrides", "reviewedPeriodeKeys",
   "loanDetails", "leaseDetails", "leaseMergedInto", "activaDetails", "autoActivaDetails", "kmVergoedingDetails",
   "verwachteLease", "verwachteLeaseOverig", "verwachteLening", "verwachteAOV", "autoWizardStatus", "heeftVoorraad",
   "zakelijkeSpaarRekening", "beginsaldoZakelijk", "voorlopigeAanslag", "opdrachtgeversGevraagd", "incomeBtwTarieven", "meerdereTarievenBevestigd", "verwachteAangeboden",

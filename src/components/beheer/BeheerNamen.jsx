@@ -4,6 +4,7 @@ import { KNOP_SECUNDAIR_KLEIN, VELD_KLEIN } from "../ui/stijl.js";
 import { keuzeGroepen } from "../../classification/categories.js";
 import { namenNaarRijen, leesNamenRijen } from "../../beheer/namenExcel.js";
 import { leesExcelBladen, schrijfExcel } from "../../importers/excel.js";
+import { vraagBevestiging } from "../shared/bevestig.jsx"; // V3R6
 
 // nieuw-V3R6 — Beheer → Namenlijst (wens Boska 12-11): de opgeslagen bedrijfsnamen inzien en aanpassen (worker/namenBeheer.js).
 // Per naam het AI-voorstel en de keuzes van gebruikers. De beheerder kan de categorie van het AI-voorstel zetten, het AI-voorstel
@@ -34,7 +35,7 @@ function NaamRij({ n, opnieuw }) {
   const [bezig, setBezig] = useState(false);
   const [fout, setFout] = useState("");
   const doe = async (pad, body, vraagEerst) => {
-    if (vraagEerst && !window.confirm(vraagEerst)) return;
+    if (vraagEerst && !(await vraagBevestiging({ tekst: vraagEerst }))) return;
     setBezig(true); setFout("");
     try { await vraag(pad, body); await opnieuw(); } catch (e) { setFout(e.message); } finally { setBezig(false); }
   };

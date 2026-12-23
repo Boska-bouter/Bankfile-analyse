@@ -6,7 +6,7 @@ import { X } from "lucide-react";
 export default function ModusKeuze({ onKies, onClose, geladen = false, huidig = null, soort = "zakelijk" }) {
   const Kaart = ({ modus, titel, tekst, punten }) => (
     <button type="button" onClick={() => onKies(modus)} className={`flex-1 rounded-2xl border-2 p-5 text-left hover:border-teal-600 hover:bg-teal-50 ${huidig === modus ? "border-teal-600 bg-teal-50" : "border-slate-300 bg-white"}`}>
-      {huidig === modus && <span className="mb-1 inline-block rounded-full bg-teal-600 px-2 py-0.5 text-[10px] font-bold text-white">Zo opgeslagen</span>}
+      {huidig === modus && <span className="mb-1 inline-block rounded-full bg-teal-600 px-2 py-0.5 text-xs font-bold text-white">Zo opgeslagen</span>}
       <span className="block text-lg font-bold text-slate-900">{titel}</span>
       <span className="mt-1 block text-sm text-slate-600">{tekst}</span>
       <ul className="mt-3 space-y-1 text-xs text-slate-500">{punten.map((p) => <li key={p}>• {p}</li>)}</ul>

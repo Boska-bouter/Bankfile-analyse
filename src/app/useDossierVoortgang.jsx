@@ -52,6 +52,8 @@ export function useDossierVoortgang(invoer) {
     voeg("voorraad", "Voorraad", heeftVoorraad === null);
     voeg("aov", "AOV", verwachteAOV === null, "ondernemersaftrek");
     voeg("kor", "KOR", !isBV && korRegeling === null, "btw");
+    // V3R5 — KOR zonder periode: de KOR geldt voor alle jaren; vanaf/tot nog invullen (mockup V3R5).
+    voeg("korPeriode", "KOR: vanaf wanneer (en tot wanneer)?", !isBV && korRegeling === true && !invoer.korPeriode, "btw");
     voeg("uren", "Urencriterium", heeftJaren && !isBV && leeg(zelfstandigenaftrekStatus), "ondernemersaftrek");
     voeg("starters", "Startersaftrek", heeftJaren && !isBV && leeg(startersaftrekStatus), "ondernemersaftrek");
     voeg("werkruimte", "Werkruimte / huur", heeftJaren && leeg(werkruimteStatus));
@@ -131,16 +133,15 @@ export function useDossierVoortgang(invoer) {
     const pct = openN === 0 ? 100 : Math.min(99, Math.floor((100 * (totaal - openN)) / totaal));
     return { pct, open: openN, jaar: activeYear };
   }, [classified, activeYear, yearlyProgress, reviewedOverigKeys, reviewedPersonKeys]);
-  const dossierOpenBreakdown = [
-    controlerenBadge > 0 ? `${controlerenBadge} controle` : null,
-    instellingenBadge > 0 ? `${instellingenBadge} instelling${instellingenBadge === 1 ? "" : "en"}` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ") + (() => {
-      // nieuw-V5R7 — in welk jaar staan de open punten (Boska 16-11)
-      const jaren = [...new Set([...(confidenceSummary?.openJaren || []), ...Object.keys(yearlyProgress || {}).filter((y) => (yearlyProgress[y]?.openAdmin || 0) > 0).map(Number)])].sort((a, b) => a - b);
-      return controlerenBadge + instellingenBadge > 0 && jaren.length ? ` · in ${korteJaren(jaren)}` : "";
-    })();
+  // V3R7 — zelfde woorden als het menu en de stappenbalk; delen met " · " ertussen, nooit een losse punt vooraan.
+  const dossierOpenBreakdown = (() => {
+    const delen = [];
+    if (controlerenBadge > 0 && instellingenBadge > 0) delen.push(`${controlerenBadge} bij Controleren`, `${instellingenBadge} bij Instellingen`);
+    // nieuw-V5R7 — in welk jaar staan de open punten (Boska 16-11)
+    const jaren = [...new Set([...(confidenceSummary?.openJaren || []), ...Object.keys(yearlyProgress || {}).filter((y) => (yearlyProgress[y]?.openAdmin || 0) > 0).map(Number)])].sort((a, b) => a - b);
+    if (controlerenBadge + instellingenBadge > 0 && jaren.length) delen.push(`in ${korteJaren(jaren)}`);
+    return delen.join(" · ");
+  })();
 
   // Fase 1, dashboard-restyling (Stijl F) — de 4 samenvattende categorie-kaarten bovenaan Overzicht
   // ("Nog te controleren"/"Nog in te stellen"/"Resultaten"/"Automatische herkenning" in het mockup).
@@ -149,7 +150,7 @@ export function useDossierVoortgang(invoer) {
   // doorklikbaar. Zie RollupCard.jsx.
   const dashboardCardsByKey = useMemo(() => Object.fromEntries(dashboardCards.map((c) => [c.key, c])), [dashboardCards]);
   // nieuw-V5R7 — jaartal bij de open punten in de routebalk ("Classificatiezekerheid (1 open in 2026)"); count blijft een getal
-  const stapItem = (c) => ({ key: c.key, label: c.title, count: typeof c.openCount === "number" ? c.openCount : c.value, jaren: c.key === "confidence" && c.openCount > 0 ? confidenceSummary?.openJaren || null : null, onClick: c.onClick });
+  const stapItem = (c) => ({ key: c.key, label: c.title, punten: typeof c.openCount === "number" ? c.openCount : 1, count: typeof c.openCount === "number" ? c.openCount : c.value, jaren: c.key === "confidence" && c.openCount > 0 ? confidenceSummary?.openJaren || null : null, onClick: c.onClick });
   const teControlerenItems = useMemo(
     () => [
       ...controlerenDashboardCards.filter((c) => c.tone === "attention" || c.tone === "risk").map(stapItem),

@@ -1,5 +1,6 @@
 import { CATEGORY_ORDER, fiscalTreatmentOf, GEDEELDE_HUUR_CATEGORIE, GEDEELDE_ENERGIE_CATEGORIE, GEDEELDE_GEMEENTELIJKE_KOSTEN_CATEGORIE, TELECOM_SPLITSING } from "../classification/categories.js";
 import { effectiveZakelijkPercentage, rawBtw, btwBijTeruggave, btwTariefVoor } from "./categorySplit.js";
+import { heeftKorPeriode, korOpDatum, korInKwartaal } from "./korPeriode.js";
 import { activaBtwBoekingen } from "./activaBtw.js";
 import { isVerlegdeInkoop, btw4bVan, verlegdRubriek, verlegdNietAftrekbaar } from "./buitenlandBtw.js";
 
@@ -130,7 +131,8 @@ export function metActivaBtw(classified, year = null) {
 }
 
 export function computeBtw(tx, categoryBtwRates, btwVerlegd) {
-  if (fiscalTreatmentOf(tx.category) === "geen") return 0;
+  if (fiscalTreatmentOf(tx.category, tx) === "geen") return 0;
+  if (heeftKorPeriode() && korOpDatum(tx)) return 0; // V3R5 — boeking binnen de KOR-periode (tax/korPeriode.js)
   if (tx.btwBedrag != null) return tx.amount < 0 ? -tx.btwBedrag : tx.btwBedrag; // V2R7 — tax/activaBtw.js
   if (isVerlegdeInkoop(tx)) return 0; // V3R0 — buitenlandse dienst, btw verlegd (tax/buitenlandBtw.js)
   const effectiefVerlegd = tx.btwVerlegd != null ? tx.btwVerlegd : btwVerlegd;
@@ -169,7 +171,7 @@ export function computeQuarterlyBtwForYear(classified, year, categoryBtwRates, b
   const map = {};
   for (const tx of metActivaBtw(classified, year)) {
     if (tx.isMirror) continue;
-    const behandeling = fiscalTreatmentOf(tx.category);
+    const behandeling = fiscalTreatmentOf(tx.category, tx);
     // "omzet"/"financiering" doen niet mee aan de generieke splitsing (altijd 100). Voor "kosten"/
     // "geen" geldt effectiveZakelijkPercentage — zonder ingesteld percentage 100 resp. 0, dus
     // ongewijzigd gedrag zolang niemand een percentage instelt.
@@ -191,6 +193,8 @@ export function computeQuarterlyBtwForYear(classified, year, categoryBtwRates, b
       kwartaal = Math.ceil(Number(mm) / 3);
     }
     if (Number(y) !== year) continue;
+    // V3R5 — KOR per periode: een boeking binnen de KOR heeft geen btw-aangifte (verlegde btw: melding in buitenlandBtw.js).
+    if (heeftKorPeriode() && korOpDatum(tx)) continue; // dezelfde beslisdag als rawBtw/computeBtw (boekingsmaand)
     const key = `${y}-Q${kwartaal}`;
     if (!map[key]) {
       map[key] = {
@@ -259,12 +263,16 @@ export function computeQuarterlyBtwForYear(classified, year, categoryBtwRates, b
   // Btw-correctie privégebruik auto (tax/btwPrivegebruikAuto.js): hoort in de laatste aangifte van het
   // jaar (Q4). Ze staat los van omzet-btw en voorbelasting in het veld `btwPrivegebruikAuto`
   // en wordt in elk saldo (verschuldigd - voorbelasting) erbij opgeteld.
-  if (btwPrivegebruikAuto && (btwPrivegebruikAuto.bedrag > 0.004 || btwPrivegebruikAuto.onvolledig) && btwPrivegebruikAuto.year === year) {
-    const key = `${year}-Q4`;
+  // V3R5 — met een KOR-periode: naar verhouding van het deel van het jaar buiten de KOR, in het laatste kwartaal met btw.
+  const kwBuiten = heeftKorPeriode() ? [1, 2, 3, 4].filter((k) => korInKwartaal(year, k) !== "heel") : [1, 2, 3, 4];
+  const korFactor = heeftKorPeriode() ? [1, 2, 3, 4].reduce((a, k) => a + ({ geen: 1, deels: 0.5, heel: 0 })[korInKwartaal(year, k)], 0) / 4 : 1;
+  if (btwPrivegebruikAuto && kwBuiten.length > 0 && (btwPrivegebruikAuto.bedrag > 0.004 || btwPrivegebruikAuto.onvolledig) && btwPrivegebruikAuto.year === year) {
+    const laatsteKw = kwBuiten[kwBuiten.length - 1];
+    const key = `${year}-Q${laatsteKw}`;
     if (!map[key]) {
-      map[key] = { year, kwartaal: 4, omzetBruto21: 0, verschuldigdBtw21: 0, omzetBruto9: 0, verschuldigdBtw9: 0, omzetBruto0: 0, omzetBrutoVerlegd: 0, kostenBruto: 0, voorbelasting: 0 };
+      map[key] = { year, kwartaal: laatsteKw, omzetBruto21: 0, verschuldigdBtw21: 0, omzetBruto9: 0, verschuldigdBtw9: 0, omzetBruto0: 0, omzetBrutoVerlegd: 0, kostenBruto: 0, voorbelasting: 0 };
     }
-    map[key].btwPrivegebruikAuto = btwPrivegebruikAuto.bedrag > 0.004 ? btwPrivegebruikAuto.bedrag : 0;
+    map[key].btwPrivegebruikAuto = btwPrivegebruikAuto.bedrag > 0.004 ? (korFactor === 1 ? btwPrivegebruikAuto.bedrag : Math.round(btwPrivegebruikAuto.bedrag * korFactor * 100) / 100) : 0;
     map[key].btwPrivegebruikAutoDetail = btwPrivegebruikAuto;
   }
   return Object.values(map).sort((a, b) => a.year - b.year || a.kwartaal - b.kwartaal);
@@ -297,7 +305,9 @@ export function computeQuarterlyCostBreakdown(classified, year, categoryBtwRates
       kwartaal = Math.ceil(Number(mm) / 3);
     }
     if (Number(y) !== year) continue;
-    const behandeling = fiscalTreatmentOf(tx.category);
+    // V3R5 — KOR per periode: een boeking binnen de KOR heeft geen btw-aangifte (verlegde btw: melding in buitenlandBtw.js).
+    if (heeftKorPeriode() && korOpDatum(tx)) continue; // dezelfde beslisdag als rawBtw/computeBtw (boekingsmaand)
+    const behandeling = fiscalTreatmentOf(tx.category, tx);
     if (behandeling === "omzet" || BTW_AANGIFTE_NIET_RELEVANT.includes(tx.category)) continue;
     const percentage = (behandeling === "kosten" || behandeling === "geen")
       ? effectiveZakelijkPercentage(tx.category, year, categoryZakelijkPercentage, autoStatus, heeftLeaseAuto, tx, true)
@@ -326,7 +336,7 @@ export function computeYearlyCostBreakdown(classified, year, categoryBtwRates, b
   const cats = {};
   for (const tx of metActivaBtw(classified, year)) {
     if (tx.isMirror || tx.year !== year) continue;
-    const behandeling = fiscalTreatmentOf(tx.category);
+    const behandeling = fiscalTreatmentOf(tx.category, tx);
     if (behandeling === "omzet" || BTW_AANGIFTE_NIET_RELEVANT.includes(tx.category)) continue;
     const percentage = (behandeling === "kosten" || behandeling === "geen")
       ? effectiveZakelijkPercentage(tx.category, year, categoryZakelijkPercentage, autoStatus, heeftLeaseAuto, tx, true)

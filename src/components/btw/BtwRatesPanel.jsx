@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { normaliseerKorPeriode, korPeriodeTekst } from "../../tax/korPeriode.js";
+import KorPeriodeVraag from "./KorPeriodeVraag.jsx";
 import { ChevronDown, ChevronRight, AlertCircle } from "lucide-react";
 import { MAIN_CATEGORY_ORDER, MAIN_CATEGORY_COLOR, CATEGORY_COLOR, subtypesForMainCategory, groepeerPerWeergave } from "../../classification/categories.js";
 import { FIXED_BTW_RATE_CATEGORIES } from "../../tax/btw.js";
@@ -9,7 +11,8 @@ import { LOGIES_CATEGORIE } from "../../tax/categorySplit.js";
 // categorie. Het bankbedrag is altijd inclusief BTW — de app rekent 'm er automatisch uit op
 // basis van dit percentage. Bij KOR wordt nergens BTW berekend (zie effectiveCategoryBtwRates
 // in App.jsx), dus dit paneel is dan uitgeschakeld.
-export default function BtwRatesPanel({ classified = [], activeYear, categoryBtwRates, setCategoryBtwRates, btwVerlegd, setBtwVerlegd, korRegeling, setKorRegeling, onOpenHelp }) {
+export default function BtwRatesPanel({ classified = [], activeYear, categoryBtwRates, setCategoryBtwRates, btwVerlegd, setBtwVerlegd, korRegeling, setKorRegeling, korPeriode = null, setKorPeriode = null, jaren = [], onOpenHelp }) {
+  const metPeriode = korRegeling === true && !!normaliseerKorPeriode(korPeriode); // V3R5
   const [open, setOpen] = useState(true);
   const [openGroup, setOpenGroup] = useState(null);
   // Aantal transacties per categorie in het actieve jaar (zonder spiegelboekingen), en per hoofdcategorie
@@ -29,7 +32,7 @@ export default function BtwRatesPanel({ classified = [], activeYear, categoryBtw
       <button onClick={() => setOpen((v) => !v)} className="w-full flex items-center justify-between p-5 text-sm font-semibold">
         <span>
           BTW-instellingen
-          {korRegeling && <span className="ml-2 text-xs font-normal text-slate-400">(KOR — geen BTW-plicht)</span>}
+          {korRegeling && <span className="ml-2 text-xs font-normal text-slate-400">{metPeriode ? `(KOR ${korPeriodeTekst()})` : "(KOR — geen BTW-plicht)"}</span>}
         </span>
         {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
       </button>
@@ -57,14 +60,19 @@ export default function BtwRatesPanel({ classified = [], activeYear, categoryBtw
             </button>
           </div>
 
+          {korRegeling === true && setKorPeriode && (
+            <div className="mb-3"><KorPeriodeVraag korPeriode={korPeriode} setKorPeriode={setKorPeriode} jaren={jaren} /></div>
+          )}
           {korRegeling === true && (
             <p className="mb-3 text-xs text-sky-800 bg-sky-50 border border-sky-200 rounded-lg px-3 py-2 flex items-start gap-2">
               <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-              Bij de KOR wordt nergens BTW berekend — de instellingen hieronder zijn dan niet van toepassing.
+              {metPeriode
+                ? "Binnen de KOR-periode wordt geen BTW berekend. De instellingen hieronder gelden voor de kwartalen buiten de KOR."
+                : "Bij de KOR wordt nergens BTW berekend — de instellingen hieronder zijn dan niet van toepassing."}
             </p>
           )}
 
-          {!korRegeling && (
+          {(!korRegeling || metPeriode) && (
             <>
               <div className="flex items-center gap-3 mb-1.5 p-3 rounded-lg bg-slate-50">
                 <span className="text-xs font-medium text-slate-600">BTW-verlegd op zakelijke inkomsten (standaard):</span>

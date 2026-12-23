@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import CategorieSelect from "../shared/CategorieSelect.jsx";
 import { displayCategory, getCategorieProfiel, keuzeLabel } from "../../classification/categories.js";
 import { eur } from "../../utils/amounts.js";
+import { vraagBevestiging } from "../shared/bevestig.jsx"; // V3R6
 
 // beide-V16R3 — "Overig" opruimen: alle onbekende pinbetalingen onder een bedrag in één keer op een categorie (wens Boska 5-11).
 // Alleen tegenpartijen waarvan ALLE boekingen pinbetalingen (betaald) onder het bedrag zijn, en die op één rekening staan; per
@@ -21,10 +22,10 @@ export default function PinBulk({ items, onMark }) {
   if (!rekeningen.length) return null;
   const boekingen = kandidaten.reduce((n, i) => n + i.count, 0);
   const totaal = kandidaten.reduce((n, i) => n + i.total, 0);
-  const toepassen = () => {
+  const toepassen = async () => {
     if (!categorie || !kandidaten.length) return;
     const tekst = `${kandidaten.length} tegenpartij(en) met alleen pinbetalingen onder ${eur(Number(grens))} (${boekingen} boekingen, ${eur(totaal)}) op ${keuzeLabel(categorie)} zetten?`;
-    if (!window.confirm(tekst)) return;
+    if (!(await vraagBevestiging({ titel: "Pinbetalingen indelen?", tekst, bevestig: "Indelen" }))) return;
     for (const i of kandidaten) onMark(i, categorie, rek);
     setCategorie("");
   };

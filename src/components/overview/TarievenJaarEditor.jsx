@@ -110,7 +110,7 @@ export default function TarievenJaarEditor({
       <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center gap-1.5 text-sm font-medium text-slate-700">
         {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
         Tarieven en bedragen {activeYear}
-        <span className={`ml-1 rounded-full border px-2 py-0.5 text-[11px] font-normal ${STATUS_STIJL[statusActief]}`}>{STATUS_TEKST[statusActief]}</span>
+        <span className={`ml-1 rounded-full border px-2 py-0.5 text-xs font-normal ${STATUS_STIJL[statusActief]}`}>{STATUS_TEKST[statusActief]}</span>
       </button>
       {open && (
         <div className="mt-2 space-y-3">
@@ -131,7 +131,7 @@ export default function TarievenJaarEditor({
             <select value={jaar} onChange={(e) => setJaar(Number(e.target.value))} className="rounded border border-slate-300 px-2 py-1 text-xs">
               {jarenLijst.map((y) => <option key={y} value={y}>{y}</option>)}
             </select>
-            <span className={`rounded-full border px-2 py-0.5 text-[11px] ${STATUS_STIJL[status]}`}>{STATUS_TEKST[status]}</span>
+            <span className={`rounded-full border px-2 py-0.5 text-xs ${STATUS_STIJL[status]}`}>{STATUS_TEKST[status]}</span>
           </div>
 
           {groepen.map((g) => {
@@ -142,10 +142,10 @@ export default function TarievenJaarEditor({
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs font-semibold text-slate-700">{g.titel}</p>
                   <span className="flex items-center gap-2">
-                    {r.status === "benadering" && <span className="text-[11px] text-amber-800">waarden {r.bronJaar}</span>}
-                    <span className={`rounded-full border px-2 py-0.5 text-[11px] ${STATUS_STIJL[r.status]}`}>{STATUS_TEKST[r.status]}</span>
+                    {r.status === "benadering" && <span className="text-xs text-amber-800">waarden {r.bronJaar}</span>}
+                    <span className={`rounded-full border px-2 py-0.5 text-xs ${STATUS_STIJL[r.status]}`}>{STATUS_TEKST[r.status]}</span>
                     {r.status === "aangepast" && (
-                      <button type="button" onClick={() => resetGroep(g.key)} className="text-[11px] text-slate-500 underline hover:text-slate-700">Terug naar standaard</button>
+                      <button type="button" onClick={() => resetGroep(g.key)} className="text-xs text-slate-500 underline hover:text-slate-700">Terug naar standaard</button>
                     )}
                   </span>
                 </div>
@@ -201,9 +201,9 @@ export default function TarievenJaarEditor({
                 onChange={(e) => zetWerkelijk(e.target.value)} className="w-28 rounded border border-slate-300 px-2 py-1 text-right text-xs" />
             </label>
             {overrides[jaar]?.werkelijkeHeffingskorting != null && (
-              <button type="button" onClick={() => zetWerkelijk("")} className="text-[11px] text-slate-500 underline hover:text-slate-700">Leegmaken (weer schatten)</button>
+              <button type="button" onClick={() => zetWerkelijk("")} className="text-xs text-slate-500 underline hover:text-slate-700">Leegmaken (weer schatten)</button>
             )}
-            <p className="text-[11px] text-slate-400">Vervangt de geschatte algemene heffingskorting + arbeidskorting voor dit jaar. Leeg = geschat.</p>
+            <p className="text-xs text-slate-400">Vervangt de geschatte algemene heffingskorting + arbeidskorting voor dit jaar. Leeg = geschat.</p>
           </div>}
         </div>
       )}

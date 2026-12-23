@@ -262,7 +262,7 @@ export default function AangifteStatusBar({
                     {onRequestChange && (
                       <button
                         onClick={() => onRequestChange(tx, { category: "Overig", type: tx.type })}
-                        className="shrink-0 rounded-md border border-slate-300 bg-white px-1.5 py-0.5 text-[11px] font-medium text-slate-600 hover:bg-slate-100"
+                        className="shrink-0 rounded-md border border-slate-300 bg-white px-1.5 py-0.5 text-xs font-medium text-slate-600 hover:bg-slate-100"
                         title="Toch niet zakelijk? Zet 'm op Overig, voor verdere beoordeling."
                       >
                         Toch niet zakelijk

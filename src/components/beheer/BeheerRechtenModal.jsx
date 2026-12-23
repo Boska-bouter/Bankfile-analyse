@@ -6,6 +6,7 @@ import BeheerPeiling from "./BeheerPeiling.jsx";
 import BeheerNamen from "./BeheerNamen.jsx";
 import { tarievenHerinnering } from "../../tax/tarievenLaden.js";
 import { KNOP_PRIMAIR, KNOP_SECUNDAIR_KLEIN, VELD_KLEIN } from "../ui/stijl.js";
+import { vraagBevestiging } from "../shared/bevestig.jsx"; // V3R6
 
 // nieuw-V4R3 — "Gebruikers en rechten": de beheerder (Secret BEHEERDERS in de Worker) geeft per e-mailadres
 // Uitgebreid en/of de bankkoppeling, eventueel tot een einddatum. Opslag in de D1-tabel "rechten" (worker/rechten.js).
@@ -75,7 +76,7 @@ function SoortLabel({ soort }) {
   if (!soort) return null;
   const tekst = soort === "beide" ? "Meer soorten" : SOORT[soort] || soort;
   const kleur = soort === "prive" ? "bg-violet-100 text-violet-800" : soort === "huishoudboekje" ? "bg-amber-100 text-amber-900" : soort === "beide" ? "bg-sky-100 text-sky-800" : "bg-teal-100 text-teal-800";
-  return <span className={`mr-1.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold align-middle ${kleur}`}>{tekst}</span>;
+  return <span className={`mr-1.5 inline-block rounded-full px-2 py-0.5 text-xs font-semibold align-middle ${kleur}`}>{tekst}</span>;
 }
 const zoekTekst = (r) => `${r.email} ${r.naam || ""} ${r.organisatie || ""} ${r.notitie || ""} ${r.reden || ""}`.toLowerCase();
 
@@ -142,7 +143,7 @@ export default function BeheerRechtenModal({ eigenEmail, onAanvragen, onClose })
           if (b.geldigTot && vandaag && b.geldigTot < vandaag && b.geldigTot !== a.geldigTot) regels.push(`${titel}: einddatum ${nlDatum(b.geldigTot)} ligt in het verleden, de toegang stopt meteen`);
           return regels;
         });
-        if (minder.length && !window.confirm(`Rechten van ${email} intrekken?\n\n${minder.join("\n")}`)) { setBezig(false); return; }
+        if (minder.length && !(await vraagBevestiging({ titel: `Rechten van ${email} intrekken?`, tekst: minder.join("\n"), bevestig: "Intrekken", gevaar: true }))) { setBezig(false); return; }
       }
       await api("rechten", { email, zakelijk: schoon(form.zakelijk), prive: schoon(form.prive), huishoudboekje: schoon(form.huishoudboekje), notitie: form.notitie });
       setMelding(`${email} is opgeslagen.`);
@@ -152,7 +153,7 @@ export default function BeheerRechtenModal({ eigenEmail, onAanvragen, onClose })
   };
 
   const verwijder = async (email) => {
-    if (!window.confirm(`${email} verwijderen?\n\nToegang, wachtwoord, passkeys, inlog en het akkoord met de voorwaarden worden gewist. Dit kan niet ongedaan worden gemaakt.`)) return;
+    if (!(await vraagBevestiging({ titel: `${email} verwijderen?`, tekst: "Toegang, wachtwoord, passkeys, inlog en het akkoord met de voorwaarden worden gewist. Dit kan niet ongedaan worden gemaakt.", bevestig: "Verwijderen", gevaar: true }))) return;
     setBezig(true); setFout(""); setMelding("");
     try {
       await api("verwijder", { email });
@@ -163,7 +164,7 @@ export default function BeheerRechtenModal({ eigenEmail, onAanvragen, onClose })
   };
 
   const beslis = async (email, actie, verlenging = false) => {
-    if (actie === "afwijzen" && !window.confirm(`${verlenging ? "Verlenging" : "Aanvraag"} van ${email} afwijzen?\n\nDe aanvrager krijgt daarover een e-mail.${verlenging ? " Het abonnement loopt dan af op de huidige einddatum." : ""}`)) return;
+    if (actie === "afwijzen" && !(await vraagBevestiging({ titel: `${verlenging ? "Verlenging" : "Aanvraag"} van ${email} afwijzen?`, tekst: `De aanvrager krijgt daarover een e-mail.${verlenging ? " Het abonnement loopt dan af op de huidige einddatum." : ""}`, bevestig: "Afwijzen", gevaar: true }))) return;
     setBezig(true); setFout(""); setMelding("");
     try {
       const d = await api(actie, { email });
@@ -253,7 +254,7 @@ export default function BeheerRechtenModal({ eigenEmail, onAanvragen, onClose })
             <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => kiesTab(k)}
               className={`-mb-px border-b-2 px-3 py-2 font-medium ${tab === k ? "border-teal-700 text-teal-800" : "border-transparent text-slate-500 hover:text-slate-700"}`}>
               {t}{(k === "aanvragen" && totaalAanvragen > 0) || (k === "tarieven" && tariefHerinnering) ? <span className="ml-1.5 inline-block h-2 w-2 rounded-full bg-amber-500 align-middle" /> : null}
-              {k === "gebruikers" && aantalBijna > 0 ? <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 text-[11px] text-amber-900">{aantalBijna} verloopt binnenkort</span> : null}
+              {k === "gebruikers" && aantalBijna > 0 ? <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 text-xs text-amber-900">{aantalBijna} verloopt binnenkort</span> : null}
             </button>
           ))}
         </div>

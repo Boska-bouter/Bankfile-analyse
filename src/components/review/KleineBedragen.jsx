@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { omzetVan } from "../../classification/kleineBedragen.js";
 import { eur } from "../../utils/amounts.js";
 import BoekingenLijst from "../shared/BoekingenLijst.jsx";
+import { vraagBevestiging } from "../shared/bevestig.jsx"; // V3R6
 
 export { omzetVan };
 // nieuw-V1R5 — kleine groepen samengevoegd per categorie en soort rekening; grootste aantal eerst.
@@ -42,7 +43,8 @@ export default function KleineBedragen({ overzicht, groepen = [], metPrive = tru
   }, [overzicht?.aantal, overzicht?.grens, overzicht?.procent]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!overzicht) return null;
   if (plek === "controleren" && bevestigd) return null;
-  if (plek === "instellingen" && !bevestigd) return null;
+  // V3R8 — ook tonen bij Instellingen als het blok op Controleren verborgen is (grens aan, niets gevonden), zodat de grens aan te passen blijft.
+  if (plek === "instellingen" && !bevestigd && !(overzicht.grens > 0 && !(overzicht.aantal > 0))) return null;
   const getal = (v) => Math.max(0, Number(String(v).replace(",", ".")) || 0);
   const gewijzigd = getal(grens) !== (overzicht.grens ?? 0) || getal(procent) !== (overzicht.procent ?? 0);
   const opslaan = () => {
@@ -56,6 +58,8 @@ export default function KleineBedragen({ overzicht, groepen = [], metPrive = tru
   const zakelijkAantal = zakelijk.reduce((n, g) => n + g.count, 0);
   const zakelijkTotaal = zakelijk.reduce((n, g) => n + g.total, 0);
   const knop = "rounded-md border border-sky-400 bg-sky-100 px-3 py-1 font-medium hover:bg-sky-200";
+  // V3R8 — niets te doen op Controleren: geen blok bovenaan (grens aanpassen kan bij Instellingen).
+  if (plek === "controleren" && aan && !(overzicht.aantal > 0)) return null;
   return (
     <div className={`${plek === "controleren" ? "mb-3" : "mt-3"} rounded-xl border border-sky-200 bg-sky-50/70 px-4 py-3 text-sm text-sky-900`} data-testid={plek === "controleren" ? "kleinebedragen" : "kleinebedragen-instellingen"}>
       {plek === "instellingen" && <p className="mb-1 font-semibold">Kleine boekingen</p>}
@@ -79,7 +83,7 @@ export default function KleineBedragen({ overzicht, groepen = [], metPrive = tru
           </button>
         )}
         {groepen.length > 0 && metPrive && zakelijk.length > 0 && (
-          <button type="button" onClick={() => { if (window.confirm(`${zakelijkAantal} kleine boekingen op de zakelijke rekening uit Overig en personen (${zakelijk.length} tegenpartijen, samen ${eur(Math.abs(zakelijkTotaal))}) op Privé opnames zetten? De rest blijft hier staan tot je op Akkoord klikt.`)) onZetCategorie(zakelijk, "Privé opnames"); }}
+          <button type="button" onClick={async () => { if (await vraagBevestiging({ titel: "Op Privé opnames zetten?", tekst: `${zakelijkAantal} kleine boekingen op de zakelijke rekening uit Overig en personen (${zakelijk.length} tegenpartijen, samen ${eur(Math.abs(zakelijkTotaal))}) op Privé opnames zetten?\nDe rest blijft hier staan tot je op Akkoord klikt.`, bevestig: "Op Privé opnames zetten" })) onZetCategorie(zakelijk, "Privé opnames"); }}
             className={knop}>
             Overig en personen op Privé opnames ({zakelijkAantal})
           </button>
