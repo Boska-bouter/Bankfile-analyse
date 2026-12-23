@@ -64,6 +64,14 @@ function extractRemittanceInfo(scope) {
   return parts.join(" ");
 }
 
+// V4R4 — gestructureerd betalingskenmerk: <RmtInf><Strd><CdtrRefInf><Ref> (Belastingdienst, acceptgiro).
+function extractKenmerk(scope) {
+  const rmtEl = nsFirst(scope, "RmtInf");
+  const strd = rmtEl ? nsFirst(rmtEl, "Strd") : null;
+  const ref = strd ? nsFirst(strd, "CdtrRefInf") : null;
+  return ref ? nsText(ref, "Ref") : "";
+}
+
 function bookingDateOf(ntryEl) {
   const dtEl = nsFirst(ntryEl, "BookgDt") || nsFirst(ntryEl, "ValDt");
   if (!dtEl) return "";
@@ -106,6 +114,7 @@ function parseStatement(stmtEl) {
       const amount = Math.round(perScopeAmounts[i] * 100) / 100;
       const { name, iban } = extractParty(scope, isDebitEntry);
       const remittance = extractRemittanceInfo(scope) || nsText(ntryEl, "AddtlNtryInf");
+      const kenmerk = extractKenmerk(scope);
       if (runningBalance != null) runningBalance = Math.round((runningBalance + amount) * 100) / 100;
       rows.push({
         "Datum": dateStr,
@@ -113,6 +122,7 @@ function parseStatement(stmtEl) {
         "Af Bij": amount < 0 ? "D" : "C",
         "Bedrag (EUR)": String(Math.abs(amount)).replace(".", ","),
         "Omschrijving": remittance || "",
+        "Betalingskenmerk": kenmerk, // V4R4
         "Tegenrekening IBAN/BBAN": iban || "",
         "Rekening": ownAccount,
         ...(runningBalance != null ? { "Saldo na mutatie": String(runningBalance).replace(".", ",") } : {}),

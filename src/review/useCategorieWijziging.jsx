@@ -4,6 +4,7 @@ import { rekeningSoortVan, rekeningLabelVan } from "../classification/reviewSumm
 import { counterpartyKey, extractKeywordCandidate } from "../utils/normalization.js";
 import { keuzeMelding } from "./openPunten.js";
 import { zoekTermen, zoektermTreft } from "../utils/zoekTermen.js";
+import { kenmerkZoektekst } from "../utils/kenmerk.js";
 
 // beide-V11R8 — uit App.jsx gehaald (opsplitsing): categorie-/typewijziging met de vraag voor welke boekingen en jaren.
 export function useCategorieWijziging(p) {
@@ -56,6 +57,12 @@ export function useCategorieWijziging(p) {
   };
 
   const confirmClassificationCorrect = (tx) => {
+    // V4R5 — soort uit het betalingskenmerk bevestigen geldt voor deze boeking (de keuze voor de hele Belastingdienst blijft).
+    if (tx.confidence?.kenmerkVoorstel && tx.id != null) {
+      snapshotBeforeAction(`Soort uit het betalingskenmerk bevestigd: ${tx.category}`);
+      setOverridesByRow((prev) => ({ ...prev, [tx.id]: { ...(prev[tx.id] || {}), category: tx.category, type: tx.type } }));
+      return;
+    }
     requestCategoryChange(tx, { category: tx.category, type: tx.type });
   };
 
@@ -145,7 +152,7 @@ export function useCategorieWijziging(p) {
       const kwMatches = classified.filter(
         (t) =>
           !t.isMirror && !(t.transferLocked && !t.transferAanpasbaar) && (t.amount >= 0) === (tx.amount >= 0) &&
-          zoektermTreft(`${t.counterparty} ${t.description} ${t.fullDescription}`, termen)
+          zoektermTreft(`${t.counterparty} ${t.description} ${t.fullDescription} ${kenmerkZoektekst(t)}`, termen)
       );
       if (kwMatches.length > 1 && kwMatches.some((t) => t.id === tx.id)) {
         const matchYears = [...new Set(kwMatches.map((t) => t.year))].sort((a, b) => a - b);

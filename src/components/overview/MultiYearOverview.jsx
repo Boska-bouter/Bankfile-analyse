@@ -183,7 +183,7 @@ export default function MultiYearOverview({
                         -{eurTight(zvwEstimate.bijdrage)}{zvwEstimate.geëxtrapoleerd ? "*" : ""}{zvwEstimate.gemaximeerd ? " (max.)" : ""}
                       </span>
                     </td>
-                    <td className="py-2 px-3 text-right font-mono text-slate-500 whitespace-nowrap">{eurTight(summary.alBetaaldeZvwIh)}</td>
+                    <td className="py-2 px-3 text-right font-mono text-slate-500 whitespace-nowrap">{eurTight(Math.abs(summary.alBetaaldeZvwIh))}{summary.alBetaaldeZvwIh < 0 ? " terug" : ""}</td>
                     {va && (() => { const v = vaVan(year); return (<>
                       <td className="py-2 px-3 text-right whitespace-nowrap">
                         {v.heeft ? (<><span className="font-mono text-slate-600">{eurTight(Math.abs(v.som))}{v.som < 0 ? " terug" : ""}</span><span className={`block text-xs ${v.open != null ? "text-amber-700" : "text-slate-500"}`}>{v.status}</span></>) : <span className="text-slate-300">—</span>}

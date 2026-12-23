@@ -18,6 +18,8 @@ export const HEADER_ALIASES = {
   // bevatten de rekening van de tegenpartij (zie OWN_ACCOUNT_UITSLUITEN hieronder).
   ownAccount: ["rekening", "rekeningnummer", "eigen rekening", "iban rekening", "account iban", "iban/bban", "eigen iban", "accountnumber", "account", "iban"],
   description: ["omschrijving", "mededelingen", "omschrijving-1", "description"],
+  // V4R4 — betalingskenmerk (Rabobank "Betalingskenmerk"; niet "Machtigingskenmerk")
+  kenmerk: ["betalingskenmerk", "betaalkenmerk", "payment reference", "structured reference"],
   fullDescription: ["volledige omschrijving", "omschrijving-1", "mededelingen", "omschrijving-2", "omschrijving-3"],
   balance: [
     "saldo na mutatie", "saldo na trn", "saldo na transactie", "nieuw saldo", "eindsaldo",
@@ -57,6 +59,7 @@ export function buildColumnMapping(headers) {
     ownAccount: guessOwnAccountColumn(headers, guessColumn(headers, HEADER_ALIASES.counterpartyIban)),
     description: guessColumn(headers, HEADER_ALIASES.description),
     fullDescription: guessColumn(headers, HEADER_ALIASES.fullDescription),
+    kenmerk: guessColumn(headers, HEADER_ALIASES.kenmerk),
     balance: guessColumn(headers, HEADER_ALIASES.balance),
   };
 }

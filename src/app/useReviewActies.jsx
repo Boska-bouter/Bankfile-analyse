@@ -2,7 +2,7 @@
 // nieuw-V1R0 — uit App.jsx gehaald (opruimronde 9-11). Alle invoer komt binnen via `invoer`; namen die App pas later maakt via invoer.appLaat.
 import { MAIN_CATEGORY_DEFAULT_SUBTYPE } from "../classification/categories.js";
 import { bevestigdVoor, computeCategorySummary, computeIncomeCategorySummary, computeIncomeSummary, rekeningSoortVan, sleutelZonderNaam } from "../classification/reviewSummaries.js";
-import { counterpartyKey, ibanKey, normKey } from "../utils/normalization.js";
+import { counterpartyKey, ibanKey, normKey, betaaldienstVariant } from "../utils/normalization.js";
 import { overrideSleutel, sleutelVoorTegenpartij } from "../classification/classify.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { vindMogelijkeEigenRekeningen } from "../classification/mogelijkeEigenRekeningen.js";
@@ -308,7 +308,10 @@ export function useReviewActies(invoer) {
     // keuze moet dan ook daar landen, anders verandert er niets (Boska 4-11: "Dit is geen lening" deed niets bij een lening waarvan
     // de IBAN onder meerdere namen voorkomt, bijv. "S.R. Reijnhout" en "n reijnhout").
     const ik = iban && ibanKey(iban, amount);
-    const key = (ik && overridesByCounterparty[ik] ? ik : "") || (iban && exclusiveIbanKey(iban, amount)) || counterpartyKey(counterparty, amount);
+    const naamKey = counterpartyKey(counterparty, amount);
+    // V4R3 — zelfde winkel via een andere schrijfwijze van de betaaldienst: de keuze landt op de bestaande sleutel (één tegenpartij).
+    const variant = naamKey && !overridesByCounterparty[naamKey] && betaaldienstVariant(naamKey, overridesByCounterparty);
+    const key = (ik && overridesByCounterparty[ik] ? ik : "") || (iban && exclusiveIbanKey(iban, amount)) || variant || naamKey;
     if (!key) return;
     setOverridesByCounterparty((prev) => ({
       ...prev,

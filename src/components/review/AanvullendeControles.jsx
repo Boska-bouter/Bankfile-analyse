@@ -1,3 +1,5 @@
+import { useSubkaartDicht } from "../shared/subkaart.js";
+import { useOpenOnJump } from "../shared/useOpenOnJump.js";
 import { useState } from "react";
 import { telAanvullend } from "../../calc/aanvullendTelling.js";
 import { ChevronDown, ChevronRight, Check, AlertCircle } from "lucide-react";
@@ -192,7 +194,7 @@ function DubbelItem({ d, onBevestig, onVerwijderDubbel }) {
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex-1 min-w-[16rem] text-left inline-flex items-start gap-1 hover:underline">
           {open ? <ChevronDown className="w-4 h-4 shrink-0 mt-0.5" /> : <ChevronRight className="w-4 h-4 shrink-0 mt-0.5" />}
-          <span>{dat(d.date)} · <strong>{d.naam}</strong> · {d.aantal}× {eur(d.bedrag)} · {d.categorie}{d.zelfdeSaldo ? <span className="text-amber-800"> · zelfde saldo na boeking: dubbel ingelezen</span> : d.boekingen.every((b) => b.saldo != null) ? <span className="text-slate-500"> · saldo verschilt: {d.aantal}× afgeschreven door de bank</span> : null}</span>
+          <span>{dat(d.date)} · <strong>{d.naam}</strong> · {d.aantal}× {eur(d.bedrag)} · {d.categorie}{d.zelfdeSaldo ? <span className="text-amber-800"> · zelfde saldo na boeking: dubbel ingelezen</span> : d.boekingen.every((b) => b.saldo != null) ? <span className="text-slate-500"> · saldo deels gelijk: controleer of het dubbel is ingelezen</span> : null}</span>
         </button>
         <Knop onClick={() => onBevestig(d.key)}>OK, {d.aantal}× betaald</Knop>
         {onVerwijderDubbel && new Set(d.boekingen.filter((b) => b.saldo != null).map((b) => b.saldo)).size <= 1 && <Knop primair onClick={() => onVerwijderDubbel(d.extraIds)}>Dubbel: {d.aantal - 1} verwijderen</Knop>}
@@ -202,6 +204,32 @@ function DubbelItem({ d, onBevestig, onVerwijderDubbel }) {
           <thead><tr className="text-slate-500"><th className="text-left">Datum</th><th className="text-right">Bedrag</th><th className="text-right">Saldo na boeking</th><th className="text-left pl-3">Bestand</th><th className="text-left">Omschrijving</th></tr></thead>
           <tbody>{d.boekingen.map((b) => (
             <tr key={b.id} className="align-top"><td>{dat(b.date)}</td><td className="text-right">{eur(b.bedrag)}</td><td className="text-right">{b.saldo == null ? "—" : eur(b.saldo)}</td><td className="pl-3 break-all">{b.bestand}</td><td className="break-words">{b.omschrijving}</td></tr>
+          ))}</tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+// V3R9 — zelfde factuur meer keer betaald terwijl het saldo klopt: alleen een tip, geen vraag.
+function DubbelTip({ d, onBevestig }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="rounded-lg bg-white border border-slate-100 p-3 mb-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex-1 min-w-[16rem] text-left inline-flex items-start gap-1 hover:underline">
+          {open ? <ChevronDown className="w-4 h-4 shrink-0 mt-0.5" /> : <ChevronRight className="w-4 h-4 shrink-0 mt-0.5" />}
+          <span>
+            Zelfde factuur {d.aantal}× betaald{d.terug?.bedrag > 0 ? `, ${eur(d.terug.bedrag)} al teruggeboekt` : ""}, {d.terug ? eur(d.terug.open) : "mogelijk"}{d.terug ? " mogelijk" : ""} terug te vragen: {dat(d.date)} · <strong>{d.naam}</strong> · {d.aantal}× {eur(d.bedrag)}
+            {d.terug?.mogelijk?.length > 0 && <span className="block text-amber-800">Mogelijke terugboeking: {d.terug.mogelijk.map((b) => `${dat(b.date)} ${eur(b.bedrag)}`).join(", ")}. Controleer of die bij deze factuur hoort.</span>}
+          </span>
+        </button>
+        <Knop onClick={() => onBevestig(d.key)}>Verbergen</Knop>
+      </div>
+      {open && (
+        <table className="mt-2 w-full text-xs">
+          <thead><tr className="text-slate-500"><th className="text-left">Datum</th><th className="text-right">Bedrag</th><th className="text-right">Saldo na boeking</th><th className="text-left pl-3">Omschrijving</th></tr></thead>
+          <tbody>{[...d.boekingen, ...(d.terug?.boekingen || []), ...(d.terug?.mogelijk || []).map((b) => ({ ...b, mogelijk: true }))].map((b) => (
+            <tr key={b.id} className="align-top"><td>{dat(b.date)}</td><td className={`text-right ${b.mogelijk ? "text-amber-700" : b.bedrag > 0 ? "text-emerald-700" : ""}`}>{eur(b.bedrag)}</td><td className="text-right">{b.saldo == null ? "—" : eur(b.saldo)}</td><td className="pl-3 break-words">{b.mogelijk ? "(mogelijke terugboeking) " : b.bedrag > 0 ? "(terugboeking) " : ""}{b.omschrijving}</td></tr>
           ))}</tbody>
         </table>
       )}
@@ -325,10 +353,17 @@ function ExtraControles({ data, onBevestig, onBevestigAlles, onVerplaats, onOpen
           ))}
         </div>
       )}
-      {dubbel.length > 0 && (
+      {dubbel.some((d) => d.tip) && (
+        <div>
+          <h4 className="font-semibold text-slate-800 mb-1.5">Tip: mogelijk te veel betaald</h4>
+          {dubbel.filter((d) => d.tip).map((d) => <DubbelTip key={d.key} d={d} onBevestig={onBevestig} />)}
+          <p className="text-xs text-slate-400">De bank heeft elke betaling apart afgeschreven (het saldo klopt), dus de boekhouding klopt. Telt niet als open punt.</p>
+        </div>
+      )}
+      {dubbel.some((d) => !d.tip) && (
         <div>
           <h4 className="font-semibold text-slate-800 mb-1.5">Dubbele betalingen</h4>
-          {dubbel.map((d) => <DubbelItem key={d.key} d={d} onBevestig={onBevestig} onVerwijderDubbel={onVerwijderDubbel} />)}
+          {dubbel.filter((d) => !d.tip).map((d) => <DubbelItem key={d.key} d={d} onBevestig={onBevestig} onVerwijderDubbel={onVerwijderDubbel} />)}
           <p className="text-xs text-slate-400">Zelfde dag, bedrag, tegenpartij en omschrijving.</p>
         </div>
       )}
@@ -367,17 +402,20 @@ function ExtraControles({ data, onBevestig, onBevestigAlles, onVerplaats, onOpen
 
 export default function AanvullendeControles({ data, onBevestig, onBevestigAlles, onToepassenTerugkerend, onToepassenTerugkerendAlle, onVerplaatsBijschrijvingen, onFactuurjaar, onFactuurjaarBoeking, onKostenVorigJaar, onOpenLease, onVerwijderDubbel, onActivaExcl, onKia, onKorGrens }) {
   const [openOverride, setOpenOverride] = useState(null);
+  const dicht = useSubkaartDicht();
+  const sprongRef = useOpenOnJump(setOpenOverride);
   if (!data) return null;
   const { dekking, terugkerend, sprongen } = data;
   const kostenIn = data.kostenIn || [];
   // 15V7: jaarverschillen (sprongen) zijn "inzicht" en tellen niet mee als punt om te bekijken.
   const totaal = telAanvullend(data); // V3R7 — zelfde telling als kaart, menu en kop
   const gatenAlleen = !!data.gatenAlleen;
-  const open = openOverride === null ? totaal > 0 : openOverride;
-  const inzichtTekst = sprongen.length > 0 ? ` · inzicht: ${sprongen.length}` : "";
+  const open = openOverride === null ? !dicht && totaal > 0 : openOverride;
+  const nTip = (data.dubbeleBetalingen || []).filter((d) => d.tip).length;
+  const inzichtTekst = (sprongen.length > 0 ? ` · inzicht: ${sprongen.length}` : "") + (nTip > 0 ? ` · tip: ${nTip}` : "");
   return (
-    <section className={`rounded-xl border-2 ${totaal > 0 ? "border-amber-300 bg-amber-50" : "border-emerald-200 bg-emerald-50"}`}>
-      <button onClick={() => setOpenOverride(!open)} className="w-full flex items-center gap-2 px-4 py-3 text-left">
+    <section ref={sprongRef} className={`rounded-xl border-2 ${totaal > 0 ? "border-amber-300 bg-amber-50" : "border-emerald-200 bg-emerald-50"}`}>
+      <button aria-expanded={open} onClick={() => setOpenOverride(!open)} className="w-full flex items-center gap-2 px-4 py-3 text-left">
         {totaal > 0 ? <AlertCircle className="h-4 w-4 text-amber-600 shrink-0" /> : <Check className="h-4 w-4 text-emerald-600 shrink-0" />}
         <span className={`text-sm font-semibold ${totaal > 0 ? "text-amber-900" : "text-emerald-900"}`}>
           Aanvullende controles — {totaal > 0 ? `${totaal} punt${totaal === 1 ? "" : "en"} om te bekijken` : "geen bijzonderheden"}{inzichtTekst}

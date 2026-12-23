@@ -14,8 +14,8 @@
 //                  automatisch toekennen van "Zakelijke inkomsten" puur op basis van rekeningtype)
 // - "fallback"   — geen van bovenstaande matchte; de transactie is in "Overig" beland
 
-import { counterpartyKey, ibanKey, ibansMatch, textHasKeyword, looksLikePerson } from "../utils/normalization.js";
-import { GEEN_PARTIJ, looksLikeForeignCardPayment, passendeRegels, FACTUUR_BETALING, bedrijfsnaamVan, verhuurderVan, horecaPinVan, besteRegel, zonderBetaalmiddel } from "./classify.js";
+import { counterpartyKey, ibanKey, ibansMatch, textHasKeyword, looksLikePerson, betaaldienstVariant } from "../utils/normalization.js";
+import { GEEN_PARTIJ, looksLikeForeignCardPayment, passendeRegels, FACTUUR_BETALING, bedrijfsnaamVan, verhuurderVan, horecaPinVan, besteRegel, zonderBetaalmiddel, origineelSleutel, leverancierSoortVan, sponsoringVan, verzekeringZakelijkVoorstel, SOFTWARE_NAAM, naamVoorDienst, belastingKenmerkVoorstel } from "./classify.js";
 import { displayCategory, keuzeLabel, SPLIT_CATEGORY_NAMES } from "./categories.js";
 // nieuw-V3R7 — inkoop van eten tegen 9% is dezelfde soort boeking als Zakelijke inkoop non-voedingsmiddelen.
 const INKOOP_CATEGORIEEN = new Set(["Zakelijke inkoop non-voedingsmiddelen", "Zakelijke inkoop voedingsmiddelen"]);
@@ -45,7 +45,7 @@ function isOwnAccountTransferMatch(tx, ownAccountsElsewhere) {
 const OMZET_PLATFORM = /deliveroo|takeaway|thuisbezorgd|uber ?eats|just ?eat|worldline|\bstripe\b|\bccv\b|sumup|mollie|adyen/i;
 const LABEL_PERSOON = "Geld van een persoon: omzet, lening, verkoop onderneming of privé?";
 const VERZEKER_CATEGORIEEN = new Set(["Verzekeringen", "Verzekering: Zakelijk", "Verzekering: Auto", "AOV (arbeidsongeschiktheidsverzekering)", "Verzekering: Zakelijk – bijgeschreven"]);
-const VERZEKERAAR = /verzeker|assuradeur|schadeverz|schade-?uitkering|nationale.nederlanden|allianz|interpolis|achmea|centraal beheer|klaverblad|\bohra\b|a\.s\.r|aegon|univ[eé]|fbto|inshared|ditzo|reaal|movir/;
+export const VERZEKERAAR = /verzeker|assuradeur|schadeverz|schade-?uitkering|nationale.nederlanden|allianz|interpolis|achmea|centraal beheer|klaverblad|\bohra\b|a\.s\.r|aegon|univ[eé]|fbto|inshared|ditzo|reaal|movir/;
 export function scoreClassification(tx, rules, overridesByCounterparty, overridesByRow, resolvedCategory, ownAccountsElsewhere = [], businessKeywords = [], businessExpenseKeywords = []) {
   // Vergelijk ook de CATEGORIE van de override met de uiteindelijk gebruikte categorie: bij een
   // oude "Overig"-override die resolveClassification inmiddels zelf heeft "heropend" (zie
@@ -55,6 +55,12 @@ export function scoreClassification(tx, rules, overridesByCounterparty, override
   // afvangt).
   const rowOverride = overridesByRow[tx.id];
   if (rowOverride && rowOverride.category === resolvedCategory) return { level: "override", label: "Handmatig bevestigd (deze transactie)" };
+  // V4R5 — soort uit het betalingskenmerk, terwijl je eerder één keuze voor de hele Belastingdienst maakte: op nakijken.
+  const kv = belastingKenmerkVoorstel(tx, overridesByCounterparty, overridesByRow, tx.accountType || tx.type);
+  if (kv && kv.soort === resolvedCategory) {
+    const wat = [kv.periode, kv.jaar].filter(Boolean).join(" ");
+    return { level: "heuristic", kenmerkVoorstel: true, label: `Betalingskenmerk: ${displayCategory(kv.soort)}${wat ? ` (${wat})` : ""}. Je koos eerder ${displayCategory(kv.eerder)} voor alle betalingen aan de Belastingdienst. Klopt deze soort?` };
+  }
 
   const ik = ibanKey(tx.counterpartyIban, tx.amount);
   const ibanOverride = ik && overridesByCounterparty[ik];
@@ -63,7 +69,10 @@ export function scoreClassification(tx, rules, overridesByCounterparty, override
   const keyOverride = key && overridesByCounterparty[key];
   if (keyOverride && zelfdeKeuze(keyOverride.category, resolvedCategory)) return { level: "override", label: "Handmatig bevestigd (tegenpartij)" };
   // huishoudboekje-V6R6 — een keuze op de oorspronkelijke naam (bijv. "ABN AMRO Bank NV" vóór "Latour via Tikkie") telt ook (zie classify.js).
-  const orgKey = tx.counterpartyOrigineel && counterpartyKey(tx.counterpartyOrigineel, tx.amount);
+  // V4R3 — zelfde winkel via een andere schrijfwijze van de betaaldienst; oude keuze op alleen "Rabo Betaalverzoek" telt niet voor geld binnen.
+  const variant = key && !keyOverride && betaaldienstVariant(key, overridesByCounterparty);
+  if (variant && zelfdeKeuze(overridesByCounterparty[variant].category, resolvedCategory)) return { level: "override", label: "Handmatig bevestigd (tegenpartij)" };
+  const orgKey = origineelSleutel(tx);
   const orgOverride = orgKey && overridesByCounterparty[orgKey];
   if (orgOverride && zelfdeKeuze(orgOverride.category, resolvedCategory)) return { level: "override", label: "Handmatig bevestigd (tegenpartij)" };
 
@@ -117,6 +126,11 @@ export function scoreClassification(tx, rules, overridesByCounterparty, override
   }
   // nieuw-V1R9 — verzekeraar die zowel privé- als zakelijke polissen verkoopt (Nationale-Nederlanden, Achmea, Allianz …) op de zakelijke
   // rekening: de app zet hem op Verzekering: Zakelijk, maar dat moet de gebruiker bevestigen (melding Boska 10-11).
+  // V4R3 — voorstel Verzekering: Zakelijk voor een verzekering vanaf de zakelijke rekening (classify.js): altijd een vraag.
+  if (resolvedCategory === "Verzekering: Zakelijk" && Number(tx.amount) < 0
+    && passendeRegels(rules, text).some((r) => r.name === "Verzekeringen") && !passendeRegels(rules, text).some((r) => r.name === "Verzekering: Zakelijk") && verzekeringZakelijkVoorstel(tx, "Verzekeringen", "Zakelijk")) {
+    return { level: "heuristic", label: "Verzekering vanaf de zakelijke rekening: voorgesteld als zakelijk. Klopt dat, of is het privé?" };
+  }
   if (matchedRule && matchedRule.name === "Verzekeringen" && resolvedCategory === "Verzekering: Zakelijk") {
     return { level: "heuristic", label: "Verzekeraar met privé- én zakelijke polissen: zakelijk of privé?" };
   }
@@ -142,6 +156,16 @@ export function scoreClassification(tx, rules, overridesByCounterparty, override
   // beide-V16R0 — verhuurder vanaf zakelijk (zie VERHUURDER in classify.js): een schatting, dus nakijken.
   if (resolvedCategory === "Huur" && tx.amount < 0 && !matchedRule && verhuurderVan(tx)) {
     return { level: "heuristic", label: "Geschat: verhuurder (vastgoed/makelaar/beheer), waarschijnlijk huur" };
+  }
+  // V4R3 — sponsoring, software en leverancier met soort uit de naam (classify.js): schattingen, dus nakijken.
+  if (!matchedRule && tx.amount < 0 && resolvedCategory === "Marketing-website" && sponsoringVan(tx)) {
+    return { level: "heuristic", label: "Geschat: vereniging of club met factuur, waarschijnlijk sponsoring" };
+  }
+  if (!matchedRule && tx.amount < 0 && resolvedCategory === "Software & Online diensten" && SOFTWARE_NAAM.test(naamVoorDienst(tx))) {
+    return { level: "heuristic", label: "Geschat: software-abonnement" };
+  }
+  if (!matchedRule && tx.amount < 0 && leverancierSoortVan(tx) === resolvedCategory) {
+    return { level: "heuristic", label: `Geschat: leverancier, soort uit de naam (${resolvedCategory})`, soortUitNaam: true };
   }
   // beide-V10R7 — betaling met factuurnummer vanaf zakelijk (zie FACTUUR_BETALING in classify.js): een schatting, dus nakijken.
   if (INKOOP_CATEGORIEEN.has(resolvedCategory) && tx.amount < 0 && FACTUUR_BETALING.test(`${tx.description || ""} ${tx.fullDescription || ""}`)) {

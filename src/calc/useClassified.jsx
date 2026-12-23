@@ -1,4 +1,5 @@
 // Uit App.jsx gehaald (opsplitsing). Zelfde berekening, alle invoer komt binnen via `p`.
+import { keurFactuurOmzetGoed, keurFactuurKostenGoed, markeerAutoAanbetaling } from "../classification/factuurnummer.js";
 import { useMemo } from "react";
 import { SPLIT_CATEGORY_NAMES } from "../classification/categories.js";
 import { ibansMatch } from "../utils/normalization.js";
@@ -21,6 +22,7 @@ export function useClassified(p) {
     eigenNamenKeywords, overridesByCounterparty, overridesByRow, ownAccountsElsewhereByFile: ownAccountsElsewhereByFile0, parsedFiles,
     transactions, zakelijkeSpaarKeywords, categoryZakelijkPercentage, werkruimteStatus, herkenning = null,
     reviewedOverigKeys = null, // V3R3 — door de gebruiker als "Overig klopt zo" bevestigd
+    reviewedPersonKeys = null, // V4R3 — "Klopt zo" bij personen: geen betaaldienst-voorstel (GC re …)
     leaseSoortWizard = null, // beide-V10R5 — "financial": automatisch herkende lease wordt financiële lease
     kostenVorigJaarNiet = null, // nieuw-V3R0 — [ids] automatisch verschoven teruggaven die toch in het jaar van ontvangst tellen
     kostenVorigJaar = null, // nieuw-V3R0 — [ids] teruggaven in een kostencategorie die bij het vorige jaar horen
@@ -155,13 +157,16 @@ export function useClassified(p) {
       // V3R3 — controle 3.4: na het leren, Overig via betaaldienst/webwinkel op de zakelijke rekening → voorstel Zakelijke inkoop (geel).
       if (t.transferLocked || t.confidence?.level === "override") return t;
       if (reviewedOverigKeys?.length && (reviewedOverigKeys.includes(counterpartyKey(t.counterparty || t.description, t.amount)) || (t.counterpartyIban && reviewedOverigKeys.includes(ibanKey(t.counterpartyIban, t.amount))))) return t;
+      const bekekenPersonen = t.category === "Overboekingen aan personen" ? reviewedPersonKeys : null;
+      if (bekekenPersonen?.length && (bekekenPersonen.includes(counterpartyKey(t.counterparty || t.description, t.amount)) || (t.counterpartyIban && bekekenPersonen.includes(ibanKey(t.counterpartyIban, t.amount))))) return t;
       const c = betaaldienstVoorstel(t, accountTypeByFile[t.source], t.category);
       return c ? { ...t, category: c, type: "Zakelijk", confidence: { level: "heuristic", label: "Betaling via een betaaldienst of webwinkel vanaf de zakelijke rekening: waarschijnlijk zakelijke inkoop, graag controleren" } } : t;
     });
     // beide-V5R1 — privé: dezelfde eigen rekening in beide richtingen dezelfde soort (sparen/beleggen), zie herkenning.js.
     const vasteSoortIbans = new Set(Object.values(ownAccountsElsewhereByFile).flat().filter((o) => o?.soort).map((o) => String(o.iban).replace(/\s+/g, "").toUpperCase()));
     const base0a = herkenTerugbetalingen(personenViaIban(base00)); // beide-V8R4 — terugbetaling is geen omzet; nieuw-V1R8 — persoon via rekeningnummer
-    const base0 = herkenning?.samenhang ? herkenning.samenhang(base0a, { vasteSoortIbans }) : base0a;
+    const base0b = herkenning?.samenhang ? herkenning.samenhang(base0a, { vasteSoortIbans }) : base0a;
+    const base0 = keurFactuurKostenGoed(keurFactuurOmzetGoed(base0b)); // V4R1 — Boska 23-12: geld binnen met factuurnummer = meteen nagekeken; V4R3 — ook geld eruit aan een bedrijf onder € 450
     // Een geladen privérekening die geld krijgt van/stuurt naar een opgegeven maar niet geladen ándere
     // eigen privérekening wordt herkend als "Interne overboeking" (twee privérekeningen onderling). Staat er
     // aan de zakelijke kant een opname/terugboeking met hetzelfde bedrag, dezelfde tegenrekening en een
@@ -189,7 +194,7 @@ export function useClassified(p) {
       return { ...tx, category: nieuweCat, confidence: { level: "keyword", label: `Gekoppeld aan de zakelijke boeking van ${z.date.toLocaleDateString("nl-NL")} (${nieuweCat})` } };
     });
     // beide-V11R7 — borg/eenmalig/loon/verzekering nakijken, daarna omzet in het factuurjaar.
-    const base = verschuifNaarVerkoopjaar(verschuifKostenNaarVorigJaar(verschuifNaarFactuurjaar(markeerNakijkSignalen(koppelDoorsluisOverboekingen(base1, Object.values(accountTypeByFile).includes("Zakelijk"))), factuurjaar), kostenVorigJaar, kostenVorigJaarNiet), verkoopJaar);
+    const base = verschuifNaarVerkoopjaar(verschuifKostenNaarVorigJaar(verschuifNaarFactuurjaar(markeerAutoAanbetaling(markeerNakijkSignalen(koppelDoorsluisOverboekingen(base1, Object.values(accountTypeByFile).includes("Zakelijk"))), overridesByRow), factuurjaar), kostenVorigJaar, kostenVorigJaarNiet), verkoopJaar);
     // "Privé opnames"/"Terugboeking van privé" (zakelijke kant) zijn geld dat tussen zakelijk en
     // privé beweegt. Staat zo'n boeking aan de zakelijke kant, dan voegen we er een
     // spiegelboeking van hetzelfde bedrag met omgekeerd teken aan toe — zodat de balans tussen
@@ -236,5 +241,5 @@ export function useClassified(p) {
     return result.map((tx) =>
       !tx.isMirror && tx.viewType !== "Zakelijk" && ZAKELIJKE_SPIEGEL_CATEGORIEEN.includes(tx.category) ? { ...tx, viewType: "Zakelijk" } : tx
     );
-  }, [transactions, categoryZakelijkPercentage, werkruimteStatus, categoryRules, businessKeywords, businessExpenseKeywords, accountTypeByFile, overridesByCounterparty, overridesByRow, ownAccountsElsewhereByFile, eigenNamenKeywords, zakelijkeSpaarKeywords, parsedFiles, herkenning, leaseSoortWizard, factuurjaar, kostenVorigJaar, kostenVorigJaarNiet, verkoopJaar, gedeeldeNamenVersie, reviewedOverigKeys]);
+  }, [transactions, categoryZakelijkPercentage, werkruimteStatus, categoryRules, businessKeywords, businessExpenseKeywords, accountTypeByFile, overridesByCounterparty, overridesByRow, ownAccountsElsewhereByFile, eigenNamenKeywords, zakelijkeSpaarKeywords, parsedFiles, herkenning, leaseSoortWizard, factuurjaar, kostenVorigJaar, kostenVorigJaarNiet, verkoopJaar, gedeeldeNamenVersie, reviewedOverigKeys, reviewedPersonKeys]);
 }

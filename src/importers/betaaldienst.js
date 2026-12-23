@@ -7,7 +7,7 @@ const DIENST = [
   [/^(abn amro bank n\.?v\.?|aab retail inz tikkie|abn amro inz tikkie|tikkie)$/i, "Tikkie"],
   [/^tikkie zakelijk$/i, "Tikkie Zakelijk"],
   [/^(ing bank n\.?v\.? betaalverzoek|ing betaalverzoek(?: via ing bank n\.?v\.? betaalverzoek)?)$/i, "ING Betaalverzoek"],
-  [/^rabo(?:bank)?(?: zakelijk)? betaalverzoek$/i, "Rabo Betaalverzoek"],
+  [/^(rabo(?:bank)?(?: zakelijk)? betaalverzoek|betaalverzoek rabo(?:bank)?)$/i, "Rabo Betaalverzoek"], // V4R3 — ook "Betaalverzoek Rabobank" (Koenders)
   [/^(?:asn bank|asn|sns|regiobank)(?: bank)?(?: voorheen sns)? betaalverzoek$/i, "Betaalverzoek"],
   [/^online payments? foundation$/i, "Online Payments Foundation"],
 ];
@@ -16,6 +16,7 @@ const PATRONEN = [
   new RegExp(`\\bBetaling van (.+?) ${IBAN}`),                      // ING-betaalverzoek ontvangen
   new RegExp(`\\bVan ([^,]+), ${IBAN}`, "i"),                        // oude ABN-Tikkie ontvangen ("Tikkie ID …, eten, Van A.N. GERREBRANDS, NL70…")
   new RegExp(`^${IBAN} \\d{10,} ([^:]+):`),                           // Rabo-betaalverzoek ("NL58RABO… 0020006275774378 W.J.A. Schijvenaars:Kortingscode")
+  new RegExp(`^${IBAN}:([^:]+):`),                                     // V4R3 — Rabo-betaalverzoek ontvangen ("NL83RABO0138477701:O.V. de Vries:Grind matten")
   new RegExp(`^(?:B\\w+|\\d{9,}) \\d{12,} (.+?) ${IBAN}`),            // Tikkie betaald ("000482440078 0030010890445540 Latour NL65ABNA…")
   /^tra\w+ \d{10,} (.+?) Online Payments? Foundation/i,               // Online Payments Foundation ("tra10ebc… 0020008816000536 Bundles Nederland B.V. …")
   /^([A-Za-zÀ-ÿ'-]{3,}?)[A-Z]{2}\d{2}[A-Z]{4}\d{6,} \d{10,}/,           // ING-betaalverzoek betaald ("FdHondtNL70INGB0002333065 0051100363354009 Yalla yalla")
@@ -42,4 +43,11 @@ export function echtePartijAchterDienst(counterparty, description = "", fullDesc
     }
   }
   return null;
+}
+
+// V4R3 — welke betaaldienst is dit, als de naam alleen de dienst is (zonder de echte partij)? Een keuze op zo'n naam ("Rabo Betaalverzoek") gold voor
+// iedereen die zo betaalt; voor geld dat binnenkomt telt die oude keuze niet meer (vergelijking Koenders 23-12: klantbetalingen op privé).
+export function dienstVanNaam(naam) {
+  const n = String(naam || "").replace(/\s+/g, " ").trim();
+  return (n && DIENST.find(([re]) => re.test(n))?.[1]) || null;
 }

@@ -56,6 +56,8 @@ DEFAULT_BTW_RATES["Reiskosten (vliegtickets)"] = 0;
 DEFAULT_BTW_RATES["Reiskosten (hotel & verblijf)"] = 9; // logies t/m 2025 laag tarief; V2R8: boekingen vanaf 2026 rekenen met 21% (btwTariefVoor in categorySplit.js)
 DEFAULT_BTW_RATES["Privé - vliegtickets"] = 0;
 DEFAULT_BTW_RATES["Zakelijke inkoop voedingsmiddelen"] = 9; // nieuw-V3R7 — eten en drinken, laag tarief (vast, zie FIXED_BTW_RATE_CATEGORIES)
+// V4R2 — Boska 23-12: eten/drinken voor personeel (laag tarief); niet vast, aanpasbaar per dossier.
+DEFAULT_BTW_RATES["Personeel: eten en overige kosten"] = 9;
 DEFAULT_BTW_RATES["Zakelijke inkomsten 9%"] = 9; // voor wie zowel laag- als hoogbelaste diensten factureert
 DEFAULT_BTW_RATES["Zakelijke inkomsten 0%"] = 0; // vrijgestelde omzet (bijv. bepaalde zorg-, onderwijs- of financiële diensten)
 

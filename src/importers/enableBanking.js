@@ -41,6 +41,7 @@ export function transactiesNaarRijen(transacties, eigenIban = "") {
           "Tegenrekening IBAN/BBAN": tegenRek?.iban || "",
           "Rekening": eigenIban || "",
           "Transactiereferentie": transactieSleutel(t),
+          "Betalingskenmerk": String(t.reference_number || "").trim(), // V4R4 — gestructureerd kenmerk (acceptgiro/Belastingdienst)
         },
       };
     })
@@ -66,7 +67,8 @@ export function voegRijenSamen(oud, nieuw) {
 export function rijenNaarParsedFile(rijen, { bank, iban, naam, volgnr = 1 }) {
   // beide-V4R8 — volgnr > 1: tweede rekening met hetzelfde rekeningnummer binnen één koppeling.
   const label = `${bank}${iban ? ` ${iban}` : ""}${volgnr > 1 ? ` (${volgnr})` : ""} (koppeling)`;
-  const headers = rijen.length ? Object.keys(rijen[0]) : [];
+  // V4R4 — kolommen van alle rijen: oude opgeslagen rijen hebben nog geen "Betalingskenmerk".
+  const headers = [...new Set(rijen.flatMap((r) => Object.keys(r)))];
   return {
     headers,
     rows: rijen,

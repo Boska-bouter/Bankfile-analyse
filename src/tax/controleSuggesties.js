@@ -3,6 +3,7 @@
 //  C2 — terugkerende betalingen die in verschillende categorieën terecht zijn gekomen.
 //  C3 — vergelijking tussen jaren: alleen grote, onverklaarde sprongen in zakelijke kosten.
 // Uitgangspunt: liever te weinig dan te veel meldingen. Alles is per stuk te bevestigen ("klopt zo").
+import { FACTUUR_RE } from "../classification/factuurnummer.js";
 import { fiscalTreatmentOf } from "../classification/categories.js";
 import { counterpartyKey } from "../utils/normalization.js";
 
@@ -258,13 +259,46 @@ export function vindDubbeleBetalingen({ classified = [], bevestigd = {}, minBedr
     groepen.get(k).push(t);
   }
   const uit = [];
+  const gebruikt = new Set(); // V4R0 — terugboekingen die al bij een factuur horen
   for (const lijst of groepen.values()) {
     if (lijst.length < 2) continue;
     const t = lijst[0];
     const key = `dubbel|${lijst.map((x) => x.id).sort((a, b) => a - b).join(",")}`;
     if (bevestigd[key]) continue;
     const zelfdeSaldo = lijst.every((x) => x.balance != null && x.balance === t.balance);
-    uit.push({ key, date: t.date, naam: t.counterparty || t.description || "onbekend", omschrijving: kortVan(t).slice(0, 80), bedrag: r2(-t.amount), aantal: lijst.length, ids: lijst.map((x) => x.id), extraIds: lijst.slice(1).map((x) => x.id), categorie: t.category, zelfdeSaldo,
+    // V3R9 — Boska 23-12: verschilt het saldo na elke boeking, dan heeft de bank echt zo vaak afgeschreven en klopt de
+    // boekhouding: geen vraag meer. Alleen bij een factuurnummer in de omschrijving een tip (mogelijk te veel betaald).
+    const saldoKlopt = lijst.every((x) => x.balance != null) && new Set(lijst.map((x) => x.balance)).size === lijst.length;
+    const fm = tekstVan(t).match(FACTUUR_RE);
+    const factuur = !!fm;
+    if (saldoKlopt && !factuur) continue;
+    // V4R0 — Boska 23-12: is het te veel betaalde al teruggeboekt? Zoek latere bijschrijvingen van dezelfde tegenpartij (180 dagen).
+    let terug = null;
+    if (saldoKlopt) {
+      const teVeel = r2(-t.amount * (lijst.length - 1));
+      const nr = fm[fm.length - 1].replace(/\D/g, "");
+      const iban = (x) => String(x.counterpartyIban || "").replace(/\s/g, "").toUpperCase();
+      const naam = (x) => String(x.counterparty || "").toLowerCase().replace(/\s+/g, " ").trim();
+      const zelfde = (x) => (iban(t) && iban(x) === iban(t)) || (naam(t) && naam(x) === naam(t));
+      const dag0 = dagVan(t.date), dagEind = dagVan(new Date(new Date(t.date).getTime() + 180 * 864e5));
+      const kand = classified.filter((x) => !x.isMirror && x.amount > 0 && x.date && !gebruikt.has(x.id) && zelfde(x)
+        && dagVan(x.date) >= dag0 && dagVan(x.date) <= dagEind && x.amount <= teVeel + 0.01);
+      // factuurnummer als los nummer (koppeltekens/spaties ertussen toegestaan), niet ergens midden in een IBAN of kenmerk
+      const nrRe = nr.length >= 4 ? new RegExp(`(?<!\\d)${nr.split("").join("[-\\s.]?")}(?!\\d)`) : null;
+      const metNr = (x) => !!nrRe && nrRe.test(tekstVan(x));
+      // een bijschrijving met een ander factuurnummer hoort meestal bij een andere factuur
+      const anderNr = (x) => { const m = tekstVan(x).match(FACTUUR_RE); return !!m && m[1].replace(/\D/g, "") !== nr; };
+      const zelfdeBedrag = (x) => Math.abs(x.amount + t.amount) < 0.005;
+      const zeker = kand.filter((x) => metNr(x) || (zelfdeBedrag(x) && !anderNr(x)));
+      // mogelijk: rest, maar niet met een ander factuurnummer (behalve bij precies hetzelfde bedrag)
+      const mogelijk = kand.filter((x) => !zeker.includes(x) && (!anderNr(x) || zelfdeBedrag(x)));
+      for (const x of zeker) gebruikt.add(x.id); // één terugboeking telt maar bij één factuur
+      const bedragZeker = r2(zeker.reduce((n, x) => n + x.amount, 0));
+      if (bedragZeker >= teVeel - 0.01) continue; // alles terug: geen tip
+      const rij = (x) => ({ id: x.id, date: x.date, bedrag: x.amount, saldo: x.balance ?? null, bestand: x.source || "", omschrijving: tekstVan(x).replace(/\s+/g, " ").trim() });
+      terug = { teVeel, bedrag: bedragZeker, open: r2(teVeel - bedragZeker), boekingen: zeker.map(rij), mogelijk: mogelijk.map(rij) };
+    }
+    uit.push({ key, tip: saldoKlopt, terug, date: t.date, naam: t.counterparty || t.description || "onbekend", omschrijving: kortVan(t).slice(0, 80), bedrag: r2(-t.amount), aantal: lijst.length, ids: lijst.map((x) => x.id), extraIds: lijst.slice(1).map((x) => x.id), categorie: t.category, zelfdeSaldo,
       boekingen: lijst.map((x) => ({ id: x.id, date: x.date, bedrag: x.amount, saldo: x.balance ?? null, bestand: x.source || "", omschrijving: tekstVan(x).replace(/\s+/g, " ").trim() })) });
   }
   return uit.sort((a, b) => b.bedrag * (b.aantal - 1) - a.bedrag * (a.aantal - 1));

@@ -111,11 +111,11 @@ export default function DashboardHeader({
                     </span>
                     {heeftOpenPunten && openBreakdown && <span className="text-slate-500">· {openBreakdown}</span>}
                   </div>
-                  <div className="flex items-baseline gap-1.5 text-xs">
-                    <span className="text-slate-500">{yearRing.jaar} ·</span>
-                    <span className={`text-sm font-bold ${yearRing.open > 0 ? "text-slate-900" : "text-emerald-700"}`}>
-                      {yearRing.open > 0 ? `${yearRing.open} open punt${yearRing.open === 1 ? "" : "en"}` : "Dit jaar afgehandeld"}
-                    </span>
+                  {/* V3R9 — Boska 23-12: het jaartal viel niet op; nu één vette zin "In 2021 zijn er: 63 open punten". */}
+                  <div data-testid="jaar-open" className={`text-sm font-bold ${yearRing.open > 0 ? "text-slate-900" : "text-emerald-700"}`}>
+                    {yearRing.open > 0
+                      ? `In ${yearRing.jaar} ${yearRing.open === 1 ? "is er: 1 open punt" : `zijn er: ${yearRing.open} open punten`}`
+                      : `In ${yearRing.jaar}: alles afgehandeld`}
                   </div>
                   {boekingenInfo && (
                     <span className="text-xs leading-snug text-slate-500 max-w-[30rem]" data-testid="boekingen-pct">

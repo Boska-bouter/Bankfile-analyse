@@ -61,6 +61,7 @@ export function parseAsnHeaderlessCsv(text) {
       "Bedrag (EUR)": String(r[10]).trim(),
       "Saldo na mutatie": (Math.round((before + amount) * 100) / 100).toFixed(2),
       "Omschrijving": desc,
+      "Betalingskenmerk": clean(r[16]), // V4R4
       "Transactiecode": String(r[14]).trim(),
       "Label": clean(r[n - 1]),
     });

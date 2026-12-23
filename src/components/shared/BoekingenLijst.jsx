@@ -1,3 +1,4 @@
+import { losKenmerk, toonKenmerk } from "../../utils/kenmerk.js";
 import { useState } from "react";
 import { eur } from "../../utils/amounts.js";
 
@@ -23,7 +24,8 @@ export default function BoekingenLijst({ txs = [], className = "" }) {
                 <span className={`font-semibold tabular-nums ${t.amount < 0 ? "text-rose-700" : "text-emerald-700"}`}>{eur(t.amount)}</span>
                 <span className="text-slate-400">{t.type === "Zakelijk" ? "zakelijke rekening" : "privérekening"}{t.category ? ` · ${t.category}` : ""}</span>
               </div>
-              <p className="mt-0.5 whitespace-normal break-words text-slate-600">{t.fullDescription || t.description || "(geen omschrijving)"}</p>
+              <p className="mt-0.5 whitespace-normal break-words text-slate-600">{t.fullDescription || t.description || (losKenmerk(t) ? "" : "(geen omschrijving)")}</p>
+              {losKenmerk(t) && <p className="font-mono text-slate-600 select-all">Betalingskenmerk: {toonKenmerk(losKenmerk(t))}</p>}
             </li>
           ))}
         </ul>

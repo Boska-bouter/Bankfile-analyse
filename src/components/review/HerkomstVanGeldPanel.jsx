@@ -1,3 +1,4 @@
+import { useSubkaartDicht } from "../shared/subkaart.js";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import IncomeReviewStep from "./IncomeReviewStep.jsx";
 import ReviewStep from "./ReviewStep.jsx";
@@ -32,6 +33,7 @@ export default function HerkomstVanGeldPanel({
   lijstJaar = null,
   onLijstJaar = null,
 }) {
+  const dicht = useSubkaartDicht(); // V4R4
   if (pendingIncomeReview.length > 0) {
     return (
       <div ref={incomeReviewRef}>
@@ -49,7 +51,7 @@ export default function HerkomstVanGeldPanel({
 
   if (personSummary.length === 0) return null;
 
-  const open = showPersonReview === null ? pendingPersonReview.length > 0 : showPersonReview;
+  const open = showPersonReview === null ? !dicht && pendingPersonReview.length > 0 : showPersonReview;
   const allePersonenOpen = pendingPersonReview;
   const jaar = jaarMetOpen(lijstJaar, personSummary);
   const zichtbaar = pendingPersonReview.filter(inJaar(jaar));

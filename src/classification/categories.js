@@ -340,6 +340,9 @@ export const DEFAULT_RULES = [
   // Geen zoekwoorden: bij soort bedrijf horeca wordt Zakelijke inkoop non-voedingsmiddelen bij een groothandel of winkel in eten deze categorie (branche.js).
   { name: "Zakelijke inkoop voedingsmiddelen", color: "bg-sky-100 text-sky-900", keywords: [],
     description: "Inkoop van voedingsmiddelen en frisdrank (groothandel, supermarkt, slager, toko, markt) tegen 9% btw. Alcohol, keukenspullen en andere inkoop vallen onder Zakelijke inkoop non-voedingsmiddelen (21%)." },
+  // V4R2 — wens Boska 23-12: zakelijke uitgaven voor personeel naast loon, zoals eten voor personeel. Geen zoekwoorden: zelf toekennen.
+  { name: "Personeel: eten en overige kosten", color: "bg-sky-50 text-sky-700", keywords: [],
+    description: "Uitgaven voor personeel naast het loon, zoals eten en drinken op het werk. Standaard 9% btw (eten); kerstpakket, uitje en werkkleding hebben meestal 21%. Btw is aftrekbaar zolang deze voorzieningen samen niet boven € 227 per werknemer per jaar komen (BUA). Eten, drinken en uitjes kunnen in de winst beperkt aftrekbaar zijn (80% of drempel); de app trekt alles af. Op de aangifte: Overige personeelskosten." },
   // Bewust GEEN zoekwoorden: net als "Huur (deels zakelijk)" wordt dit subtype nooit automatisch
   // toegekend. Streaming-/softwareabonnementen matchen anders via de zoekwoorden bij "Prive overige
   // abonnementen" gewoon bij die (100% privé) categorie — de gebruiker moet een abonnement dat
@@ -402,7 +405,7 @@ export const SPLIT_CATEGORY_NAMES = {
 export const CATEGORY_ORDER = [
   "Autokosten", "Bankkosten", "Belastingen: IB", "Belastingen: IH", "Belastingen: LH", "Belastingen: MRB", "Belastingen: OB",
   "Belastingen: ZVW", "Belastingen: Naheffingen OB voorgaande jaren", "Belastingen: Naheffingen LH voorgaande jaren", "Belastingen: Naheffingen IB voorgaande jaren", "Belastingen: overig", "Boekhouder, accountant & administratie", "Boodschappen", "Brandstof", "Energie-water", "Gemeentelijke kosten",
-  "Huur", "Hypotheek", "Incasso, juridisch & schulden", "Inhuur personeel", "Inkomsten", "Inkomsten/betalingen niet dit jaar", "Interne overboeking", "Interne overboeking: zakelijk sparen", "Interne overboeking: privé sparen", "Kinderopvang", "Lease (operationeel)", "Lease (financieel)", "Leningen", "Leningen (privé)", "Marketing-website", "Medische uitgaven", "Overboekingen aan personen", "Overboeking van bekenden", "Ontvangen van zakelijk",
+  "Huur", "Hypotheek", "Incasso, juridisch & schulden", "Inhuur personeel", "Inkomsten", "Inkomsten/betalingen niet dit jaar", "Personeel: eten en overige kosten", "Interne overboeking", "Interne overboeking: zakelijk sparen", "Interne overboeking: privé sparen", "Kinderopvang", "Lease (operationeel)", "Lease (financieel)", "Leningen", "Leningen (privé)", "Marketing-website", "Medische uitgaven", "Overboekingen aan personen", "Overboeking van bekenden", "Ontvangen van zakelijk",
   "Overig", "Onderhoud apparatuur/machines", "Parkeren", "Betaalautomaat kosten", "Privé - bankkosten", "Privé - energie-water", "Privé - gemeentelijke kosten", "Privé - huur", "Privé - overige kosten", "Privé - mobiel", "Privé - internet/TV", "Privé - openbaar vervoer", "Privé - vliegtickets", "Privé opnames", "Privé overige abonnementen", "Privé: overig", "Partneralimentatie", "Kinderalimentatie", "Giften & donaties",
   "Terugboeking van privé", "Terugboeking naar zakelijk",
   "Reiskosten (OV)", "Reiskosten (vliegtickets)", "Reiskosten (hotel & verblijf)", "Borg (waarborgsom)", "Schade-uitkering verzekering", "Streaming diensten", "Privé - streaming diensten", "Software & Online diensten", "Toeslagen", "Uitbetalen loon", "Privé - vrijetijd-uitgaan-vakantie & uit eten", "Privé - sport & fitness",
@@ -419,6 +422,7 @@ export const CATEGORY_COLOR = Object.fromEntries([
   ["Inkomsten", "bg-teal-100 text-teal-800"],
   ["Inkomsten/betalingen niet dit jaar", "bg-stone-200 text-stone-700"],
   ["Uitbetalen loon", "bg-sky-100 text-sky-800"],
+  ["Personeel: eten en overige kosten", "bg-sky-50 text-sky-700"],
   ["Verkoop activa", "bg-lime-100 text-lime-800"],
   ["Verkoop onderneming (goodwill)", "bg-lime-200 text-lime-900"],
   ["Ontvangen van zakelijk", "bg-amber-200 text-amber-900"],
@@ -505,7 +509,7 @@ export const CATEGORY_FISCAL_TREATMENT = {
   "Gemeentelijke kosten": "kosten", "Huur": "kosten", "Inhuur personeel": "kosten", "Lease (operationeel)": "kosten",
   "Marketing-website": "kosten", "Onderhoud apparatuur/machines": "kosten", "Parkeren": "kosten",
   "Betaalautomaat kosten": "kosten", "Reiskosten (OV)": "kosten", "Reiskosten (vliegtickets)": "kosten", "Reiskosten (hotel & verblijf)": "kosten", "Schade-uitkering verzekering": "kosten",
-  "Uitbetalen loon": "kosten", "Verzekering: Auto": "kosten", "Verzekering: Zakelijk": "kosten",
+  "Uitbetalen loon": "kosten", "Personeel: eten en overige kosten": "kosten", "Verzekering: Auto": "kosten", "Verzekering: Zakelijk": "kosten",
   "AOV (arbeidsongeschiktheidsverzekering)": "kosten", "Zakelijk - apparatuur/machines": "kosten",
   "Zakelijk mobiel": "kosten", "Zakelijk internet/TV": "kosten", "Zakelijk overige abonnementen": "kosten", "Zakelijke inkoop non-voedingsmiddelen": "kosten", "Zakelijke inkoop voedingsmiddelen": "kosten",
   "Streaming diensten": "kosten", "Software & Online diensten": "kosten",
@@ -730,6 +734,7 @@ export const SUBTYPE_TO_MAIN = {
   "Hypotheek": "Privé",
   "Incasso, juridisch & schulden": "Privé",
   "Inhuur personeel": "Personeel",
+  "Personeel: eten en overige kosten": "Personeel",
   "Inkomsten": "Privé",
   "Inkomsten/betalingen niet dit jaar": "Zakelijke inkomsten",
   "Interne overboeking: zakelijk sparen": "Interne overboekingen",
@@ -930,9 +935,17 @@ export const ZAK_GROEPEN = {
   "Huisvesting": lid("Huur", "Energie-water", "Gemeentelijke kosten"),
   "Vervoer & auto": lid("Autokosten", "Brandstof", "Parkeren", "Verzekering: Auto", "Reiskosten (OV)", "Reiskosten (vliegtickets)", "Reiskosten (hotel & verblijf)"),
   "Telecom & abonnementen": lid("Zakelijk overige abonnementen", "Zakelijk mobiel", "Zakelijk internet/TV", "Streaming diensten", "Software & Online diensten"),
-  "Personeel": lid("Inhuur personeel", "Uitbetalen loon"),
-  "Belastingen & heffingen": lid("Belastingen: overig", "Belastingen: OB", "Belastingen: LH", "Belastingen: IB", "Belastingen: ZVW", "Belastingen: IH", "Belastingen: MRB",
-    "Belastingen: Naheffingen OB voorgaande jaren", "Belastingen: Naheffingen LH voorgaande jaren", "Belastingen: Naheffingen IB voorgaande jaren"),
+  "Personeel": lid("Inhuur personeel", "Uitbetalen loon", "Personeel: eten en overige kosten"),
+  // V4R4 — Boska 23-12: "geen categorie voor ontvangen teruggave van belasting". Een teruggaaf hoort bij dezelfde soort als de
+  // betaling (telt niet als omzet; btw-teruggaaf verlaagt de btw-afrekening, IB/Zvw-teruggaaf verlaagt wat al betaald is).
+  // Alleen de naam in de keuzelijst noemt dat; opgeslagen categorie en berekening blijven gelijk.
+  "Belastingen & heffingen": [
+    ...lid("Belastingen: overig", "Belastingen: LH", "Belastingen: MRB", "Belastingen: Naheffingen OB voorgaande jaren", "Belastingen: Naheffingen LH voorgaande jaren", "Belastingen: Naheffingen IB voorgaande jaren"),
+    { key: "Belastingen: OB", label: "Belastingen: OB (btw betaald of teruggaaf)" },
+    { key: "Belastingen: IB", label: "Belastingen: IB (betaald of teruggaaf)" },
+    { key: "Belastingen: ZVW", label: "Belastingen: ZVW (betaald of teruggaaf)" },
+    { key: "Belastingen: IH", label: "Belastingen: IH (betaald of teruggaaf)" },
+  ],
   "Interne overboekingen": lid("Interne overboeking: zakelijk sparen", "Interne overboeking", "Interne overboeking: privé sparen"),
   "Borg & schade-uitkering": lid("Borg (waarborgsom)", "Schade-uitkering verzekering"),
   "Inkoop & zakelijke uitgaven": lid("Zakelijke inkoop non-voedingsmiddelen", "Zakelijke inkoop voedingsmiddelen", "Bankkosten", "Betaalautomaat kosten", "Boekhouder, accountant & administratie",
