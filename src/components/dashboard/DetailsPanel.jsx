@@ -4,6 +4,7 @@ import { SectionCard } from "./SectionCard.jsx";
 import IndicatieveAangifteCard from "./IndicatieveAangifteCard.jsx";
 import IndicatieveVpbCard from "./IndicatieveVpbCard.jsx";
 import { eur } from "../../utils/amounts.js";
+import { heeftBedrag } from "../../tax/alBetaald.js";
 
 import { KNOP_PIL } from "../ui/stijl.js";
 // Fase 1, dashboard-restyling (Stijl F) — "Details en overzichten"-paneel onderaan het Overzicht-
@@ -34,6 +35,53 @@ function LinkOut({ label, onClick }) {
   );
 }
 
+
+// V4R7 — Belastingdienst rekent in hele euro's: een verschil onder € 1 telt als voldaan.
+function nogTekstBtw(nog, betaald) {
+  if (nog != null && nog <= -1 && betaald > 0) return `${eur(Math.abs(nog))} meer betaald dan berekend`;
+  return nogTekst(nog);
+}
+
+function nogTekst(nog) {
+  if (nog == null || Math.abs(nog) < 1) return "niets meer te betalen";
+  return nog < 0 ? `nog ${eur(Math.abs(nog))} terug te krijgen` : `nog ${eur(nog)} te betalen`;
+}
+
+function kwartaalSub(saldo, b) {
+  if (!heeftBedrag(b)) return null;
+  const open = saldo - b.bedrag;
+  const wat = b.bedrag < 0 ? "ontvangen" : "betaald";
+  if (Math.abs(open) < 1) return { sub: `${wat} volgens de bank ✓`, subKleur: "ok" };
+  // Meer betaald dan de app berekent: geen "te ontvangen" beloven (de aangifte zelf kan anders zijn), alleen het verschil noemen.
+  if (open < 0 && b.bedrag > 0) return { sub: `${wat} ${eur(Math.abs(b.bedrag))} · ${eur(Math.abs(open))} meer dan berekend` };
+  return { sub: `${wat} ${eur(Math.abs(b.bedrag))} · nog ${eur(Math.abs(open))} ${open < 0 ? "te ontvangen" : "te betalen"}` };
+}
+
+function metBtwBetaald(card, bt) {
+  const ob = bt?.alBetaald?.ob;
+  if (!card || !ob || bt.btw == null) return card;
+  const kw = [1, 2, 3, 4].map((k) => ob.kwartalen[k]);
+  const extra = [];
+  if (heeftBedrag(ob.zonderKwartaal)) {
+    const z = ob.zonderKwartaal.bedrag;
+    extra.push({ label: z < 0 ? "Ontvangen, kwartaal onbekend" : "Betaald, kwartaal onbekend", value: `${eur(Math.abs(z))} ${z < 0 ? "ontvangen" : "betaald"}`, kleur: z < 0 ? "ontvangen" : "betalen" });
+  }
+  const onb = bt.alBetaald.onbekend?.ob;
+  if (heeftBedrag(onb)) {
+    extra.push({ label: `In ${bt.jaar || "dit jaar"} ${onb.bedrag < 0 ? "ontvangen" : "betaald"}, belastingjaar onbekend (niet meegeteld)`, value: eur(Math.abs(onb.bedrag)), kleur: onb.bedrag < 0 ? "ontvangen" : "betalen" });
+  }
+  if (!kw.some(heeftBedrag) && !heeftBedrag(ob.zonderKwartaal)) return extra.length ? { ...card, lines: [...(card.lines || []), ...extra] } : card;
+  const lines = (card.lines || []).map((l) => {
+    const k = Number(String(l.label).replace(/^Q/, ""));
+    const saldo = bt.alBetaald && card.saldoPerKwartaal ? card.saldoPerKwartaal[k - 1] : null;
+    const s = saldo == null ? null : kwartaalSub(saldo, ob.kwartalen[k]);
+    return s ? { ...l, ...s } : l;
+  });
+  extra.push(bt.nogBtw <= -1 && bt.betaaldBtw > 0
+    ? { label: "Meer betaald dan berekend", value: eur(Math.abs(bt.nogBtw)), kleur: "ontvangen" }
+    : { label: "Nog te betalen (na wat al betaald is)", value: nogTekst(bt.nogBtw).replace(/^nog /, ""), kleur: bt.nogBtw <= -1 ? "ontvangen" : "betalen" });
+  return { ...card, lines: [...lines, ...extra] };
+}
 
 export default function DetailsPanel({
   year,
@@ -142,9 +190,8 @@ export default function DetailsPanel({
   }, [kanVegen]);
   const aanraking = typeof window !== "undefined" && "ontouchstart" in window;
   const jaarIdx = years.indexOf(year);
-  const btwQuarters = cardsByKey.btwQuarters;
-  const loans = cardsByKey.loans;
-  const leases = cardsByKey.leases;
+  // V4R7 — Boska 23-12: per kwartaal wat volgens de bank al betaald of ontvangen is (betalingskenmerk / teruggaaf-omschrijving).
+  const btwQuarters = metBtwBetaald(cardsByKey.btwQuarters, belastingTotaal);
 
   return (
     <div className="rounded-paneel border border-slate-200 bg-white shadow-sm" ref={panelRef} data-testid="details-panel">
@@ -210,6 +257,7 @@ export default function DetailsPanel({
                 showTrend={showTrend}
                 prevWinst={previousWinst}
                 onShowFullCalculation={onShowFullCalculation}
+                alBetaald={belastingTotaal?.alBetaald}
               />
               <div className="flex flex-col gap-4">
                 {keuzelijsten}
@@ -233,10 +281,20 @@ export default function DetailsPanel({
               {eur(Math.abs(belastingTotaal.totaal))}{" "}
               <span className="text-xs font-semibold text-slate-500">{belastingTotaal.totaal < 0 ? "terug te krijgen" : "te betalen"}</span>
             </p>
+            {Math.abs(belastingTotaal.betaaldJaar || 0) >= 0.005 && (
+              <p className="basis-full text-klein text-slate-600" data-testid="jaarregel-al-betaald">
+                Al {belastingTotaal.betaaldJaar < 0 ? "teruggekregen" : "betaald"} volgens de bank {eur(Math.abs(belastingTotaal.betaaldJaar))}{" · "}
+                <span className="font-semibold text-slate-800">{nogTekst(belastingTotaal.nogJaar)}</span>
+              </p>
+            )}
             {belastingTotaal.btw != null && (
               <p className="basis-full text-klein text-slate-500 border-t border-slate-200 pt-2 mt-1">
                 Daarnaast, per kwartaal aangegeven en los van het jaarbedrag: BTW-saldo {year}{" "}
                 <span className="font-semibold text-slate-700">{eur(Math.abs(belastingTotaal.btw))} {belastingTotaal.btw < 0 ? "terug te krijgen" : "te betalen"}</span>
+                {Math.abs(belastingTotaal.betaaldBtw || 0) >= 0.005 && (
+                  <>; al {belastingTotaal.betaaldBtw < 0 ? "ontvangen" : "betaald"} {eur(Math.abs(belastingTotaal.betaaldBtw))},{" "}
+                    <span className="font-semibold text-slate-700">{nogTekstBtw(belastingTotaal.nogBtw, belastingTotaal.betaaldBtw)}</span></>
+                )}
               </p>
             )}
           </div>

@@ -134,7 +134,6 @@ export function useAansluitControleInfo(p) {
         : `Op de privérekening ${eur(priSum)} ontvangen van zakelijk. Zakelijke rekening niet geladen: controle op categorie.`;
     } else {
       const ok = Math.abs(diffOpen) < 0.01;
-      const toegelichtTekst = toegelichtLijst.length > 0 ? ` ${toegelichtLijst.length} boeking${toegelichtLijst.length === 1 ? "" : "en"} (${eur(toegelichtBedrag)}) kom${toegelichtLijst.length === 1 ? "t" : "en"} niet op de privérekening terug, en dat hoeft ook niet: contant opgenomen, rechtstreeks aan een ander betaald of naar een eigen rekening die niet is geladen.` : "";
       tone = ok ? "ok" : "attention";
       subtitle = ok
         ? `Klopt met de privérekening.${buitenTekst}`

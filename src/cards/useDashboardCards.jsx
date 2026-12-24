@@ -312,6 +312,11 @@ export function useDashboardCards(p) {
                   value: `${eur(Math.abs(saldo))} ${saldo < 0 ? "te ontvangen" : "te betalen"}${q && (q.btwPrivegebruikAuto || 0) > 0.004 ? ` (incl. ${eur(q.btwPrivegebruikAuto)} privégebruik auto)` : ""}`,
                 };
               }),
+              // V4R7 — saldo per kwartaal (zelfde som als hierboven) voor "al betaald volgens de bank" in DetailsPanel.
+              saldoPerKwartaal: [1, 2, 3, 4].map((kwartaal) => {
+                const q = quarterlyBtwData.find((item) => item.kwartaal === kwartaal);
+                return q ? q.verschuldigdBtw21 + q.verschuldigdBtw9 - q.voorbelasting + (q.btwPrivegebruikAuto || 0) : 0;
+              }),
               subtitle: quartersOpenCount > 0 ? "nog niet aangegeven/betaald" : "Alle kwartalen bijgewerkt",
               tone: quartersOpenCount > 0 ? "attention" : "ok",
               hint: "Naar het BTW-kwartaaloverzicht",

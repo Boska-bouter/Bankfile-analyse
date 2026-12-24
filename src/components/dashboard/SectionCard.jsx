@@ -72,7 +72,11 @@ export function SectionCard({ title, icon, value, lines, subtitle, tone = "neutr
             {lines.map((l) => (
               <div key={l.label} className="flex justify-between items-baseline gap-2">
                 <span className="text-klein text-slate-500">{metBegrippen(l.label)}</span>
-                <span className={`text-basis font-semibold ${l.kleur ? KLEUR_SALDO[l.kleur] : t.text}`}>{metBolletjes(l.value)}</span>
+                <span className="flex flex-col items-end text-right">
+                  <span className={`text-basis font-semibold ${l.kleur ? KLEUR_SALDO[l.kleur] : t.text}`}>{metBolletjes(l.value)}</span>
+                  {/* V4R7 — tweede regel onder het bedrag (bijv. al betaald volgens de bank) */}
+                  {l.sub && <span className={`text-klein ${l.subKleur === "ok" ? "text-emerald-700" : "text-slate-500"}`}>{l.sub}</span>}
+                </span>
               </div>
             ))}
           </div>

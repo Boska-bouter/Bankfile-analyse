@@ -74,14 +74,12 @@ export function voegAiToe(soort, branche, uitkomst) {
   if (nieuw) { _versie++; UITKOMST.clear(); meld(); }
   return nieuw;
 }
-export const aiAlGevraagd = (k) => _ai.has(k);
 export function wisAi() { _ai.clear(); _versie++; UITKOMST.clear(); }
 export const gedeeldeNamenVersie = () => _versie;
 // nieuw-V2R4 — wie wil weten dat de lijst of een AI-uitkomst is veranderd (useGedeeldeNamenLijst: opnieuw indelen).
 const _luisteraars = new Set();
 export function luisterNaarNamen(f) { _luisteraars.add(f); return () => _luisteraars.delete(f); }
 const meld = () => { for (const f of _luisteraars) f(_versie); };
-export const heeftGedeeldeNamen = () => !!_lijst;
 // V2R5 — melding Boska 14-12: bij het openen eerst andere cijfers en na een paar seconden (lijst/AI binnen) andere.
 // Wat de lijst of de AI voor een boeking opleverde, gaat mee in het dossier (gedeeldeUitkomsten) en geldt bij het
 // openen meteen; zo geeft een opgeslagen dossier altijd dezelfde uitkomst.

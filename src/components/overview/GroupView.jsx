@@ -2,7 +2,7 @@ import BoekingenLijst from "../shared/BoekingenLijst.jsx";
 import { useToonFijn } from "../../utils/useToonFijn.js";
 import { useEffect, useMemo, useRef, useState, Fragment, memo } from "react";
 import { ChevronRight, ChevronDown, Pencil, Check, X, Lock } from "lucide-react";
-import { CATEGORY_COLOR, mainCategoryOf, subtypesForMainCategory, displayCategory, subtypeChoicesFor, getToonFijn, setToonFijn, storedCategoryForChoice, categoryForMainChange, soortenVoor, hoofdcategorieen, hoofdcategorieenAlfa, hoofdKleur, keuzeLabel, teltAlsPriveOpname, PRIVE_OPNAME_WEERGAVE } from "../../classification/categories.js";
+import { CATEGORY_COLOR, mainCategoryOf, subtypesForMainCategory, displayCategory, setToonFijn, hoofdcategorieen, hoofdKleur, keuzeLabel, teltAlsPriveOpname, PRIVE_OPNAME_WEERGAVE } from "../../classification/categories.js";
 import CategorieSelect from "../shared/CategorieSelect.jsx";
 import TochKnop from "../shared/TochKnop.jsx";
 import { computeBtw } from "../../tax/btw.js";

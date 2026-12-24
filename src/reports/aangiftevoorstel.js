@@ -1133,7 +1133,6 @@ function buildYearSection(year, classified, categoryBtwRates, btwVerlegd, voorbe
     // Korte, duidelijke tekst WAT er bij de auto als aftrek is verrekend (op verzoek): per situatie.
     const kmDec = (n) => Number(n).toFixed(2).replace(".", ",");
     const autoContracten = (ib.leaseAutoKosten?.contracten || []).filter((c) => c.soort === "auto");
-    const bronnen = new Set(autoContracten.map((c) => c.bron));
     const bijtellingTekst = (c) => (c.privegebruikMeerDan500km
       ? `privégebruik > 500 km: bijtelling ${c.bijtellingspercentage ? c.bijtellingspercentage + "% van " + eur(c.cataloguswaarde) + " " : ""}in mindering gebracht${onttrekking < normaleBijtelling && normaleBijtelling > 0 ? " (afgetopt op de autokosten)" : ""}`
       : "privégebruik ≤ 500 km: geen bijtelling");

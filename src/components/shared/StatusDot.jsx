@@ -35,4 +35,3 @@ export function metBolletjes(tekst) {
   );
 }
 
-export const STATUS_KLEUR = { groen: "groen", oranje: "oranje", rood: "rood" };

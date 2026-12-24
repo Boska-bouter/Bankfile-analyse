@@ -998,7 +998,6 @@ export function getCategorieProfiel() { return _cp; }
 export function hoofdcategorieen() { return _cp ? _cp.hoofden : MAIN_CATEGORY_ORDER; }
 export function hoofdcategorieenAlfa() { return _cp ? _cp.hoofdenAlfa : MAIN_CATEGORY_ALFA; }
 export function hoofdKleur(main) { return (_cp ? _cp.kleur[main] : MAIN_CATEGORY_COLOR[main]) || "bg-slate-200 text-slate-700"; }
-export function standaardSoortVoorHoofd(main) { return _cp ? _cp.standaard[main] : MAIN_CATEGORY_DEFAULT_SUBTYPE[main]; }
 export function categorieLabel(c) { return _cp ? _cp.label(c) : c; }
 export function categorieZichtbaar(c, huidige = null) { return _rechtsvorm === "bv" || !BV_CATEGORIEEN.has(c) || c === huidige; }
 
@@ -1047,7 +1046,6 @@ export function keuzeGroepen(huidige = null, rekening = null) {
   return MAIN_CATEGORY_ORDER.map((main) => {
     const fijn = CATEGORY_ORDER.filter((c) => mainCategoryOf(c) === main && categorieZichtbaar(c, huidige) && !verbergtOpRekening(c, rekening, huidige));
     const opties = [];
-    const gezien = new Set();
     for (const c of fijn) {
       const w = _toonFijn ? null : FIJN_NAAR_WEERGAVE[c];
       // beide-V10R9 — ook de soorten van "Privé kosten algemeen" los kiesbaar (Boska 29-10: o.a. inkomsten en

@@ -1,4 +1,3 @@
-import { getLeaseSegments } from "../tax/financialLease.js";
 import { heeftKorPeriode, korPeriodeTekst } from "../tax/korPeriode.js";
 import { huishoudenRegels } from "../modus/prive/huishouden.js";
 // Dossierprofiel: een compacte, leesbare samenvatting van wat het dossier "weet" uit de wizard en
@@ -27,7 +26,7 @@ export function bouwDossierProfiel(p) {
     parsedFiles = [], accountTypeByFile = {}, years = [], rechtsvorm, heeftHolding, korRegeling, btwVerlegd,
     kwartaalStatus = {}, autoWizardStatus, verwachteLease, verwachteLeaseOverig, verwachteLening, verwachteAOV,
     heeftVoorraad, zelfstandigenaftrekStatus = {}, startersaftrekStatus = {}, eigenNamen, eigenRekeningenExtra,
-    zakelijkeSpaarRekening, autoStatus, leaseSummary = [], leaseMerges = [], confirmedLeaseTypeKeys = [], leaseDetails = {}, modus, priveAntwoorden = null,
+    zakelijkeSpaarRekening, autoStatus, leaseSummary = [], confirmedLeaseTypeKeys = [], leaseDetails = {}, modus, priveAntwoorden = null,
   } = p;
   // beide-V1R2 — welke blokken er zijn, volgt uit het profiel van het dossier (zonder profiel: zakelijk, zoals altijd).
   const aan = (k) => (modus?.onderdelen ? !!modus.onderdelen[k] : !['budget', 'eigenWoning', 'box3', 'partner'].includes(k));

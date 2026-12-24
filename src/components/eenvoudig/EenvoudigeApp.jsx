@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Logo from "../shared/Logo.jsx";
-import { Check, Upload, Download, Save, ClipboardList, ChevronLeft, FileSpreadsheet, FileText, FolderOpen, FolderPlus, ChevronDown, BookOpen, CalendarDays } from "lucide-react";
+import { Check, Upload, Save, ClipboardList, ChevronLeft, FileSpreadsheet, FileText, FolderOpen, FolderPlus, ChevronDown, BookOpen, CalendarDays } from "lucide-react";
 import UitlegEenvoudig from "./UitlegEenvoudig.jsx";
 import MijnAntwoorden from "./MijnAntwoorden.jsx";
 import OpenPostenLijst from "./OpenPostenLijst.jsx";

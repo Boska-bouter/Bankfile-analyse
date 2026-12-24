@@ -13,12 +13,6 @@ export const WERKRUIMTE_LABELS = {
   prive: "Privé (geen zakelijk gebruik)",
 };
 
-export const WERKRUIMTE_KORT = {
-  bedrijfsruimte: "zakelijk gehuurde bedrijfsruimte",
-  zelfstandig: "zelfstandige werkruimte in de eigen woning",
-  niet_zelfstandig: "niet-zelfstandige werkruimte in de eigen woning",
-  prive: "privé",
-};
 
 // Soorten die niet aftrekbaar zijn: het percentage staat dan vast op 0%.
 export const WERKRUIMTE_NIET_AFTREKBAAR = ["niet_zelfstandig", "prive"];

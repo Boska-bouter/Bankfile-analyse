@@ -1,5 +1,7 @@
 import { eur } from "../../utils/amounts.js";
 import { stakingsaftrekVoor } from "../../tax/incomeTax.js";
+import { heeftBedrag } from "../../tax/alBetaald.js";
+import AlBetaaldLijst from "./AlBetaaldLijst.jsx";
 
 // Fase 1, dashboard-restyling (Stijl F) — de "Indicatieve aangifte {jaar}"-kaart in de
 // "Jaaroverzicht"-sub-tab van DetailsPanel.jsx, exact zoals in het mockup-canvas. Gebruikt dezelfde
@@ -7,7 +9,7 @@ import { stakingsaftrekVoor } from "../../tax/incomeTax.js";
 // alleen groter en met de extra regels (Belastbare winst, Totaal) die de mockup toont. Alleen
 // relevant bij zzp/eenmanszaak (rechtsvorm !== "bv"); voor een BV bestaat deze doorrekening niet op
 // deze manier (zie App.jsx).
-export default function IndicatieveAangifteCard({ year, winst, indicatie, breakdown, showTrend, prevWinst, onShowFullCalculation }) {
+export default function IndicatieveAangifteCard({ year, winst, indicatie, breakdown, showTrend, prevWinst, onShowFullCalculation, alBetaald = null }) {
   if (!indicatie) return null;
   // v292 — "Totaal belasting en premies" hield tot nu toe geen rekening met de heffingskorting: die
   // verlaagt de daadwerkelijk te betalen IB (zie ook "Indicatieve IB ná heffingskortingen" in het
@@ -23,6 +25,13 @@ export default function IndicatieveAangifteCard({ year, winst, indicatie, breakd
   const stakingLabel = st.status === "toegepast" ? "Stakingsaftrek"
     : st.status === "niet gestaakt" ? "Stakingsaftrek (niet helemaal gestaakt)"
     : st.status === "jaar van verkoop open" ? "Stakingsaftrek (jaar van verkoop niet gekozen)" : "Stakingsaftrek (vraag open)";
+  // V4R7 — Boska 23-12: al betaalde IB en Zvw (volgens de bank, over dit jaar) gaan af van het totaal.
+  const ab = alBetaald;
+  const toonBetaald = !!ab && (heeftBedrag(ab.ib) || heeftBedrag(ab.zvw));
+  const betaald = toonBetaald ? ab.ib.bedrag + ab.zvw.bedrag : 0;
+  const nog = Math.round((totaal - betaald) * 100) / 100;
+  const onbekend = ab ? [...ab.onbekend.ib.boekingen, ...ab.onbekend.zvw.boekingen] : [];
+  const onbekendBedrag = ab ? ab.onbekend.ib.bedrag + ab.onbekend.zvw.bedrag : 0;
   const pct = showTrend && prevWinst != null && prevWinst !== 0 ? Math.round(((winst - prevWinst) / Math.abs(prevWinst)) * 100) : null;
 
   return (
@@ -105,6 +114,26 @@ export default function IndicatieveAangifteCard({ year, winst, indicatie, breakd
           {eur(Math.abs(totaal))} {totaal < -0.005 ? "te ontvangen" : "te betalen"}
         </span>
       </div>
+
+      {toonBetaald && (
+        <div className="flex flex-col gap-1.5 text-label" data-testid="al-betaald-ib">
+          <p className="text-xs font-semibold text-slate-600">Al betaald over {year} volgens de bank</p>
+          {heeftBedrag(ab.ib) && <Regel label={ab.ib.bedrag < 0 ? "Inkomstenbelasting teruggekregen" : "Inkomstenbelasting (o.a. voorlopige aanslag)"} waarde={`${ab.ib.bedrag < 0 ? "+" : "−"} ${eur(Math.abs(ab.ib.bedrag))}`} />}
+          {heeftBedrag(ab.zvw) && <Regel label={ab.zvw.bedrag < 0 ? "Zvw teruggekregen" : "Zvw-bijdrage"} waarde={`${ab.zvw.bedrag < 0 ? "+" : "−"} ${eur(Math.abs(ab.zvw.bedrag))}`} />}
+          <div className="flex items-center justify-between border-t border-slate-100 pt-2">
+            <span className="text-sm font-bold text-slate-900">{Math.abs(nog) < 1 ? "Nog te betalen" : nog < 0 ? "Nog terug te krijgen" : "Nog te betalen"}</span>
+            <span className={`text-lg font-bold ${nog <= -1 ? "text-emerald-700" : "text-slate-900"}`}>{eur(Math.abs(nog) < 1 ? 0 : Math.abs(nog))}</span>
+          </div>
+          <AlBetaaldLijst boekingen={[...ab.ib.boekingen, ...ab.zvw.boekingen]} />
+        </div>
+      )}
+      {onbekend.length > 0 && (
+        <div className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900" data-testid="al-betaald-onbekend">
+          In {year} is ook {eur(Math.abs(onbekendBedrag))} {onbekendBedrag < 0 ? "teruggekregen" : "betaald"} aan inkomstenbelasting of Zvw waarvan het belastingjaar
+          niet in het betalingskenmerk staat. Dat bedrag is hierboven niet meegeteld.
+          <AlBetaaldLijst boekingen={onbekend} />
+        </div>
+      )}
 
       {onShowFullCalculation && (
         <button

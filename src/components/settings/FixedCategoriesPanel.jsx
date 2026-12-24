@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { INCOME_TRANSFER_CATEGORIES, subtypesForMainCategory, groepeerPerWeergave, CATEGORY_COLOR, hoofdcategorieen, hoofdKleur, getCategorieProfiel, categorieLabel } from "../../classification/categories.js";
+import { INCOME_TRANSFER_CATEGORIES, subtypesForMainCategory, groepeerPerWeergave, hoofdcategorieen, hoofdKleur, getCategorieProfiel, categorieLabel } from "../../classification/categories.js";
 import HelpHint from "../shared/HelpHint.jsx";
 
 // Bepaalt welke categorieën als "vast" gelden (lopen door ongeacht omzet/activiteit — huur,

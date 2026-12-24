@@ -35,7 +35,6 @@ export function registerKorPeriode({ korRegeling, korPeriode } = {}) {
 
 export function heeftKorPeriode() { return _kor && !!_p; }
 // KOR zonder periode: het hele dossier (gedrag van vóór V3R5).
-export function korHeleDossier() { return _kor && !_p; }
 export function korPeriodeSleutel() { return _kor ? JSON.stringify(_p) : "geen"; }
 
 // Begin (inclusief) en einde (exclusief) als "JJJJ-MM-DD".

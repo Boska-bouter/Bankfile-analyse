@@ -1,5 +1,5 @@
 import { useState, useMemo, useRef } from "react";
-import { CATEGORY_ORDER, sortNl, displayCategory, storedCategoryForChoice, soortenVoor, getCategorieProfiel, keuzeLabel } from "../../classification/categories.js";
+import { getCategorieProfiel, keuzeLabel } from "../../classification/categories.js";
 
 // V76 — privé-categorieën samengevoegd in de keuzelijst (zie displayCategory in categories.js).
 import { eur } from "../../utils/amounts.js";

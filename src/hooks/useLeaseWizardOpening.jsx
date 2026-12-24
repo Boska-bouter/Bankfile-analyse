@@ -5,8 +5,9 @@
 // bij bestaande gegevens; (3) altijd handmatig te starten, ook voor een nieuw contract.
 import { useRef, useState } from "react";
 import { getLeaseSegments, isLeegSegment } from "../tax/financialLease.js";
-import FinancialLeaseWizard from "../components/loans/FinancialLeaseWizard.jsx";
 import { extractKeywordCandidate } from "../utils/normalization.js";
+import { lazyVenster } from "../app/lazyVenster.jsx";
+const FinancialLeaseWizard = lazyVenster(() => import("../components/loans/FinancialLeaseWizard.jsx"));
 
 // Bepaalt welke lease de wizard automatisch moet openen / als type bevestigd moet krijgen.
 // Geeft { key, bevestig?, lease? } of null.

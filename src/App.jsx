@@ -1,17 +1,14 @@
 import { markeerOmzetViaRekening } from "./classification/omzetViaRekening.js";
+import { soortAlBetaald, belastingPeriodeVan } from "./tax/alBetaald.js";
 import { kmBekend, kmMaxVoorJaar } from "./tax/kmVergoeding.js";
 import { useCallback, useEffect, useMemo, useRef, useState, startTransition } from "react";
 import { balansSleutel, haalMeldingen } from "./reports/aangiftevoorstel.js";
-import PriveMakenModal from "./components/prive/PriveMakenModal.jsx";
-import ZakelijkMakenModal from "./components/prive/ZakelijkMakenModal.jsx";
-import { AlertCircle, Loader2, ListTree, MessageSquare } from "lucide-react";
-import BeheerRechtenModal from "./components/beheer/BeheerRechtenModal.jsx";
-import BankKoppelingModal, { rondKoppelingAf } from "./components/upload/BankKoppelingModal.jsx";
+import { Loader2, ListTree, MessageSquare } from "lucide-react";
+import { rondKoppelingAf } from "./components/upload/BankKoppelingModal.jsx";
 import { INTRA_FILE_BALANCE_THRESHOLD, classifyContinuityGap, saldoControleSleutel } from "./importers/transactions.js";
 import TabPijlen from "./components/shared/TabPijlen.jsx";
-import OnverklaardeOverboekingenModal from "./components/dashboard/OnverklaardeOverboekingenModal.jsx";
 import { categorieLabel, mainCategoryOf, DEFAULT_RULES, DEFAULT_FIXED_CATEGORIES, MAIN_CATEGORY_ORDER, subtypesForMainCategory, setActieveRechtsvorm, fiscalTreatmentOf, setKorFiscaal } from "./classification/categories.js";
-import { registerKorPeriode, korPeriodeSleutel, heeftKorPeriode, korOpDatum, korOpDag, korVoorObBetaling, korHeelJaar, korInKwartaal, korGrensOverschrijding } from "./tax/korPeriode.js";
+import { registerKorPeriode, korPeriodeSleutel, heeftKorPeriode, korVoorObBetaling, korHeelJaar, korInKwartaal, korGrensOverschrijding } from "./tax/korPeriode.js";
 import { DEFAULT_BTW_RATES, EMPTY_BTW_RATES, DEFAULT_VOORBELASTING_EXCLUDED, FIXED_BTW_RATE_CATEGORIES, computeBtw } from "./tax/btw.js";
 import { registerActivaBtw, lijktInclusiefBtw } from "./tax/activaBtw.js";
 import { registerKia, kiaVoorJaar, kiaJaren, kiaSleutel } from "./tax/kia.js";
@@ -20,9 +17,8 @@ import { registerTariefInstellingen, registerGiften, registerStakingswinst, VERK
 import { laatsteJaarTotalen, rekeningenZonderSaldo } from "./reports/aangiftevoorstel.js";
 import { laatsteJaarTotalenBv } from "./reports/aangiftevoorstel-bv.js";
 import { useLoansAndLease } from "./hooks/useLoansAndLease.js";
-import { counterpartyKey, normKey, extractKeywordCandidate, kenmerkendeWoorden, korteJaren, normalizePersonName, extractRecurringName } from "./utils/normalization.js";
+import { counterpartyKey, extractKeywordCandidate, kenmerkendeWoorden, normalizePersonName, extractRecurringName } from "./utils/normalization.js";
 import { markeerKleineBedragen, kleinOverzicht, kleineGroepen } from "./classification/kleineBedragen.js";
-import KleineBedragen from "./components/review/KleineBedragen.jsx";
 import { makeUndoWrapped } from "./utils/withUndo.js";
 import { loadPersistedParsedFiles, loadPersistedSettings } from "./storage/projectStorage.js";
 import { useDashboardCards } from "./cards/useDashboardCards.jsx";
@@ -32,104 +28,57 @@ import { useControlerenCardGroups } from "./cards/useControlerenCardGroups.jsx";
 import { useInstellingenCardGroups } from "./cards/useInstellingenCardGroups.jsx";
 import { bouwDossierProfiel } from "./dossier/dossierProfiel.js";
 import { useClassified } from "./calc/useClassified.jsx";
-import { useAutomatischeHerkenningItems } from "./calc/useAutomatischeHerkenningItems.jsx";
 import { useAangifteOpenPunten } from "./calc/useAangifteOpenPunten.jsx";
-import { useWorkflowSteps } from "./calc/useWorkflowSteps.jsx";
 import { useAlleStappen } from "./calc/useAlleStappen.jsx";
 import { telAanvullend } from "./calc/aanvullendTelling.js"; // V3R7
-import { WERKRUIMTE_CATEGORIEEN, werkruimteSoorten, werkruimteUitWizard, vulWerkruimteJaren, WERKRUIMTE_STANDAARD } from "./tax/werkruimte.js";
+import { werkruimteSoorten, werkruimteUitWizard, vulWerkruimteJaren, WERKRUIMTE_STANDAARD } from "./tax/werkruimte.js";
 import { OpslaanHerinneringBalk } from "./dossier/useOpslaanHerinnering.jsx";
 import { SessieBalk } from "./dossier/useSessieWaarschuwing.jsx";
 import { zetDossierTerug } from "./dossier/dossierVelden.js";
-import { useTodoItems } from "./dossier/useTodoItems.jsx";
 import ConfirmDialog from "./components/shared/ConfirmDialog.jsx";
-import UndoToast from "./components/shared/UndoToast.jsx";
 import { berekenDekking, vindTerugkerendeInconsistenties, vindJaarSprongen, vindInkomstenInKosten, vindUitgavenAlsOmzet, vindDubbeleBetalingen, vindGroeiendeBtwSchuld, vindLeaseSignalen } from "./tax/controleSuggesties.js";
 import { berekenJaarPeriodes } from "./utils/periode.js";
-import ZoekAllesModal from "./components/shared/ZoekAllesModal.jsx";
-import BegrippenModal from "./components/shared/BegrippenModal.jsx";
-import RouteBalk from "./components/dashboard/RouteBalk.jsx";
-import WijzigingslogModal from "./components/shared/WijzigingslogModal.jsx";
-import HelpPanel from "./components/shared/HelpPanel.jsx";
 import FeedbackModal from "./components/shared/FeedbackModal.jsx";
 import VoorwaardenScherm from "./components/shared/VoorwaardenScherm.jsx";
 import { useVoorwaarden } from "./dossier/useVoorwaarden.js";
-import { helpVoorSoort } from "./content/helpPrive.jsx";
 import TarievenJaarEditor from "./components/overview/TarievenJaarEditor.jsx";
 import { PRIVE_TARIEF_GROEPEN, resolvePriveTarief, priveTarievenStatus } from "./modus/prive/tarievenEditor.js";
 import { APP_RELEASE } from "./version.js";
 import { VEILIG_KORT } from "./content/veiligheid.jsx";
-import HelpPopupModal from "./components/shared/HelpPopupModal.jsx";
-import CategoryChangeScopeModal from "./components/shared/CategoryChangeScopeModal.jsx";
-import CategoryPercentageScopeModal from "./components/shared/CategoryPercentageScopeModal.jsx";
-import SetupWizardModal from "./components/upload/SetupWizardModal.jsx";
-import PriveWizardModal from "./components/prive/PriveWizardModal.jsx";
-import PriveOverzicht from "./components/prive/PriveOverzicht.jsx";
-import PriveUitkomstEenvoudig from "./components/prive/PriveUitkomstEenvoudig.jsx";
 import { PRIVE_EENVOUDIG } from "./modus/prive/eenvoudig.js";
 import { buildBudgetRapportHtml, exportPriveExcel } from "./reports/prive/budgetRapport.js";
 import { buildHuishoudRapportHtml, exportHuishoudExcel } from "./reports/huishoudboekje/huishoudRapport.js";
 import { voorladenExcel } from "./importers/excel.js";
 import { periodesPerSoort, gezamenlijkePeriode } from "./calc/periodeDekking.js";
-import OpenBasisvragenCard from "./components/dashboard/OpenBasisvragenCard.jsx";
-import WelkomKaart from "./components/dashboard/WelkomKaart.jsx";
-import VastgelegdeBasisgegevens from "./components/dashboard/VastgelegdeBasisgegevens.jsx";
 import { computeWizardSuggesties } from "./utils/wizardSuggesties.js";
-import RekeninghouderModal from "./components/shared/RekeninghouderModal.jsx";
 import { factuurjaarOverzicht, jaarUitOmschrijving } from "./classification/factuurjaar.js";
-import OnzekerhedenPanel from "./components/overview/OnzekerhedenPanel.jsx";
-import AangifteYearPickerModal from "./components/modals/AangifteYearPickerModal.jsx";
-import InkomenPerMaandModal from "./components/modals/InkomenPerMaandModal.jsx";
-import MultiYearModal from "./components/modals/MultiYearModal.jsx";
 import { lijstPrivegebruikAutos, zetPrivegebruikKeuze } from "./tax/privegebruikAuto500.js";
-import { autoJaren, leaseWaarschuwingen } from "./tax/eenvoudigLease.js";
 import JaarKeuzelijsten from "./components/dashboard/JaarKeuzelijsten.jsx";
-import QuarterlyBtwModal from "./components/modals/QuarterlyBtwModal.jsx";
 import BvSignaleringPanel from "./components/overview/BvSignaleringPanel.jsx";
 import HoldingBoekingenPanel from "./components/overview/HoldingBoekingenPanel.jsx";
-import SectionCardGrid from "./components/dashboard/SectionCard.jsx";
 import AppSidebar from "./components/dashboard/AppSidebar.jsx";
-import EenvoudigeApp from "./components/eenvoudig/EenvoudigeApp.jsx";
 import ModusKeuze from "./components/eenvoudig/ModusKeuze.jsx";
 import OmzettenUitgebreid from "./components/eenvoudig/OmzettenUitgebreid.jsx";
-import BasisvragenEenvoudig from "./components/eenvoudig/BasisvragenEenvoudig.jsx";
 import MogelijkeEigenRekeningen from "./components/shared/MogelijkeEigenRekeningen.jsx";
 import { uitloggen, useMagUitgebreid } from "./dossier/useRol.js";
 import { useModus, isParticulier } from "./modus/index.js";
-import HuishoudboekjeOverzicht from "./components/huishoudboekje/HuishoudboekjeOverzicht.jsx";
 import { rechtVoorSoort } from "./modus/useDossierSoort.jsx";
-import HuishoudboekjeMakenModal from "./components/huishoudboekje/HuishoudboekjeMakenModal.jsx";
 import { useCategorieProfiel } from "./modus/useCategorieProfiel.jsx";
 import { setBranche, setZakelijkVanPrive } from "./classification/branche.js";
 import { useGedeeldeNamenLijst, useNamenTerugsturen, useNamenOpzoeken, stuurNamenToestemming } from "./dossier/useGedeeldeNamen.js";
 import { zetOpgeslagenUitkomsten, opgeslagenUitkomstenBij } from "./classification/gedeeldeNamen.js";
 import { useToonFijn } from "./utils/useToonFijn.js";
-import DashboardHeader from "./components/dashboard/DashboardHeader.jsx";
-import NextStepCard from "./components/dashboard/NextStepCard.jsx";
-import DetailsPanel from "./components/dashboard/DetailsPanel.jsx";
-import YearDropdown from "./components/dashboard/YearDropdown.jsx";
-import UncertainTransactionsModal from "./components/dashboard/UncertainTransactionsModal.jsx";
 import DuplicateGroupDetailModal from "./components/dashboard/DuplicateGroupDetailModal.jsx";
-import KeywordSuggestionModal from "./components/shared/KeywordSuggestionModal.jsx";
-import VerwachteMatchModal from "./components/shared/VerwachteMatchModal.jsx";
-import CategoryOverviewModal from "./components/shared/CategoryOverviewModal.jsx";
 import UpdateAvailableBanner from "./components/shared/UpdateAvailableBanner.jsx";
 import { useVersionCheck } from "./hooks/useVersionCheck.js";
-import { openVasteLastenPaneel } from "./components/settings/FixedCategoriesPanel.jsx";
 import { effectieveStartersaftrekStatus } from "./tax/startersaftrekToets.js";
-import LoanDetailsModal from "./components/loans/LoanDetailsModal.jsx";
 import { useLeaseWizardOpening } from "./hooks/useLeaseWizardOpening.jsx";
-import FinancialLeaseDetailsModal from "./components/loans/FinancialLeaseDetailsModal.jsx";
-import AutoOpDeZaakDetailsModal from "./components/loans/AutoOpDeZaakDetailsModal.jsx";
 import EigenRekeningenPanel from "./components/settings/EigenRekeningenPanel.jsx";
 import { waarheenSleutel } from "./reports/balansPosten.js";
 import { abonnementRegels, aflopendeAbonnementen } from "./content/abonnement.js";
-import HandleidingVraag from "./components/shared/HandleidingVraag.jsx";
 import { useRapporten } from "./reports/useRapporten.jsx";
 import { useNoodmodus, NoodmodusBalk, nietBeschikbaar } from "./dossier/useNoodmodus.jsx";
 import { useDossierBestand } from "./dossier/useDossierBestand.jsx";
-import ActivaDetailsModal from "./components/loans/ActivaDetailsModal.jsx";
-import RawFileReviewModal from "./components/upload/RawFileReviewModal.jsx";
 import { exportExcel, exportCsv } from "./reports/excelExport.js";
 import { printHtmlDocument } from "./reports/printReport.js";
 import { downloadRapport } from "./reports/download.js";
@@ -168,7 +117,7 @@ const leesBankDossier = () => { try { return JSON.parse(sessionStorage.getItem(B
 // Indicatieve aangifteberekening (zzp en BV) uit diezelfde tax/-berekeningen.
 // ---------------------------------------------------------------------------
 
-import { NIET_IN_EENVOUDIG, BASISVRAGEN_EENVOUDIG_KEYS, MOBIEL_CATS, MOBIEL_LABEL, PRIVE_ONLY_HUISVESTING_STANDAARD_NUL, ZAKELIJKE_SPIEGEL_CATEGORIEEN } from "./app/constanten.js";
+import { PRIVE_ONLY_HUISVESTING_STANDAARD_NUL, ZAKELIJKE_SPIEGEL_CATEGORIEEN } from "./app/constanten.js";
 import { useDossierVoortgang } from "./app/useDossierVoortgang.jsx";
 import { useRekeningOverzicht } from "./app/useRekeningOverzicht.jsx";
 import { useJaarGroepen } from "./app/useJaarGroepen.jsx";
@@ -176,6 +125,18 @@ import { useActivaActies } from "./app/useActivaActies.jsx";
 import { useLeningActies } from "./app/useLeningActies.jsx";
 import { useReviewActies } from "./app/useReviewActies.jsx";
 import { useInstellingenActies } from "./app/useInstellingenActies.jsx";
+import VenstersOnder from "./app/scherm/VenstersOnder.jsx";
+import TabInstellingen from "./app/scherm/TabInstellingen.jsx";
+import WizardVensters from "./app/scherm/WizardVensters.jsx";
+import TabControleren from "./app/scherm/TabControleren.jsx";
+import VenstersMidden from "./app/scherm/VenstersMidden.jsx";
+import TabOverzicht from "./app/scherm/TabOverzicht.jsx";
+import EenvoudigDeel from "./app/scherm/EenvoudigDeel.jsx";
+import VenstersBoven from "./app/scherm/VenstersBoven.jsx";
+import Stappenbalk from "./app/scherm/Stappenbalk.jsx";
+import { lazyVenster } from "./app/lazyVenster.jsx";
+const AangifteYearPickerModal = lazyVenster(() => import("./components/modals/AangifteYearPickerModal.jsx"));
+const InkomenPerMaandModal = lazyVenster(() => import("./components/modals/InkomenPerMaandModal.jsx"));
 
 export default function App() {
   // nieuw-V1R0 — namen die een uitgeplaatst onderdeel nodig heeft maar die App pas later maakt (zie de use…-bestanden).
@@ -653,10 +614,8 @@ export default function App() {
   // (onSelectTab, jumpToSection, enz.) blijven ongewijzigd werken.
   const previousTabRef = useRef("overzicht");
   const activeTabTrackerRef = useRef("overzicht");
-  const [previousTab, setPreviousTab] = useState("overzicht"); // V84 — state, zodat de navigatiebalk direct klopt
   useEffect(() => {
     previousTabRef.current = activeTabTrackerRef.current;
-    setPreviousTab(activeTabTrackerRef.current);
     activeTabTrackerRef.current = activeTab;
   }, [activeTab]);
   // Eén bron van waarheid voor "welke sectie-ref hoort bij welk tabblad" — gebruikt door
@@ -1948,6 +1907,8 @@ export default function App() {
   if (import.meta.env.DEV && typeof window !== "undefined" && window.__bt) {
     window.__bt.fiscaal = () => { bouwRapportHtml([...years].sort()); return { rechtsvorm, prive: !!priveOverzicht, jaren: rechtsvorm === "bv" ? laatsteJaarTotalenBv() : laatsteJaarTotalen() }; };
     window.__bt.km = () => ({ autoStatus, kmVergoedingDetails }); // nieuw-V8R1 — controle km-vergoeding
+    window.__bt.alBetaald = () => ({ jaar: activeYear, totaal: belastingTotaalJaar && { ...belastingTotaalJaar, alBetaald: undefined }, ab: belastingTotaalJaar?.alBetaald && JSON.parse(JSON.stringify(belastingTotaalJaar.alBetaald, (k, v) => (k === "boekingen" ? v.length : v))) }); // V4R7
+    window.__bt.belastingBoekingen = () => classified.filter((tx) => !tx.isMirror && soortAlBetaald(tx.category)).map((tx) => ({ d: String(tx.date).slice(0, 15), c: tx.category, a: tx.amount, t: (tx.description || "").slice(0, 90), k: tx.kenmerk || "", ...belastingPeriodeVan(tx) })); // V4R7
     window.__bt.kor = (r, p = null) => { setKorRegeling(r); setKorPeriode(p); }; // V3R5 — controle KOR per periode
     window.__bt.korGrens = () => (aanvullendeControles?.korGrens || []).map((g) => ({ jaar: g.jaar, datum: g.datum, voor: g.voor, na: g.na, naam: g.tx.counterparty }));
     window.__bt.rapport = (jaren, balans) => bouwRapportHtml(jaren, balans); // nieuw-V8R3 — rapport-HTML voor controle
@@ -2132,10 +2093,6 @@ export default function App() {
   useEffect(() => { if (alleStappen.length > maxStappen) setMaxStappen(alleStappen.length); }, [alleStappen.length, maxStappen]);
   const stappenKlaar = Math.max(0, maxStappen - alleStappen.length);
 
-  const automatischeHerkenningItems = useAutomatischeHerkenningItems({
-    categoryRules, instellingenDashboardCards,
-  });
-
   // Jaaroverzicht-kaart (omzet/kosten/winst) — %-vergelijking t.o.v. vorig jaar alleen tonen als
   // beide jaren "volledig" zijn (zelfde voorwaarde als het bestaande Meerjarenoverzicht hanteert).
   const previousYearlySummary = activeYear ? yearlySummaries[Number(activeYear) - 1] : null;
@@ -2207,25 +2164,6 @@ export default function App() {
   const aangifteOpenPunten = useAangifteOpenPunten({
     activeYear, ibStatus, rechtsvorm, vpbStatus, yearlyProgress,
     zvwStatus, prive: modus.berekening === "prive",
-  });
-
-  // Simpele 5-stappen workflow-indicator boven het actieve jaar — puur afgeleid uit bestaande
-  // state (geen nieuwe reliability-engine): Bankbestanden → Transacties → BTW → Jaarcontrole →
-  // Aangiftevoorstel. "Jaarcontrole" hergebruikt letterlijk yearlyProgress[activeYear].status.
-  const workflowSteps = useWorkflowSteps({
-    activeYear, btwVerlegd, checklistData, korRegeling: korJaarActief, parsedFiles,
-    yearlyProgress,
-  });
-
-  // ---- "Werk te doen" — bundelt de belangrijkste openstaande signalen ----
-  const todoItems = useTodoItems({
-    pendingDuplicateCount, dismissedDuplicateNotice, duplicatesSectionRef, pendingPersonReview, personReviewSectionRef,
-    pendingOverigReview, overigReviewSectionRef, loanSummary, loanDetails, loansSectionRef, leaseSummary, leaseDetails,
-    confirmedLeaseTypeKeys, leasesSectionRef, verwachteLease, setVerwachteLease, verwachteLeaseOverig, setVerwachteLeaseOverig,
-    verwachteLening, setVerwachteLening, verwachteAOV, setVerwachteAOV, transactions, korRegeling, korPeriode, btwSettingsSectionRef,
-    btwVerlegd, incomeBtwTarieven, meerdereTarievenBevestigd, incomeRatesSectionRef, confidenceSummary, confidenceSectionRef,
-    activeYear, quarterlyBtwData, kwartaalStatus,
-    btwAan: modus.onderdelen.btw !== false,
   });
 
   const {
@@ -2526,72 +2464,7 @@ export default function App() {
       {/* v268 — "Laatste actie / Ongedaan maken" stond hier als zwevend paneel rechts; is verplaatst
           naar de linker zijbalk (AppSidebar.jsx) zodat het niet meer over de inhoud heen hangt. */}
 
-      {bankKoppeling && (
-        <BankKoppelingModal
-          afronding={bankKoppeling}
-          parsedFiles={parsedFiles}
-          koppelingen={bankKoppelingen}
-          onKoppelingen={setBankKoppelingen}
-          onImport={handleBankImport}
-          onClose={sluitBankKoppeling}
-        />
-      )}
-      {showBeheer && nood.weg && <ConfirmDialog dialog={nietBeschikbaar("Beheer")} onClose={() => setShowBeheer(false)} />}
-      {showBeheer && !nood.weg && <BeheerRechtenModal eigenEmail={ingelogdAls} onAanvragen={zetAanvragen} onClose={() => setShowBeheer(false)} />}
-      {showCategoryOverview && <CategoryOverviewModal rechtsvorm={rechtsvorm} onClose={() => setShowCategoryOverview(false)} />}
-      {showFeedback && nood.weg && <ConfirmDialog dialog={nietBeschikbaar("Hulpvraag of feedback")} onClose={() => setShowFeedback(false)} />}
-      {showFeedback && !nood.weg && <FeedbackModal voorinvullen={typeof showFeedback === "object" ? showFeedback : null} onClose={() => setShowFeedback(false)} />}
-
-      {/* v270 — Meerjarenoverzicht als pop-up i.p.v. permanent uitgeklapt onder de kaarten. */}
-      {showMultiYearModal && (
-        <MultiYearModal
-          onClose={() => setShowMultiYearModal(false)}
-          rechtsvorm={rechtsvorm}
-          years={years}
-          yearlySummaries={yearlySummaries}
-          yearlyOpenOB={yearlyOpenOB}
-          korRegeling={korRegeling}
-          activeYear={activeYear}
-          setActiveYear={setActiveYear}
-          kostenTotaalByYear={kostenTotaalByYear}
-          costBreakdownByYear={costBreakdownByYear}
-          volledigeJaren={volledigeJaren}
-          businessAdvies={businessAdvies}
-          dgaSalarisByYear={dgaSalarisByYear}
-          rcVerloop={rcVerloop}
-          evVerloop={evVerloop}
-          yearlyProgress={yearlyProgress}
-          vpbStatus={vpbStatus}
-          setVpbGedaan={setVpbGedaan}
-          ibStatus={ibStatus}
-          setIbGedaan={setIbGedaan}
-          zvwStatus={zvwStatus}
-          setZvwGedaan={setZvwGedaan}
-          onOpenHelp={setHelpPopupChapter}
-          voorlopigeAanslag={voorlopigeAanslag}
-          indicatieTotaal={indicatieTotaal}
-        />
-      )}
-
-      {/* v270 — BTW-aangifte per kwartaal als pop-up i.p.v. permanent uitgeklapt onder de kaarten. */}
-      {showQuarterlyBtwModal && (
-        <QuarterlyBtwModal
-          onClose={() => setShowQuarterlyBtwModal(false)}
-          activeYear={activeYear}
-          years={years}
-          onSelectYear={setActiveYear}
-          korRegeling={korJaarActief}
-          periodeSignalenActiefJaar={periodeSignalenActiefJaar}
-          confirmPeriodeAsIs={confirmPeriodeAsIs}
-          movePeriodeToQuarter={movePeriodeToQuarter}
-          quarterlyBtwData={quarterlyBtwData}
-          kwartaalStatus={kwartaalStatus}
-          setKwartaalStatusField={setKwartaalStatusField}
-          costBreakdownByQuarter={costBreakdownByQuarter}
-          onOpenHelp={setHelpPopupChapter}
-          obIbSectionRef={obIbSectionRef}
-        />
-      )}
+      <VenstersBoven {...{ activeYear, bankKoppeling, bankKoppelingen, businessAdvies, confirmPeriodeAsIs, costBreakdownByQuarter, costBreakdownByYear, dgaSalarisByYear, evVerloop, handleBankImport, ibStatus, indicatieTotaal, ingelogdAls, korJaarActief, korRegeling, kostenTotaalByYear, kwartaalStatus, movePeriodeToQuarter, nood, obIbSectionRef, parsedFiles, periodeSignalenActiefJaar, quarterlyBtwData, rcVerloop, rechtsvorm, setActiveYear, setBankKoppelingen, setHelpPopupChapter, setIbGedaan, setKwartaalStatusField, setShowBeheer, setShowCategoryOverview, setShowFeedback, setShowMultiYearModal, setShowQuarterlyBtwModal, setVpbGedaan, setZvwGedaan, showBeheer, showCategoryOverview, showFeedback, showMultiYearModal, showQuarterlyBtwModal, sluitBankKoppeling, volledigeJaren, voorlopigeAanslag, vpbStatus, yearlyOpenOB, yearlyProgress, yearlySummaries, years, zetAanvragen, zvwStatus }} />
 
       {/* Tabblad-pijlen in de marge naast de inhoud (alleen waar die marge breed genoeg is): één tik naar het
           vorige/volgende hoofdtabblad. Blijft op halve schermhoogte staan terwijl je scrolt. */}
@@ -2628,607 +2501,30 @@ export default function App() {
           <MogelijkeEigenRekeningen kandidaten={eigenKandidaten} soort={particulier ? "prive" : "zakelijk"}
             onKies={kiesEigenKandidaat} onNee={neeEigenKandidaat} onClose={() => setEigenKandidatenOpen(false)} />
         )}
-        {basisEenvoudigOpen && eenvoudigActief && (
-          <BasisvragenEenvoudig
-            jaar={activeYear} eigenNamen={eigenNamen} setEigenNamen={(v) => { snapshotBeforeAction("Eigen naam ingevuld"); setEigenNamen(v); }}
-            rechtsvorm={rechtsvorm} setRechtsvorm={setRechtsvormWithUndo} korRegeling={korRegeling} setKorRegeling={setKorRegelingWithUndo} korPeriode={korPeriode} setKorPeriode={zetKorPeriodeWithUndo} jaren={years}
-            jaarKeuzes={activeYear ? jaarKeuzelijsten({ title: `Persoonlijke keuzes ${activeYear}`, tone: "neutral" }) : null}
-            onOpenVragen={() => { setBasisEenvoudigOpen(false); setManualWizardOpen(true); }}
-            werkruimte={activeYear ? (() => {
-              // beide-V9R8 — werkplek ook in Eenvoudig aan te passen (wens Boska 28-10); zelfde vertaling als de wizard (werkruimteUitWizard).
-              const s = werkruimteSoorten(werkruimteStatus, String(activeYear));
-              const waarde = s.zakelijk === "bedrijfsruimte" ? (s.prive === "zelfstandig" ? "pand_zelfstandig" : "pand") : s.zakelijk === "prive" ? "geen" : s.zakelijk || "";
-              const open = years.map(String).filter((y) => { const x = werkruimteSoorten(werkruimteStatus, y); return !x.zakelijk && !x.prive; });
-              // beide-V10R3 — percentage van de woning (wens Boska 28-10): per rekening op alle huisvestingscategorieën. Bij alleen
-              // een zelfstandige werkruimte ook voor woonlasten vanaf de zakelijke rekening; naast een bedrijfspand alleen privé.
-              const reks = waarde === "zelfstandig" ? ["prive", "zakelijk"] : waarde === "pand_zelfstandig" ? ["prive"] : [];
-              const y0 = String(activeYear);
-              const pctWaarde = WERKRUIMTE_CATEGORIEEN.map((c) => categoryZakelijkPercentage?.[c]?.[`${y0}:prive`] ?? categoryZakelijkPercentage?.[c]?.[y0]).find((v) => v != null) ?? null;
-              const pct = reks.length === 0 ? null : {
-                waarde: pctWaarde,
-                onZet: (n) => requestPercentageScope({
-                  category: "deel van de woning (huur, energie-water, gemeentelijke kosten)", percentage: n, activeYear,
-                  apply: (jaren) => { snapshotBeforeAction("Deel van de woning zakelijk aangepast (Eenvoudig)"); zetRekeningPercentageVoorJaren(WERKRUIMTE_CATEGORIEEN, reks, jaren, n); },
-                }),
-              };
-              return {
-                pct, waarde, open: open.filter((y) => y !== String(activeYear)),
-                onKies: (k) => {
-                  const std = werkruimteUitWizard({ pand: k.startsWith("pand"), woning: k === "pand_zelfstandig" ? "zelfstandig" : k === "zelfstandig" || k === "niet_zelfstandig" ? k : null });
-                  snapshotBeforeAction("Werkplek aangepast (Eenvoudig)");
-                  setWerkruimteStatusState((prev) => { const next = { ...prev }; for (const y of new Set([String(activeYear), ...open])) next[y] = { ...std }; return next; });
-                },
-              };
-            })() : null}
-            lease={(() => {
-              const jaren = autoJaren(leaseGroepenEenv, autoStatus);
-              const ditJaar = activeYear && jaren.includes(String(activeYear));
-              const open = jaren.filter((j) => eenvoudigLease?.prive500?.[j] == null);
-              const p500 = autoExactIngevuld || (!ditJaar && !open.length) ? null : {
-                jaren: ditJaar ? null : open,
-                waarde: ditJaar ? eenvoudigLease?.prive500?.[String(activeYear)] ?? null : null,
-                onKies: (v) => { for (const j of new Set([...(ditJaar ? [String(activeYear)] : []), ...open])) zetEenvoudigLease("prive500", j, v); },
-              };
-              if (p500) p500.auto = { catalogus: eenvoudigLease?.auto?.catalogus ?? "", sinds: eenvoudigLease?.auto?.sinds ?? "", onZet: (veld, v) => zetEenvoudigLease("auto", veld, v) };
-              // beide-V10R5 — rente financiële lease voor dit jaar (Eenvoudig kent het contract niet).
-              const y0 = String(activeYear);
-              const rente = !autoExactIngevuld && activeYear && leaseGroepenEenv.some((g) => g.category === "Lease (financieel)" && g.jaren.includes(y0))
-                ? { waarde: eenvoudigLease?.rente?.[y0] ?? "", onZet: (v) => zetEenvoudigLease("rente", y0, v) } : null;
-              return { soorten: leaseGroepenEenv.map((g) => ({ key: g.key, name: g.name, soort: g.soort, herkend: g.herkend, onSoort: (v) => zetEenvoudigLease("soort", g.key, v) })), prive500: p500, rente };
-            })()}
-            mobiel={activeYear ? MOBIEL_CATS.map((cat) => {
-              // beide-V9R5 — ook tonen als alleen ándere jaren nog open staan (anders opende "Nu beantwoorden" een scherm zonder de vraag).
-              const ditJaar = classified.some((tx) => !tx.isMirror && tx.year === activeYear && tx.category === cat);
-              const open = mobielOpenJarenVan(cat);
-              if (!ditJaar && open.length === 0) return null;
-              return {
-                cat, label: ditJaar ? MOBIEL_LABEL[cat] : `${MOBIEL_LABEL[cat]} (${open.join(", ")})`,
-                waarde: ditJaar ? categoryZakelijkPercentage?.[cat]?.[activeYear] ?? null : null,
-                onKies: (v) => { for (const y of new Set([...(ditJaar ? [activeYear] : []), ...open])) setCategoryZakelijkPercentage(cat, y, v); },
-              };
-            }).filter(Boolean) : []}
-            onUitgebreid={magUitgebreid ? () => naarUitgebreidVanuitEenvoudig(() => { setBasisEenvoudigOpen(false); setActiveTab("instellingen"); }) : null}
-            onClose={() => setBasisEenvoudigOpen(false)}
-          />
-        )}
-        {eenvoudigActief && (
-          <EenvoudigeApp
-            klantNaam={eigenNamen?.ondernemer} jaar={activeYear} jaren={years} onJaar={setActiveYear}
-            bestanden={parsedFiles.map((f) => ({ naam: f.fileName, type: accountTypeByFile[f.fileName] }))}
-            classified={classified} reviewedOverigKeys={reviewedOverigKeys} reviewedPersonKeys={reviewedPersonKeys}
-            onAntwoord={(naam, bedrag, patch) => setCounterpartyOverride(naam, bedrag, patch)}
-            onRekeningAntwoord={(tx, soort, patch) => setRekeningKeuzeOpSleutel(keuzeSleutel(tx), soort, patch, tx.counterparty || tx.description, tx.amount)}
-            gesplitst={gesplitst} onSplitsVraag={(tx, aan = true) => splitsRekening({ voorbeeldTx: tx, name: tx.counterparty || tx.description, amount: tx.amount }, aan)}
-            onBestandToevoegen={startBankbestandToevoegen} onBasisvragen={() => (modus.wizard ? setManualWizardOpen(true) : setBasisEenvoudigOpen(true))}
-            onAangifte={magUitgebreid ? () => { setShowAangifteMeerdereJaren(false); setShowAangifteYearPicker(true); } : null} onSamenvatting={activeYear ? startKlantSamenvatting : null}
-            onMaandoverzicht={magUitgebreid && activeYear && !priveOverzicht ? () => setShowInkomenPerMaand(true) : null}
-            teksten={modus.berekening === "prive" ? PRIVE_EENVOUDIG : null}
-            extraGegevens={modus.berekening === "prive" ? priveEigenRekeningen : null}
-            uitkomst={priveOverzicht ? ({ bruikbaar, naarNakijken }) => <PriveUitkomstEenvoudig overzicht={priveOverzicht} jaar={activeYear} jaren={years} onSelectYear={setActiveYear} bruikbaar={bruikbaar} onNakijken={naarNakijken} onVragen={() => setManualWizardOpen(true)} onUitgebreid={magUitgebreid ? naarUitgebreidVanuitEenvoudig : null} /> : null}
-            opgeslagen={changesSinceExport === 0 && !!lastExportAt}
-            onDossierLaden={startLoadProject} onNieuwDossier={clearAllData}
-            waarschuwingen={activeYear ? leaseWaarschuwingen(leaseGroepenEenv.filter((g) => !(leaseDetails?.[g.key] && !leaseDetails[g.key].onbekend) && !(autoExactIngevuld && g.soort === "auto")), autoExactIngevuld ? {} : autoStatus, activeYear, eenvoudigLease) : []}
-            openVragen={[...(eigenKandidaten.length ? [{ key: "eigenKandidaten", label: `Mogelijke eigen rekeningen (${eigenKandidaten.length})` }] : []), ...(basisvragenNietGestart ? [] : openBasisvragen.filter((v) => !NIET_IN_EENVOUDIG.includes(v.key)))]}
-            onOpenVragen={() => (eigenKandidaten.length ? setEigenKandidatenOpen(true) : modus.wizard ? setManualWizardOpen(true) : openBasisvragen.some((v) => !BASISVRAGEN_EENVOUDIG_KEYS.includes(v.key) && !NIET_IN_EENVOUDIG.includes(v.key)) ? setOpenVragenWizard(true) : setBasisEenvoudigOpen(true))}
-            antwoordenLijst={eenvoudigAntwoordenLijst} onWijzigAntwoord={wijzigAntwoord} onWisAntwoord={wisAntwoord} onRijAntwoord={rijAntwoord}
-            toegangInfo={{ email: ingelogdAls, status: rolStatus }} onUitloggen={uitloggen} abonnement={ingelogdAls || import.meta.env?.DEV ? abonnement : null} onAbonnementen={ingelogdAls ? naarAbonnementen : null} onUitlegZichtbaar={setEenvoudigUitlegOpen} uitlegVerzoek={uitlegVerzoek}
-            onToegangAanvragen={startAanvraagUitgebreid}
-            jaarKeuze={<YearDropdown yearPeriod={yearPeriod} years={years} activeYear={activeYear} onSelectYear={setActiveYear} yearlyProgress={yearlyProgress} zakelijkYears={zakelijkYearsCount} priveYears={priveYearsCount} showBreakdown={priveRekeningGeladen} />}
-            onOpslaan={startOpslaan} onUitgebreid={magUitgebreid ? naarUitgebreidVanuitEenvoudig : null}
-            gezien={activeYear ? eenvoudigGezien[activeYear] || null : null} onGezien={() => setEenvoudigGezien((p) => { const n = { ...p }; delete n[activeYear]; return n; })}
-            overigeDelen={overigeDelen}
-            fiscaal={activeYear ? fiscaalVoorJaar(activeYear) : null} jaarSummary={activeYear ? yearlySummaries[activeYear] : null} isBV={rechtsvorm === "bv"}
-          />
-        )}
+        <EenvoudigDeel {...{ abonnement, accountTypeByFile, activeYear, autoExactIngevuld, autoStatus, basisEenvoudigOpen, basisvragenNietGestart, categoryZakelijkPercentage, changesSinceExport, classified, clearAllData, eenvoudigActief, eenvoudigAntwoordenLijst, eenvoudigGezien, eenvoudigLease, eigenKandidaten, eigenNamen, fiscaalVoorJaar, gesplitst, ingelogdAls, jaarKeuzelijsten, keuzeSleutel, korPeriode, korRegeling, lastExportAt, leaseDetails, leaseGroepenEenv, magUitgebreid, mobielOpenJarenVan, modus, naarAbonnementen, naarUitgebreidVanuitEenvoudig, openBasisvragen, overigeDelen, parsedFiles, priveEigenRekeningen, priveOverzicht, priveRekeningGeladen, priveYearsCount, rechtsvorm, requestPercentageScope, reviewedOverigKeys, reviewedPersonKeys, rijAntwoord, rolStatus, setActiveTab, setActiveYear, setBasisEenvoudigOpen, setCategoryZakelijkPercentage, setCounterpartyOverride, setEenvoudigGezien, setEenvoudigUitlegOpen, setEigenKandidatenOpen, setEigenNamen, setKorRegelingWithUndo, setManualWizardOpen, setOpenVragenWizard, setRechtsvormWithUndo, setRekeningKeuzeOpSleutel, setShowAangifteMeerdereJaren, setShowAangifteYearPicker, setShowInkomenPerMaand, setWerkruimteStatusState, snapshotBeforeAction, splitsRekening, startAanvraagUitgebreid, startBankbestandToevoegen, startKlantSamenvatting, startLoadProject, startOpslaan, uitlegVerzoek, werkruimteStatus, wijzigAntwoord, wisAntwoord, yearPeriod, yearlyProgress, yearlySummaries, years, zakelijkYearsCount, zetEenvoudigLease, zetKorPeriodeWithUndo, zetRekeningPercentageVoorJaren }} />
         {/* V18 — de losse TabNavBar (Terug/Volgende) is vervallen: dubbel met de voortgangsbalk hieronder
             (Terug naar Overzicht) en de stap-kaart op Overzicht (Ga naar deze stap). */}
-        {/* V90 — op Controleren/Instellingen blijft de eerstvolgende open stap zichtbaar, zodat je nooit vastloopt */}
-        {activeTab !== "overzicht" && !eenvoudigActief && (() => {
-          const volgende = volgendeStap;
-          const totaal = (controlerenBadge || 0) + (instellingenBadge || 0);
-          const pct = maxStappen > 0 ? Math.round((100 * stappenKlaar) / maxStappen) : 0;
-          return alleStappen.length > 0 ? (
-            <div data-stappenbalk className="sticky top-2 z-30 overflow-hidden rounded-2xl border-2 border-teal-600 bg-teal-700 text-white shadow-lg">
-              {/* V3R8 — op één regel (was twee regels, ongeveer 75 pixels hoog op de iPad) */}
-              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-1.5">
-                <div className="min-w-0 flex items-baseline gap-2">
-                  <span className="shrink-0 text-[13px] font-semibold text-teal-100">
-                    {volgende ? `Stap ${Math.min(stappenKlaar + 1, maxStappen)} van ${maxStappen}` : "Overgeslagen"}
-                  </span>
-                  <span className="truncate text-[15px] font-bold">
-                    {volgende ? <>{volgende.label}{volgende.count != null ? ` · ${volgende.count} open${volgende.jaren?.length ? ` in ${korteJaren(volgende.jaren)}` : ""}` : ""}</> : `${openOvergeslagen.length} overgeslagen — nog niet afgerond`}
-                  </span>
-                  <span className="hidden xl:inline shrink-0 text-[13px] text-teal-100">· nog {totaal} open punt{totaal === 1 ? "" : "en"}</span>
-                </div>
-                <span className="shrink-0 flex items-center gap-3">
-                  {overgeslagenStappen.length > 0 && <button type="button" onClick={() => setOvergeslagenStappen([])} className="text-xs text-teal-100 underline">Overgeslagen terugzetten</button>}
-                  {!volgende && <button type="button" onClick={() => setActiveTab("overzicht")} className="rounded-full bg-white text-teal-800 font-bold px-5 py-1.5 text-sm hover:bg-teal-50">Naar Overzicht →</button>}
-                  {volgende && <button type="button" onClick={() => setActiveTab("overzicht")} className="text-xs text-teal-100 underline">Terug naar Overzicht</button>}
-                  {volgende && <button type="button" onClick={stapOverslaan} className="rounded-full border border-teal-200 text-white font-semibold px-3.5 py-1.5 text-sm hover:bg-teal-600">Overslaan</button>}
-                  {volgende && <button type="button" onClick={volgende.onClick} className="rounded-full bg-white text-teal-800 font-bold px-5 py-1.5 text-sm hover:bg-teal-50">Ga →</button>}
-                </span>
-              </div>
-              <div className="h-1 bg-teal-900/40"><div className="h-full bg-emerald-300 transition-all" style={{ width: `${pct}%` }} /></div>
-              {jaarMelding && (
-          <div role="status" data-testid="jaar-melding" className="flex flex-wrap items-center justify-between gap-3 border-sky-200 bg-sky-50 px-4 py-2 text-sm text-sky-900">
-            <span>Je kijkt nu naar <strong>{jaarMelding.naar}</strong>: daar staat dit punt open.{jaarMelding.van ? <> Daarvoor keek je naar {jaarMelding.van}.</> : null}</span>
-            <span className="flex items-center gap-2">
-              {jaarMelding.van && <button type="button" onClick={() => setActiveYear(jaarMelding.van)} className="min-h-[40px] rounded-lg border border-sky-300 bg-white px-4 text-sm font-semibold text-sky-900 hover:bg-sky-100">Terug naar {jaarMelding.van}</button>}
-              <button type="button" onClick={() => setJaarMelding(null)} className="min-h-[40px] rounded-lg border border-sky-300 bg-white px-4 text-sm font-semibold text-sky-900 hover:bg-sky-100">Sluiten</button>
-            </span>
-          </div>
-              )}
-            </div>
-          ) : null; // V25 — alles afgehandeld: geen balk meer; hij komt vanzelf terug zodra er weer open punten zijn
-        })()}
-        {/* V3R7 — melding na een jaarwissel door "Ga naar deze stap"; op Controleren/Instellingen staat hij in de vaste stappenbalk */}
-        {jaarMelding && !eenvoudigActief && !(activeTab !== "overzicht" && alleStappen.length > 0) && (
-          <div className="overflow-hidden rounded-xl border border-sky-200">
-          <div role="status" data-testid="jaar-melding" className="flex flex-wrap items-center justify-between gap-3 border-sky-200 bg-sky-50 px-4 py-2 text-sm text-sky-900">
-            <span>Je kijkt nu naar <strong>{jaarMelding.naar}</strong>: daar staat dit punt open.{jaarMelding.van ? <> Daarvoor keek je naar {jaarMelding.van}.</> : null}</span>
-            <span className="flex items-center gap-2">
-              {jaarMelding.van && <button type="button" onClick={() => setActiveYear(jaarMelding.van)} className="min-h-[40px] rounded-lg border border-sky-300 bg-white px-4 text-sm font-semibold text-sky-900 hover:bg-sky-100">Terug naar {jaarMelding.van}</button>}
-              <button type="button" onClick={() => setJaarMelding(null)} className="min-h-[40px] rounded-lg border border-sky-300 bg-white px-4 text-sm font-semibold text-sky-900 hover:bg-sky-100">Sluiten</button>
-            </span>
-          </div>
-          </div>
-        )}
+        <Stappenbalk {...{ activeTab, alleStappen, controlerenBadge, eenvoudigActief, instellingenBadge, jaarMelding, maxStappen, openOvergeslagen, overgeslagenStappen, setActiveTab, setActiveYear, setJaarMelding, setOvergeslagenStappen, stapOverslaan, stappenKlaar, volgendeStap }} />
         {/* Fase 1, dashboard-restyling (Stijl F, volledige mockup-indeling) — vervangt de eerdere
             platte kaartjes-lijst: DashboardHeader (titel + ringmeter + jaar-dropdown) bovenaan, dan
             de info-banner + Jaaroverzicht-kaart naast elkaar, dan de 4 rollup-categoriekaarten, dan
             het "Details en overzichten"-paneel met sub-tabs. Alle data hier is dezelfde die al
             bestond (dashboardCards/controlerenDashboardCards/instellingenDashboardCards/
             yearlySummaries) — alleen anders gegroepeerd, zie RollupCard.jsx/DetailsPanel.jsx. */}
-        <div style={sectionTabStyle("overzicht")} className="space-y-5 mt-6">
-          <DashboardHeader
-            title="Overzicht"
-            compact={parsedFiles.length === 0} // release22V0 — zonder data geen ringmeter/aangifteblok met "nog geen data"
-            subtitle={activeYear ? `Boekjaar ${activeYear}${yearPeriod[activeYear] ? ` · ${yearPeriod[activeYear].label}` : ""}` : parsedFiles.length === 0 ? "Nog geen bankgegevens in dit dossier" : "Voeg een bankbestand toe (links) om te beginnen"}
-            dossierInfo={years.length > 0 ? `${years.length} jaar in dossier · ${parsedFiles.length} bankbestand${parsedFiles.length === 1 ? "" : "en"}${rekeningTypeTekst}` : null}
-            pct={activeYear && yearlyProgress[activeYear] ? dossierPct : null}
-            yearRing={yearRing} boekingenInfo={boekingenInfo}
-            openPoints={activeYear ? dossierOpenPoints : null}
-            openBreakdown={dossierOpenBreakdown}
-            statusLines={dashboardCards.find((c) => c.key === "yearStatus")?.lines}
-            werkelijkAangifteDone={activeYear ? yearlyProgress[activeYear]?.werkelijkAangifteDone : null}
-            werkelijkAangifteTotal={activeYear ? yearlyProgress[activeYear]?.werkelijkAangifteTotal : null}
-            werkelijkAangifteItems={activeYear ? yearlyProgress[activeYear]?.werkelijkAangifteItems : null}
-            onOpenAangifteItem={(doel) => (doel === "btw" ? setShowQuarterlyBtwModal(true) : doel === "ib" ? null : setShowMultiYearModal(true))}
-            aangifteSoorten={modus.berekening === "prive" ? "IB" : undefined}
-            zonderAangifte={huishoudboekje}
-            soortLabel={parsedFiles.length > 0 ? `${modus.naam} dossier` : null}
-            verkoopLabel={verkoopLabel} onVerkoop={() => { if (verkoopJaren.length) setActiveYear(verkoopJaren[0]); setTimeout(() => jumpToSection(aannamesSectionRef), 50); }}
-            yearControl={
-              years.length > 1 && (
-                <YearDropdown yearPeriod={yearPeriod} years={years} activeYear={activeYear} onSelectYear={setActiveYear} yearlyProgress={yearlyProgress} zakelijkYears={zakelijkYearsCount} priveYears={priveYearsCount} showBreakdown={priveRekeningGeladen} yearCoverage={yearCoverage} />
-              )
-            }
-          />
+        <TabOverzicht {...{ aannamesSectionRef, activeYear, alleStappen, automatiseringSectionRef, basisvragenNietGestart, belastingTotaalJaar, boekingenInfo, categoryRules, checklistSectionRef, classified, controlerenBadge, dashboardAangifteIndicatie, dashboardCards, dashboardCardsByKey, dashboardVpbBreakdown, dashboardVpbIndicatie, dossierOpenBreakdown, dossierOpenPoints, dossierPct, eigenKandidaten, fixedCategories, handleDetailsJump, hbWeergave, heeftVoorraad, holdingSummaryCard, huishoudboekje, ibStatus, instellingenBadge, instellingenDashboardCards, jaarKeuzelijsten, jumpToSection, kiesRouteStap, magHuishoudboekje, manualWizardOpen, modus, openBasisvragen, openVragenWizard, overgeslagenStappen, parsedFiles, previousYearlySummary, priGroupForYear, priveAntwoorden, priveOverzicht, priveRekeningGeladen, priveYearsCount, rechtsvorm, rekeningTypeTekst, resumeHint, routeStapVan, routeStappen, sectionTabStyle, setActiveTab, setActiveYear, setAlsHuishoudboekje, setEigenKandidatenOpen, setIbGedaan, setManualWizardOpen, setOpenVragenWizard, setOvergeslagenStappen, setPriveAntwoorden, setResumeHint, setShowAangifteMeerdereJaren, setShowAangifteYearPicker, setShowMultiYearModal, setShowQuarterlyBtwModal, showJaaroverzichtTrend, showSetupWizard, snapshotBeforeAction, soortDossier, stapOverslaan, startBankbestandToevoegen, startHuishoudRapport, startKlantSamenvatting, startLoadProject, verkoopJaren, verkoopLabel, volgendeStap, voorlopigeAanslag, yearCoverage, yearPeriod, yearRing, yearlyProgress, yearlySummary, years, zakGroupForYear, zakelijkYearsCount }} />
 
-          {/* v273 — deze rij stond volledig verborgen zolang er geen jaren/project geladen waren;
-              op verzoek toont het standaard-dashboard nu altijd deze sectie, met JaaroverzichtCard
-              in een neutrale nul-stand i.p.v. helemaal te verdwijnen. */}
-          {/* release22V0 — leeg dossier: één welkomstkaart met drie stappen i.p.v. losse blokken */}
-          {parsedFiles.length === 0 && (
-            <WelkomKaart
-              basisStatus={basisvragenNietGestart ? "nog-niet" : openBasisvragen.length > 0 ? "deels" : "klaar"}
-              basisOpen={openBasisvragen.length}
-              onBasisvragen={() => setOpenVragenWizard(true)}
-              onBankbestand={startBankbestandToevoegen}
-              onDossierLaden={startLoadProject}
-              teksten={modus.wizard?.teksten}
-            />
-          )}
-          {parsedFiles.length > 0 && <OnzekerhedenPanel heeftVoorraad={heeftVoorraad} />}
+        <VenstersMidden {...{ aansluitControleInfo, acceptKeywordSuggestion, acceptVerwachteMatch, activeYear, allTransactions, applyCategoryPercentageToYears, applyPendingToAllYears, applyPendingToRekening, applyPendingToRowOnly, applyPendingToYears, confirmAllUncertain, confirmClassificationCorrect, dismissVerwachteMatch, eigenNamen, eigenRekeningenExtra, eigenRekeningenGeladen, error, excludedManualFingerprints, fingerprintByTxId, handleidingJa, handleidingNee, handleidingVraag, helpPopupChapter, herroepControle, jumpToOverigFromModal, jumpToPersonenFromModal, keywordSuggestion, modus, openConfidenceLevel, openingBalanceCorrections, pendingCategoryChange, pendingCategoryPercentage, requestCategoryChange, reviewFileModal, sectionTabStyle, setAuditLog, setBevestigdeControles, setCategoryZakelijkPercentage, setEigenRekeningenExtra, setExcludedManualFingerprints, setHelpPopupChapter, setKeywordSuggestion, setManualWizardOpen, setOpenConfidenceLevel, setOpeningBalanceCorrection, setPendingCategoryChange, setReviewFileModal, setShowHelp, setShowOnverklaard, setWizardNaHelp, showHelp, showOnverklaard, snapshotBeforeAction, uncertainModalData, verwachteMatchSuggestie, volgendePending, wijzigGroep, wizardNaHelp, years }} />
 
-          {parsedFiles.length > 0 && <RouteBalk stappen={routeStappen} onKies={kiesRouteStap} />}
-          {parsedFiles.length > 0 && eigenKandidaten.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-              <span>De app vond <b>{eigenKandidaten.length}</b> {eigenKandidaten.length === 1 ? "rekening die lijkt" : "rekeningen die lijken"} op een eigen rekening die niet is opgegeven.</span>
-              <button type="button" onClick={() => setEigenKandidatenOpen(true)} className="rounded-lg border border-amber-400 bg-white px-3 py-1 font-semibold hover:bg-amber-100">Bekijken</button>
-            </div>
-          )}
-          {parsedFiles.length > 0 && !(showSetupWizard || manualWizardOpen || openVragenWizard) && (
-            <OpenBasisvragenCard vragen={openBasisvragen} nietGestart={basisvragenNietGestart} onBeantwoorden={() => setOpenVragenWizard(true)} onderwerpen={modus.wizard?.teksten?.onderwerpen} />
-          )}
-          {/* V89 — vier rollupkaarten vervangen door één "Eerstvolgende stap"-kaart */}
-          {parsedFiles.length > 0 && (
-          <NextStepCard
-            stappen={alleStappen.map((st) => ({ ...st, soort: routeStapVan(st.key) }))}
-            overgeslagen={overgeslagenStappen}
-            onAlsnogDoen={(k) => setOvergeslagenStappen((prev) => prev.filter((x) => x !== k))}
-            volgende={volgendeStap}
-            onOverslaan={stapOverslaan}
-            controleCount={controlerenBadge}
-            instellingCount={instellingenBadge}
-            hervat={
-              resumeHint && activeYear && resumeHint.openPunten !== 0
-                ? {
-                    tekst: `Je was gebleven bij ${resumeHint.tab === "controleren" ? "Controleren" : "Instellingen"}${resumeHint.jaar ? `, jaar ${resumeHint.jaar}` : ""}${resumeHint.openPunten != null ? ` · toen ${resumeHint.openPunten} open punt${resumeHint.openPunten === 1 ? "" : "en"}` : ""}`,
-                    onClick: () => {
-                      if (resumeHint.jaar && years.includes(resumeHint.jaar)) setActiveYear(resumeHint.jaar);
-                      setActiveTab(resumeHint.tab);
-                      setResumeHint(null);
-                    },
-                  }
-                : null
-            }
-          />
-          )}
-
-          {/* checklistSectionRef zat voorheen op de (inmiddels verwijderde) "Aangifte {jaar}"-balk —
-              nu hier, zodat bestaande kaarten die ernaartoe springen (dashboardCards "yearStatus"/
-              "bvSignalering", RollupCard "Naar resultaten") een zinvolle, nog bestaande sectie
-              raken i.p.v. een dode scroll-target. */}
-          {/* v273 — ook dit paneel toont nu altijd, met DetailsPanel zelf een lege-staat renderend
-              wanneer er nog geen activeYear is. */}
-          <div ref={checklistSectionRef}>
-            {/* huishoudboekje-V1R3 — privédossier: kiezen tussen het jaaroverzicht en de weergave als Huishoudboekje */}
-            {soortDossier === "prive" && magHuishoudboekje && parsedFiles.length > 0 && (
-              <div role="tablist" aria-label="Weergave" className="mb-3 inline-flex rounded-xl bg-slate-100 p-1 text-sm">
-                <button type="button" role="tab" aria-selected={!hbWeergave} onClick={() => setAlsHuishoudboekje(false)} className={`rounded-lg px-3 py-1.5 font-medium ${!hbWeergave ? "bg-white text-teal-800 shadow-sm" : "text-slate-600"}`}>Jaaroverzicht</button>
-                <button type="button" role="tab" aria-selected={hbWeergave} onClick={() => setAlsHuishoudboekje(true)} className={`rounded-lg px-3 py-1.5 font-medium ${hbWeergave ? "bg-white text-teal-800 shadow-sm" : "text-slate-600"}`}>Huishoudboekje</button>
-              </div>
-            )}
-            {activeYear && priveOverzicht && !hbWeergave && (
-              <PriveOverzicht
-                overzicht={priveOverzicht} jaar={activeYear} jaren={years} onSelectYear={setActiveYear}
-                onVasteLasten={() => { openVasteLastenPaneel(); jumpToSection(automatiseringSectionRef); }}
-                onBerekening={() => { setShowAangifteMeerdereJaren(false); setShowAangifteYearPicker(true); }}
-                onVragen={() => setManualWizardOpen(true)}
-                onActie={handleDetailsJump} onSamenvatting={startKlantSamenvatting}
-                voorlopigeAanslag={voorlopigeAanslag}
-                ibGedaan={!!ibStatus[activeYear]?.gedaan} onIbGedaan={(v) => setIbGedaan(activeYear, v)}
-              />
-            )}
-            {/* huishoudboekje-V1R0 — eigen overzicht per maand/week, zonder belasting */}
-            {(huishoudboekje || hbWeergave) && parsedFiles.length > 0 && (
-              <HuishoudboekjeOverzicht
-                transacties={classified} vasteCategorieen={fixedCategories} antwoorden={priveAntwoorden}
-                budgetten={priveAntwoorden?.budgetten || {}}
-                onBudgetten={(b, spaardoel) => { snapshotBeforeAction("Budget aangepast"); setPriveAntwoorden((v) => ({ ...(v || {}), budgetten: b, spaardoel: spaardoel ?? undefined })); }}
-                label={categorieLabel}
-                onVragen={() => setManualWizardOpen(true)}
-                onVasteLasten={() => { openVasteLastenPaneel(); jumpToSection(automatiseringSectionRef); }}
-                onRapport={(k) => startHuishoudRapport("pdf", k)} onPrint={(k) => startHuishoudRapport("print", k)}
-              />
-            )}
-            {activeYear && !priveOverzicht && !huishoudboekje && <DetailsPanel
-              year={activeYear}
-              years={years}
-              onSelectYear={setActiveYear}
-              cardsByKey={dashboardCardsByKey}
-              aannamesCard={instellingenDashboardCards.find((c) => c.key === "aannames")}
-              dashboardAangifteIndicatie={dashboardAangifteIndicatie}
-              rechtsvorm={rechtsvorm}
-              vpbIndicatie={dashboardVpbIndicatie}
-              vpbBreakdown={dashboardVpbBreakdown}
-              omzetBreakdown={dashboardVpbBreakdown}
-              holdingCard={holdingSummaryCard}
-              belastingTotaal={belastingTotaalJaar}
-              winst={yearlySummary?.winstWv ?? yearlySummary?.winst}
-              previousWinst={previousYearlySummary?.winstWv ?? previousYearlySummary?.winst}
-              showTrend={showJaaroverzichtTrend}
-              onShowFullCalculation={() => {
-                setShowAangifteMeerdereJaren(false);
-                setShowAangifteYearPicker(true);
-              }}
-              zakCount={zakGroupForYear.items.length}
-              priCount={priGroupForYear.items.length}
-              onJump={handleDetailsJump}
-              herkenningsregelsCount={categoryRules.length}
-              keuzelijsten={jaarKeuzelijsten(instellingenDashboardCards.find((c) => c.key === "aannames"))}
-            />}
-          </div>
-        </div>
-
-        {showHelp && <HelpPanel {...helpVoorSoort(modus.soort)} onClose={() => { setShowHelp(false); if (wizardNaHelp) { setWizardNaHelp(false); setManualWizardOpen(true); } }} />}
-        {handleidingVraag && <HandleidingVraag modus={handleidingVraag} onJa={handleidingJa} onNee={handleidingNee} />}
-
-        {helpPopupChapter && <HelpPopupModal chapterKey={helpPopupChapter} chapters={helpVoorSoort(modus.soort).chapters} onClose={() => setHelpPopupChapter(null)} />}
-
-        {pendingCategoryChange && (
-          <CategoryChangeScopeModal
-            pending={pendingCategoryChange}
-            onApplyRow={applyPendingToRowOnly}
-            onApplyAllYears={applyPendingToAllYears}
-            onApplyRekening={applyPendingToRekening}
-            onApplyYears={applyPendingToYears}
-            onClose={() => setPendingCategoryChange(null)}
-          />
-        )}
-
-        {pendingCategoryPercentage && (
-          <CategoryPercentageScopeModal
-            pending={pendingCategoryPercentage}
-            onApplyActiveYear={() => {
-              if (pendingCategoryPercentage.apply) { pendingCategoryPercentage.apply([pendingCategoryPercentage.activeYear]); volgendePending(); return; }
-              setCategoryZakelijkPercentage(pendingCategoryPercentage.category, pendingCategoryPercentage.activeYear, pendingCategoryPercentage.percentage);
-              volgendePending();
-            }}
-            onApplyAllYears={() => applyCategoryPercentageToYears(pendingCategoryPercentage.years)}
-            onApplyYears={(selectedYears) => applyCategoryPercentageToYears(selectedYears)}
-            onClose={() => {
-              const c = pendingCategoryPercentage?.category;
-              window.dispatchEvent(new CustomEvent("percentage-concept-terugzetten", { detail: { category: c } }));
-              volgendePending();
-            }}
-          />
-        )}
-
-        {showOnverklaard && (
-          <OnverklaardeOverboekingenModal
-            items={aansluitControleInfo.onverklaard}
-            toegelicht={aansluitControleInfo.toegelicht}
-            buitenPeriode={aansluitControleInfo.buitenPeriode}
-            eenzijdigTekst={aansluitControleInfo.eenzijdigTekst}
-            onToelichten={(lijst, uitleg) => {
-              setBevestigdeControles((prev) => { const next = { ...prev }; for (const x of lijst) next[x.sleutel] = { ...uitleg, t: Date.now() }; return next; });
-              setAuditLog((prev) => [...prev, { t: Date.now(), label: `Niet-gekoppelde overboeking${lijst.length === 1 ? "" : "en"} toegelicht (${lijst.length}x): ${uitleg.redenTekst}${uitleg.notitie ? ` — ${uitleg.notitie}` : ""}` }].slice(-300));
-            }}
-            onHerroepToelichting={(sleutel) => { herroepControle(sleutel); setAuditLog((prev) => [...prev, { t: Date.now(), label: "Toelichting niet-gekoppelde overboeking ingetrokken" }].slice(-300)); }}
-            diff={aansluitControleInfo.diffOpen}
-            jaar={activeYear}
-            onRequestChange={requestCategoryChange}
-            bekendeIbans={[...eigenRekeningenGeladen.map((r) => r.iban), ...(eigenRekeningenExtra || []).map((r) => r?.iban).filter(Boolean)]}
-            onEigenRekeningToevoegen={(iban, accountType) => {
-              snapshotBeforeAction("Eigen rekening toegevoegd (niet-gekoppelde overboekingen)");
-              setEigenRekeningenExtra((prev) => [...(prev || []).filter((r) => normKey(r?.iban || "") !== normKey(iban)), { iban, accountType }]);
-            }}
-            eigenNamen={eigenNamen}
-            bekijken={aansluitControleInfo.tone !== "attention"}
-            bekijkenTekst=""
-            zijdeOntbreekt={aansluitControleInfo.zijdeOntbreekt}
-            onClose={() => setShowOnverklaard(false)}
-          />
-        )}
-
-        {openConfidenceLevel && uncertainModalData && (
-          <UncertainTransactionsModal
-            level={openConfidenceLevel}
-            transactions={uncertainModalData.transactions}
-            bulkCounts={uncertainModalData.bulkCounts}
-            activeYear={activeYear}
-            dossierJaren={years}
-            onRequestChange={requestCategoryChange}
-            onConfirmCorrect={confirmClassificationCorrect}
-            onConfirmAll={confirmAllUncertain}
-            onChangeGroup={wijzigGroep}
-            onJumpToOverig={jumpToOverigFromModal}
-            onJumpToPersonen={jumpToPersonenFromModal}
-            onClose={() => setOpenConfidenceLevel(null)}
-          />
-        )}
-
-        {keywordSuggestion && (
-          <KeywordSuggestionModal
-            suggestion={keywordSuggestion}
-            onAccept={acceptKeywordSuggestion}
-            onDismiss={() => setKeywordSuggestion(null)}
-          />
-        )}
-
-        {verwachteMatchSuggestie && (
-          <VerwachteMatchModal
-            suggestie={verwachteMatchSuggestie}
-            onAccept={acceptVerwachteMatch}
-            onDismiss={dismissVerwachteMatch}
-          />
-        )}
-
-        {/* release22V0 — de grote groene privacybalk is vervallen: dezelfde zin staat nu in de welkomstkaart (WelkomKaart.jsx) en linksonder in de zijbalk. */}
-
-        {error && (
-          <section className="rounded-xl border-2 border-rose-300 bg-rose-50 px-4 py-3 flex items-start gap-3" style={sectionTabStyle("overzicht")}>
-            <AlertCircle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
-            <p className="text-sm text-rose-900 whitespace-pre-line">{error}</p>
-          </section>
-        )}
-
-        {reviewFileModal && (
-          <RawFileReviewModal
-            fileName={reviewFileModal}
-            rawTx={allTransactions.filter((t) => t.source === reviewFileModal)}
-            fingerprintByTxId={fingerprintByTxId}
-            excludedManualFingerprints={excludedManualFingerprints}
-            setExcludedManualFingerprints={setExcludedManualFingerprints}
-            openingBalanceCorrection={openingBalanceCorrections[reviewFileModal]}
-            onSetOpeningBalanceCorrection={setOpeningBalanceCorrection}
-            onClose={() => setReviewFileModal(null)}
-          />
-        )}
-
-        {/* v278 — zonder geladen bestanden staan zowel DashboardOverview (cards.length===0) als
-            ImportControlPanel (diagnostics.length===0) hieronder op "return null", en alles verderop
-            op dit tabblad staat achter "transactions.length > 0". Sinds tabsVisible altijd true is
-            (v271) is dit tabblad dus gewoon aan te klikken met een leeg dossier — zonder deze
-            placeholder was dat een compleet wit scherm i.p.v. een duidelijke lege staat. */}
-        {transactions.length === 0 && (
-          <div style={sectionTabStyle("controleren")}>
-            {/* release21V4 — i.p.v. alleen een lege-staat-tekst: wat via de wizard al vastligt */}
-            <VastgelegdeBasisgegevens
-                modus="controleren"
-                eigenNamen={eigenNamen} rechtsvorm={rechtsvorm} heeftHolding={heeftHolding} korRegeling={korRegeling} btwVerlegd={btwVerlegd}
-                autoWizardStatus={autoWizardStatus} verwachteLease={verwachteLease} verwachteLeaseOverig={verwachteLeaseOverig} verwachteLening={verwachteLening} verwachteAOV={verwachteAOV} heeftVoorraad={heeftVoorraad}
-                eigenRekeningenExtra={eigenRekeningenExtra} zakelijkeSpaarRekening={zakelijkeSpaarRekening} opdrachtgeversGevraagd={opdrachtgeversGevraagd}
-                onBewerken={() => setManualWizardOpen(true)} onBankbestand={startBankbestandToevoegen}
-                onderdelen={modus.onderdelen}
-            />
-          </div>
-        )}
-
-        {/* Op verzoek: dezelfde volledige kop als Overzicht (status-kaart met ringmeter +
-            dossiercontrole-regels + jaar-dropdown) i.p.v. alleen de losse titel+dropdown-regel
-            hierboven — zelfde databron (yearlyProgress/dashboardCards "yearStatus"), alleen ook
-            hier getoond i.p.v. alleen op Overzicht. Verving eerder de losse zwevende
-            StickyYearNav-balk, die hier los over de inhoud heen hing. */}
-        <div style={sectionTabStyle("controleren")}>
-          <DashboardHeader
-            title="Controleren"
-            subtitle={activeYear ? `Boekjaar ${activeYear}${yearPeriod[activeYear] ? ` · ${yearPeriod[activeYear].label}` : ""}` : "Voeg een bankbestand toe (links) om te beginnen"}
-            dossierInfo={years.length > 0 ? `${years.length} jaar in dossier · ${parsedFiles.length} bankbestand${parsedFiles.length === 1 ? "" : "en"}${rekeningTypeTekst}` : null}
-            pct={activeYear && yearlyProgress[activeYear] ? dossierPct : null}
-            yearRing={yearRing} boekingenInfo={boekingenInfo}
-            openPoints={activeYear ? dossierOpenPoints : null}
-            openBreakdown={dossierOpenBreakdown}
-            statusLines={dashboardCards.find((c) => c.key === "yearStatus")?.lines}
-            werkelijkAangifteDone={activeYear ? yearlyProgress[activeYear]?.werkelijkAangifteDone : null}
-            werkelijkAangifteTotal={activeYear ? yearlyProgress[activeYear]?.werkelijkAangifteTotal : null}
-            werkelijkAangifteItems={activeYear ? yearlyProgress[activeYear]?.werkelijkAangifteItems : null}
-            onOpenAangifteItem={(doel) => (doel === "btw" ? setShowQuarterlyBtwModal(true) : doel === "ib" ? null : setShowMultiYearModal(true))}
-            aangifteSoorten={modus.berekening === "prive" ? "IB" : undefined}
-            zonderAangifte={huishoudboekje}
-            soortLabel={parsedFiles.length > 0 ? `${modus.naam} dossier` : null}
-            verkoopLabel={verkoopLabel} onVerkoop={() => { if (verkoopJaren.length) setActiveYear(verkoopJaren[0]); setTimeout(() => jumpToSection(aannamesSectionRef), 50); }}
-            yearControl={
-              years.length > 1 && (
-                <YearDropdown yearPeriod={yearPeriod} years={years} activeYear={activeYear} onSelectYear={setActiveYear} yearlyProgress={yearlyProgress} zakelijkYears={zakelijkYearsCount} priveYears={priveYearsCount} showBreakdown={priveRekeningGeladen} yearCoverage={yearCoverage} />
-              )
-            }
-          />
-        </div>
-
-        {/* Fase 2 (bouwvoorstel) — Controleren in kaartstijl: dezelfde onderliggende kaarten als
-            v240, nu gegroepeerd in precies de 5 categorieën uit het bouwvoorstel en getekend met
-            SectionCard (dezelfde stijl als Overzicht) i.p.v. de oudere DashboardOverview-tegel. */}
-        <div style={sectionTabStyle("controleren")}>
-          {classified.length > 0 && <KleineBedragen plek="controleren" {...kleinBedragProps} />}
-          <SectionCardGrid cards={controlerenCardGroups} onOpenHelp={setHelpPopupChapter} swipe={{ years, year: activeYear, onSelectYear: setActiveYear }} />
-        </div>
+        <TabControleren {...{ aannamesSectionRef, activeYear, autoWizardStatus, boekingenInfo, btwVerlegd, classified, controlerenCardGroups, dashboardCards, dossierOpenBreakdown, dossierOpenPoints, dossierPct, eigenNamen, eigenRekeningenExtra, heeftHolding, heeftVoorraad, huishoudboekje, jumpToSection, kleinBedragProps, korRegeling, modus, opdrachtgeversGevraagd, parsedFiles, priveRekeningGeladen, priveYearsCount, rechtsvorm, rekeningTypeTekst, sectionTabStyle, setActiveYear, setHelpPopupChapter, setManualWizardOpen, setShowMultiYearModal, setShowQuarterlyBtwModal, startBankbestandToevoegen, transactions, verkoopJaren, verkoopLabel, verwachteAOV, verwachteLease, verwachteLeaseOverig, verwachteLening, yearCoverage, yearPeriod, yearRing, yearlyProgress, years, zakelijkYearsCount, zakelijkeSpaarRekening }} />
 
         {/* v230 — Importcontrole stond eerst op Overzicht, hoort inhoudelijk beter bij de andere
             controlestappen op het Controleren-tabblad.
             Op verzoek (v281) staat dit alleen nog binnen de uitgeklapte kaart "Import & kwaliteit"
             (zie controlerenCardGroups hierboven) — niet meer standaard zichtbaar op de pagina. */}
 
-        {showRekeninghouderModal && (
-          <RekeninghouderModal
-            eigenNamen={eigenNamen}
-            onSave={(v) => { snapshotBeforeAction("Rekeninghouder aangepast"); setEigenNamen(v); }}
-            onClose={() => setShowRekeninghouderModal(false)}
-          />
-        )}
+        <WizardVensters {...{ accountTypeByFile, activaSummary, addBusinessExpenseKeywords, addBusinessKeywords, autoOpenLeaseWizard, autoWizardStatus, bankFileInputRef, bankkoppelingAan, basisvragenNietGestart, bestandInfo, bevestigdeControles, btwVerlegd, classified, dossierProfiel, eenvoudigActief, eenvoudigUitlegOpen, eigenNamen, eigenRekeningenExtra, eigenRekeningenGeladen, error, fileContinuity, heeftHolding, heeftVoorraad, importBezig, importHerladen, jaarvragenGesteld, korPeriode, korRegeling, kwartaalStatus, leaseControle, magUitgebreid, manualWizardOpen, modus, opdrachtgeversGevraagd, openBasisvragen, openVragenWizard, overigInkomenBox1, ownAccountByFile, parsedFiles, particulier, pasLeaseControleToe, pendingAccountFiles, pendingAccountTypeRef, pendingLeaseInvullenRef, priveAntwoorden, rechtsvorm, seedAutoStatusForAllYears, seedStartersaftrekStatus, seedWerkruimteStatus, seedZelfstandigenaftrekMap, seedZelfstandigenaftrekStatusForAllYears, setAccountType, setAutoWizardStatus, setBevestigdeControles, setBtwVerlegdWithUndo, setEigenNamen, setEigenRekeningVoorBestanden, setEigenRekeningenExtra, setHeeftHoldingWithUndo, setHeeftVoorraad, setIncomeBtwRateChoice, setKorRegelingWithUndo, setKwartaalStatusField, setManualWizardOpen, setOpenVragenWizard, setOverigInkomenBox1Met, setPriveAntwoorden, setRechtsvormWithUndo, setShowRekeninghouderModal, setShowSetupWizard, setVerwachteAOV, setVerwachteLease, setVerwachteLeaseOverig, setVerwachteLening, setZakelijkeSpaarRekening, showRekeninghouderModal, showSetupWizard, snapshotBeforeAction, startKoppelen, startOpslaan, startersaftrekStatus, verwachteAOV, verwachteLease, verwachteLeaseOverig, verwachteLening, voegActivaToe, weergave, werkruimteStatus, wizardQuarters, wizardSuggesties, years, zakelijkeSpaarRekening, zelfstandigenaftrekStatus, zetKorPeriodeWithUndo }} />
 
-        {/* nieuw-V7R0 — in Eenvoudig eerst de uitleg lezen en sluiten; de wizard wacht zolang en komt daarna vanzelf. */}
-        {(showSetupWizard || manualWizardOpen || openVragenWizard) && !(eenvoudigActief && eenvoudigUitlegOpen) && modus.wizard && (
-          <PriveWizardModal
-            wizard={modus.wizard}
-            antwoorden={priveAntwoorden}
-            setAntwoorden={(v) => { snapshotBeforeAction("Basisvraag beantwoord"); setPriveAntwoorden(v); }}
-            eigenNamen={eigenNamen}
-            setEigenNamen={(v) => { snapshotBeforeAction("Eigen naam ingevuld"); setEigenNamen(v); }}
-            years={years}
-            loadedFileNames={parsedFiles.map((f) => f.fileName)}
-            eenvoudig={!magUitgebreid || weergave === "eenvoudig"}
-            volledig={manualWizardOpen}
-            alleenVragen={openVragenWizard && !manualWizardOpen && !showSetupWizard && !basisvragenNietGestart ? openBasisvragen.map((v) => v.key) : null}
-            loadFilesFirst={parsedFiles.length === 0}
-            onPickFiles={() => { pendingAccountTypeRef.current = modus.rekeningen.standaard; bankFileInputRef.current?.click(); }}
-            onKoppelen={bankkoppelingAan ? startKoppelen : null}
-            importBezig={importBezig}
-            importFout={error}
-            onSaveProject={startOpslaan}
-            onClose={() => { setShowSetupWizard(false); setManualWizardOpen(false); setOpenVragenWizard(false); }}
-            extraRekeningen={particulier ? (
-              <EigenRekeningenPanel vasteSoort="Prive" uitleg={false} loadedAccounts={eigenRekeningenGeladen} eigenRekeningenExtra={eigenRekeningenExtra}
-                onChange={(v) => { snapshotBeforeAction("Eigen rekeningen aangepast"); setEigenRekeningenExtra(v); }} classified={classified} />
-            ) : null}
-            eigenRekeningenExtra={eigenRekeningenExtra} setEigenRekeningenExtra={(v) => { snapshotBeforeAction("Eigen rekeningen aangepast"); setEigenRekeningenExtra(v); }}
-          />
-        )}
-        {(showSetupWizard || manualWizardOpen || openVragenWizard) && !(eenvoudigActief && eenvoudigUitlegOpen) && !modus.wizard && (
-          <SetupWizardModal
-            eenvoudig={!magUitgebreid || weergave === "eenvoudig"}
-            forceRechtsvormStep={manualWizardOpen}
-            loadFilesFirst={parsedFiles.length === 0}
-            loadedFileNames={parsedFiles.map((f) => f.fileName)}
-            importBezig={importBezig}
-            importFout={error}
-            importHerladen={importHerladen}
-            onPickFiles={() => { pendingAccountTypeRef.current = modus.rekeningen.standaard; bankFileInputRef.current?.click(); }}
-            onKoppelen={bankkoppelingAan ? startKoppelen : null}
-            alreadyEstablished={Object.keys(accountTypeByFile).length > 0 && jaarvragenGesteld && !openVragenWizard}
-            pendingFileNames={pendingAccountFiles}
-            onAccountTypeChoose={setAccountType}
-            korRegeling={korRegeling}
-            setKorRegeling={setKorRegelingWithUndo}
-            korPeriode={korPeriode}
-            setKorPeriode={zetKorPeriodeWithUndo}
-            rechtsvorm={rechtsvorm}
-            setRechtsvorm={setRechtsvormWithUndo}
-            heeftHolding={heeftHolding}
-            setHeeftHolding={setHeeftHoldingWithUndo}
-            btwVerlegd={btwVerlegd}
-            setBtwVerlegd={setBtwVerlegdWithUndo}
-            onSetIncomeBtwRateChoice={setIncomeBtwRateChoice}
-            quartersToAsk={wizardQuarters}
-            kwartaalStatus={kwartaalStatus}
-            setKwartaalStatusField={setKwartaalStatusField}
-            fileContinuity={fileContinuity}
-            ownAccountByFile={ownAccountByFile}
-            bestandInfo={bestandInfo}
-            accountTypeByFile={accountTypeByFile}
-            onRekeningWijzig={setEigenRekeningVoorBestanden}
-            alleenVragen={openVragenWizard && !manualWizardOpen && !showSetupWizard && !basisvragenNietGestart ? openBasisvragen.map((v) => v.key) : null}
-            onSaveProject={startOpslaan}
-            verwachteLease={verwachteLease}
-            setVerwachteLease={(v) => { snapshotBeforeAction("Leaseauto-vraag beantwoord"); setVerwachteLease(v); }}
-            verwachteLeaseOverig={verwachteLeaseOverig}
-            setVerwachteLeaseOverig={(v) => { snapshotBeforeAction("Leaseobject-vraag beantwoord"); setVerwachteLeaseOverig(v); }}
-            verwachteLening={verwachteLening}
-            setVerwachteLening={(v) => { snapshotBeforeAction("Leningvraag beantwoord"); setVerwachteLening(v); }}
-            verwachteAOV={verwachteAOV}
-            setVerwachteAOV={(v) => { snapshotBeforeAction("AOV-vraag beantwoord"); setVerwachteAOV(v); }}
-            autoWizardStatus={autoWizardStatus}
-            setAutoWizardStatus={(v) => { snapshotBeforeAction("Auto-vraag beantwoord"); setAutoWizardStatus(v); }}
-            years={years}
-            onSeedAutoStatus={seedAutoStatusForAllYears}
-            zelfstandigenaftrekStatus={zelfstandigenaftrekStatus}
-            onSeedZelfstandigenaftrekStatus={seedZelfstandigenaftrekStatusForAllYears}
-            onSeedZelfstandigenaftrekMap={seedZelfstandigenaftrekMap}
-            suggesties={wizardSuggesties}
-            startersaftrekStatus={startersaftrekStatus}
-            onSeedStartersaftrekStatus={seedStartersaftrekStatus}
-            werkruimteStatus={werkruimteStatus}
-            onSeedWerkruimteStatus={seedWerkruimteStatus}
-            overigInkomenBox1={overigInkomenBox1}
-            onSetOverigInkomenBox1={setOverigInkomenBox1Met}
-            activaGevraagd={!!bevestigdeControles.activaWizard}
-            activaAantalBank={activaSummary.filter((a) => !a.handmatig).length}
-            onActivaBeantwoord={(namen) => { setBevestigdeControles((p) => ({ ...p, activaWizard: true })); voegActivaToe(namen); }}
-            heeftVoorraad={heeftVoorraad}
-            setHeeftVoorraad={(v) => { snapshotBeforeAction("Voorraadvraag beantwoord"); setHeeftVoorraad(v); }}
-            eigenNamen={eigenNamen}
-            setEigenNamen={(v) => { snapshotBeforeAction("Eigen naam ingevuld"); setEigenNamen(v); }}
-            eigenRekeningenExtra={eigenRekeningenExtra}
-            setEigenRekeningenExtra={(v) => { snapshotBeforeAction("Andere eigen rekening ingevuld"); setEigenRekeningenExtra(v); }}
-            zakelijkeSpaarRekening={zakelijkeSpaarRekening}
-            setZakelijkeSpaarRekening={(v) => { snapshotBeforeAction("Zakelijke spaarrekening ingevuld"); setZakelijkeSpaarRekening(v); }}
-            opdrachtgeversGevraagd={opdrachtgeversGevraagd}
-            dossierProfiel={dossierProfiel}
-            leaseControle={leaseControle ? { ...leaseControle, onToepassen: pasLeaseControleToe } : null}
-            onAddBusinessKeywords={addBusinessKeywords}
-            onAddBusinessExpenseKeywords={addBusinessExpenseKeywords}
-            onClose={() => {
-              setShowSetupWizard(false); setManualWizardOpen(false); setOpenVragenWizard(false);
-              // release21V6 — "na de wizard meteen de contractgegevens invullen" (lease-controle)
-              if (pendingLeaseInvullenRef.current) { pendingLeaseInvullenRef.current = false; setTimeout(() => autoOpenLeaseWizard(), 400); }
-            }}
-          />
-        )}
 
-        {/* v266 — de donkere "Aangifte {jaar}"-statusbalk (AangifteStatusBar) is hier weggehaald:
-            overbodig geworden naast de DashboardHeader-statuskaart (Dossiercontrole/Indicatieve
-            aangifte/Werkelijke aangifte) en de "Resultaten"-rollupkaart, die dezelfde informatie en
-            de "Indicatieve aangifteberekening"-actie al tonen. checklistData/workflowSteps/
-            ibStatus/zvwStatus blijven verder gewoon bestaan voor ander gebruik elders. */}
-
-        {/* v276 — "Werk te doen"-paneel (TodoPanel) hier weggehaald: overbodig geworden naast de
-            "Nog te controleren"/"Nog in te stellen"-rollupkaarten hierboven, die dezelfde
-            openstaande signalen (dubbele transacties, overboekingen aan personen, "Overig",
-            leningen/lease zonder gegevens, etc.) al tonen in het nieuwe dashboard. De todoItems-
-            berekening hieronder is (nog) niet verwijderd — ongebruikt, maar onschadelijk — voor het
-            geval dezelfde signalenlijst later toch weer ergens getoond moet worden. */}
 
         {/* v270 — Meerjarenoverzicht en BTW-aangifte per kwartaal stonden hier hardcoded uitgeklapt
             (sinds v245, toen ze vanuit het vervallen tabblad "Resultaten" hiernaartoe verhuisden).
@@ -3274,73 +2570,7 @@ export default function App() {
           />
         )}
 
-        {/* v278 — zelfde lege-staat placeholder als op Controleren: zonder geladen bestanden staat
-            DashboardOverview hieronder op "return null" en alles verderop achter
-            "parsedFiles.length > 0", wat anders een wit scherm gaf zodra dit tabblad (sinds
-            tabsVisible altijd true is, v271) met een leeg dossier werd geopend. */}
-        {parsedFiles.length === 0 && (
-          <div style={sectionTabStyle("instellingen")}>
-            {/* release21V4 — i.p.v. alleen een lege-staat-tekst: wat via de wizard al vastligt */}
-            <VastgelegdeBasisgegevens
-                modus="instellingen"
-                eigenNamen={eigenNamen} rechtsvorm={rechtsvorm} heeftHolding={heeftHolding} korRegeling={korRegeling} btwVerlegd={btwVerlegd}
-                autoWizardStatus={autoWizardStatus} verwachteLease={verwachteLease} verwachteLeaseOverig={verwachteLeaseOverig} verwachteLening={verwachteLening} verwachteAOV={verwachteAOV} heeftVoorraad={heeftVoorraad}
-                eigenRekeningenExtra={eigenRekeningenExtra} zakelijkeSpaarRekening={zakelijkeSpaarRekening} opdrachtgeversGevraagd={opdrachtgeversGevraagd}
-                onBewerken={() => setManualWizardOpen(true)} onBankbestand={startBankbestandToevoegen}
-                onderdelen={modus.onderdelen}
-            />
-          </div>
-        )}
-
-        {/* Op verzoek: dezelfde volledige kop als Overzicht (status-kaart met ringmeter +
-            dossiercontrole-regels + jaar-dropdown) i.p.v. alleen de losse titel+dropdown-regel
-            hierboven — zelfde databron (yearlyProgress/dashboardCards "yearStatus"), alleen ook
-            hier getoond i.p.v. alleen op Overzicht. */}
-        {/* release31V1 — openstaande basisvragen tellen mee in de Instellingen-badge; dan moeten ze hier ook te zien zijn */}
-        {parsedFiles.length > 0 && !eenvoudigActief && activeTab === "instellingen" && !(showSetupWizard || manualWizardOpen || openVragenWizard) && openBasisvragen.length > 0 && (
-          <OpenBasisvragenCard vragen={openBasisvragen} nietGestart={basisvragenNietGestart} onBeantwoorden={() => setOpenVragenWizard(true)} onderwerpen={modus.wizard?.teksten?.onderwerpen} />
-        )}
-        <div style={sectionTabStyle("instellingen")}>
-          <DashboardHeader
-            title="Instellingen"
-            subtitle={activeYear ? `Boekjaar ${activeYear}${yearPeriod[activeYear] ? ` · ${yearPeriod[activeYear].label}` : ""}` : "Voeg een bankbestand toe (links) om te beginnen"}
-            dossierInfo={years.length > 0 ? `${years.length} jaar in dossier · ${parsedFiles.length} bankbestand${parsedFiles.length === 1 ? "" : "en"}${rekeningTypeTekst}` : null}
-            pct={activeYear && yearlyProgress[activeYear] ? dossierPct : null}
-            yearRing={yearRing} boekingenInfo={boekingenInfo}
-            openPoints={activeYear ? dossierOpenPoints : null}
-            openBreakdown={dossierOpenBreakdown}
-            statusLines={dashboardCards.find((c) => c.key === "yearStatus")?.lines}
-            werkelijkAangifteDone={activeYear ? yearlyProgress[activeYear]?.werkelijkAangifteDone : null}
-            werkelijkAangifteTotal={activeYear ? yearlyProgress[activeYear]?.werkelijkAangifteTotal : null}
-            werkelijkAangifteItems={activeYear ? yearlyProgress[activeYear]?.werkelijkAangifteItems : null}
-            onOpenAangifteItem={(doel) => (doel === "btw" ? setShowQuarterlyBtwModal(true) : doel === "ib" ? null : setShowMultiYearModal(true))}
-            aangifteSoorten={modus.berekening === "prive" ? "IB" : undefined}
-            zonderAangifte={huishoudboekje}
-            soortLabel={parsedFiles.length > 0 ? `${modus.naam} dossier` : null}
-            verkoopLabel={verkoopLabel} onVerkoop={() => { if (verkoopJaren.length) setActiveYear(verkoopJaren[0]); setTimeout(() => jumpToSection(aannamesSectionRef), 50); }}
-            yearControl={
-              years.length > 1 && (
-                <YearDropdown yearPeriod={yearPeriod} years={years} activeYear={activeYear} onSelectYear={setActiveYear} yearlyProgress={yearlyProgress} zakelijkYears={zakelijkYearsCount} priveYears={priveYearsCount} showBreakdown={priveRekeningGeladen} yearCoverage={yearCoverage} />
-              )
-            }
-          />
-          {/* nieuw-V1R5 — kleine boekingen staan hier zodra ze bij Controleren zijn afgesloten */}
-          {classified.length > 0 && <KleineBedragen plek="instellingen" {...kleinBedragProps} />}
-        </div>
-
-        {/* Fase 2 (bouwvoorstel) — Instellingen in kaartstijl: dezelfde onderliggende kaarten als
-            v246, nu gegroepeerd in precies de 5 categorieën uit het bouwvoorstel en getekend met
-            SectionCard (dezelfde stijl als Overzicht) i.p.v. de oudere DashboardOverview-tegel. */}
-        {/* beide-V2R4 — privé: extra rekeningen toevoegen (bankbestand of alleen het rekeningnummer), ook in Uitgebreid. */}
-        {particulier && parsedFiles.length > 0 && (
-          <div style={sectionTabStyle("instellingen")} className="space-y-2">
-            <button type="button" onClick={startBankbestandToevoegen} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Extra bankbestand toevoegen</button>
-            {priveEigenRekeningen}
-          </div>
-        )}
-        <div style={sectionTabStyle("instellingen")}>
-          <SectionCardGrid cards={instellingenCardGroups} onOpenHelp={setHelpPopupChapter} swipe={{ years, year: activeYear, onSelectYear: setActiveYear }} />
-        </div>
+        <TabInstellingen {...{ aannamesSectionRef, activeTab, activeYear, autoWizardStatus, basisvragenNietGestart, boekingenInfo, btwVerlegd, classified, dashboardCards, dossierOpenBreakdown, dossierOpenPoints, dossierPct, eenvoudigActief, eigenNamen, eigenRekeningenExtra, heeftHolding, heeftVoorraad, huishoudboekje, instellingenCardGroups, jumpToSection, kleinBedragProps, korRegeling, manualWizardOpen, modus, opdrachtgeversGevraagd, openBasisvragen, openVragenWizard, parsedFiles, particulier, priveEigenRekeningen, priveRekeningGeladen, priveYearsCount, rechtsvorm, rekeningTypeTekst, sectionTabStyle, setActiveYear, setHelpPopupChapter, setManualWizardOpen, setOpenVragenWizard, setShowMultiYearModal, setShowQuarterlyBtwModal, showSetupWizard, startBankbestandToevoegen, verkoopJaren, verkoopLabel, verwachteAOV, verwachteLease, verwachteLeaseOverig, verwachteLening, yearCoverage, yearPeriod, yearRing, yearlyProgress, years, zakelijkYearsCount, zakelijkeSpaarRekening }} />
 
         {/* Op verzoek (v281) staat dit alleen nog binnen de uitgeklapte kaart "Tegenpartijen" (zie
             instellingenCardGroups hierboven) — niet meer standaard zichtbaar op de pagina. */}
@@ -3467,101 +2697,7 @@ export default function App() {
         )}
       </div>
 
-      {loanDetailsModalKey && loanSummary.find((l) => l.key === loanDetailsModalKey) && (
-        <LoanDetailsModal
-          loan={loanSummary.find((l) => l.key === loanDetailsModalKey)}
-          details={loanDetails[loanDetailsModalKey]}
-          onSave={setLoanDetailField}
-          onClose={() => setLoanDetailsModalKey(null)}
-        />
-      )}
-
-      {renderLeaseWizard({ leaseSummary, leaseDetails, confirmedLeaseTypeKeys, confirmLeaseType, setLeaseDetailField, setLeaseDetailsModalKey, removeManualLease })}
-
-      {leaseDetailsModalKey && leaseSummary.find((l) => l.key === leaseDetailsModalKey) && (
-        <FinancialLeaseDetailsModal
-          lease={leaseSummary.find((l) => l.key === leaseDetailsModalKey)}
-          details={leaseDetails[leaseDetailsModalKey]}
-          onSave={setLeaseDetailField}
-          onClose={() => setLeaseDetailsModalKey(null)}
-          onOpenWizard={openLeaseWizard}
-        />
-      )}
-
-      {showAutoActivaModal && (autoWizardStatus?.soort === "koop" || autoWizardStatus?.soort === "operational") && (
-        <AutoOpDeZaakDetailsModal
-          soort={autoWizardStatus.soort}
-          details={autoActivaDetails}
-          years={years}
-          onSave={setAutoActivaDetailsField}
-          onClose={() => setShowAutoActivaModal(false)}
-        />
-      )}
-
-      {activaDetailsModalKey && activaSummary.find((a) => a.key === activaDetailsModalKey) && (
-        <ActivaDetailsModal
-          activum={activaSummary.find((a) => a.key === activaDetailsModalKey)}
-          details={activaDetails[activaDetailsModalKey]}
-          btwTarief={(() => { const a = activaSummary.find((x) => x.key === activaDetailsModalKey); return heeftKorPeriode() && a?.tx && !a.handmatig && korOpDatum(a.tx) ? 0 : effectiveCategoryBtwRates["Zakelijk - apparatuur/machines"] || 0; })()}
-          kor={!!korRegeling && (!heeftKorPeriode() || (() => { const a = activaSummary.find((x) => x.key === activaDetailsModalKey); const d = String(activaDetails[activaDetailsModalKey]?.aanschafdatum || "").slice(0, 10); return a?.handmatig ? (d ? korOpDag(d) : false) : !!(a?.tx && korOpDatum(a.tx)); })())}
-          onSave={setActivaDetailField}
-          onClose={() => { const k = activaDetailsModalKey; setActivaDetailsModalKey(null); setActivaDetails((prev) => { if (!prev[k]?.nieuw) return prev; const next = { ...prev }; delete next[k]; return next; }); }}
-        />
-      )}
-
-      <ConfirmDialog dialog={dialog} onClose={() => setDialog(null)} />
-      {/* huishoudboekje-V1R3/V1R4 — vóór de dossiervensters, zodat het opslaanvenster er bovenop komt */}
-      {/* beide-V13R7 — vóór de dossiervensters, zodat het opslaanvenster er bovenop komt */}
-      {priveMakenOpen && (
-        <PriveMakenModal
-          mag={rechtVoorSoort(rechtenPerSoort, "prive", "eenvoudig", true)} magUitgebreid={rechtVoorSoort(rechtenPerSoort, "prive", "uitgebreid", magUitgebreidAccount)}
-          huidigBestand={loadedProjectFileName}
-          bestanden={parsedFiles.map((f) => ({ naam: f.fileName, zakelijk: accountTypeByFile[f.fileName] === "Zakelijk" }))}
-          opgeslagen={changesSinceExport === 0 && !!lastExportAt} metWachtwoord={!!dossierWachtwoord}
-          onOpslaan={startOpslaan} onClose={() => setPriveMakenOpen(false)}
-          onMaak={() => maakPrivedossier({ weergave: rechtVoorSoort(rechtenPerSoort, "prive", "uitgebreid", magUitgebreidAccount) ? "uitgebreid" : "eenvoudig" })}
-        />
-      )}
-      {hbMakenOpen && (
-        <HuishoudboekjeMakenModal
-          soortDossier={soortDossier} mag={magHuishoudboekje} huidigBestand={loadedProjectFileName}
-          bestanden={parsedFiles.map((f) => ({ naam: f.fileName, zakelijk: accountTypeByFile[f.fileName] === "Zakelijk" }))}
-          opgeslagen={changesSinceExport === 0 && !!lastExportAt} metWachtwoord={!!dossierWachtwoord}
-          onOpslaan={startOpslaan} onMaak={maakHuishoudboekje} onClose={() => setHbMakenOpen(false)}
-        />
-      )}
-      {zakelijkMakenOpen && (
-        <ZakelijkMakenModal
-          mag={rechtVoorSoort(rechtenPerSoort, "zakelijk", "eenvoudig", true)} magUitgebreid={rechtVoorSoort(rechtenPerSoort, "zakelijk", "uitgebreid", magUitgebreidAccount)}
-          huidigBestand={loadedProjectFileName}
-          bestanden={parsedFiles.map((f) => ({ naam: f.fileName }))}
-          opgeslagen={changesSinceExport === 0 && !!lastExportAt} metWachtwoord={!!dossierWachtwoord}
-          onOpslaan={startOpslaan} onClose={() => setZakelijkMakenOpen(false)}
-          onMaak={() => maakZakelijkdossier({ weergave: rechtVoorSoort(rechtenPerSoort, "zakelijk", "uitgebreid", magUitgebreidAccount) ? "uitgebreid" : "eenvoudig" })}
-        />
-      )}
-      {dossierVensters}
-
-      {showZoek && <ZoekAllesModal transacties={classified} jaren={years} onClose={() => setShowZoek(false)} onGaNaarJaar={(j) => { setActiveYear(j); setShowZoek(false); }} />}
-      {showBegrippen && <BegrippenModal onClose={() => setShowBegrippen(false)} />}
-      {showLog && (
-        <WijzigingslogModal
-          log={auditLog}
-          kanLaatsteTerugdraaien={!!lastActionSnapshot}
-          laatsteLabel={lastActionSnapshot?.label}
-          onTerugdraaien={() => { undoLastAction(); setShowLog(false); }}
-          onClose={() => setShowLog(false)}
-        />
-      )}
-      <UndoToast
-        snapshot={(() => {
-          const wizardOpenNu = showSetupWizard || manualWizardOpen || openVragenWizard;
-          if (wizardOpenNu && lastActionSnapshot) stilleSnapshot.current = lastActionSnapshot;
-          return lastActionSnapshot && !isBigUndoLabel(lastActionSnapshot.label) && !wizardOpenNu && lastActionSnapshot !== stilleSnapshot.current ? lastActionSnapshot : null;
-        })()}
-        onUndo={undoLastAction}
-        onDismiss={() => setLastActionSnapshot(null)}
-      />
+      <VenstersOnder {...{ accountTypeByFile, activaDetails, activaDetailsModalKey, activaSummary, auditLog, autoActivaDetails, autoWizardStatus, changesSinceExport, classified, confirmLeaseType, confirmedLeaseTypeKeys, dialog, dossierVensters, dossierWachtwoord, effectiveCategoryBtwRates, hbMakenOpen, isBigUndoLabel, korRegeling, lastActionSnapshot, lastExportAt, leaseDetails, leaseDetailsModalKey, leaseSummary, loadedProjectFileName, loanDetails, loanDetailsModalKey, loanSummary, maakHuishoudboekje, maakPrivedossier, maakZakelijkdossier, magHuishoudboekje, magUitgebreidAccount, manualWizardOpen, openLeaseWizard, openVragenWizard, parsedFiles, priveMakenOpen, rechtenPerSoort, removeManualLease, renderLeaseWizard, setActivaDetailField, setActivaDetails, setActivaDetailsModalKey, setActiveYear, setAutoActivaDetailsField, setDialog, setHbMakenOpen, setLastActionSnapshot, setLeaseDetailField, setLeaseDetailsModalKey, setLoanDetailField, setLoanDetailsModalKey, setPriveMakenOpen, setShowAutoActivaModal, setShowBegrippen, setShowLog, setShowZoek, setZakelijkMakenOpen, showAutoActivaModal, showBegrippen, showLog, showSetupWizard, showZoek, soortDossier, startOpslaan, stilleSnapshot, undoLastAction, years, zakelijkMakenOpen }} />
       </div>
     </div>
   );

@@ -14,7 +14,6 @@ import { computeYearlySummary } from "../tax/yearlySummary.js";
 import { estimateVpb, estimateBox2, checkGebruikelijkLoon } from "../tax/vpb.js";
 import { computeRekeningCourantVerloop, computeEigenVermogenVerloop } from "../tax/bv.js";
 import { computeIbBoxMapping } from "../tax/boxMapping.js";
-import { computeChecklistLikeDataForYear } from "../tax/checklist.js";
 import { classifyContinuityGap } from "../importers/transactions.js";
 import { computeActivaSummary, computeActivaAfschrijvingForYear, computeInvesteringenForYear } from "../tax/activa.js";
 import { computeMogelijkeKia } from "../tax/incomeTax.js";
@@ -250,8 +249,6 @@ function buildYearSectionBv(
 
   const zakItemsChecklist = classified.filter((tx) => (tx.viewType || tx.type) === "Zakelijk" && tx.year === year);
   const priItemsChecklist = classified.filter((tx) => (tx.viewType || tx.type) === "Prive" && tx.year === year);
-  const priveRekeningGeladen = Object.values(accountTypeByFile || {}).includes("Prive");
-  const yc = computeChecklistLikeDataForYear(zakItemsChecklist, priItemsChecklist, kwartalen, kwartaalStatus || {}, priveRekeningGeladen);
   // nieuw-V4R8 — wat in de app al is afgehandeld ("Klopt zo" in Overig/personen, kleine bedragen; tx.afgehandeld, gezet in
   // useRapporten) is geen open punt meer, net als in Controleren (melding Boska 13-11: app "geen open punten", rapport wel).
   const overigOpen = [...zakItemsChecklist, ...priItemsChecklist].filter((tx) => !tx.isMirror && tx.category === "Overig" && !tx.afgehandeld).length;

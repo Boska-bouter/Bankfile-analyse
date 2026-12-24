@@ -16,7 +16,7 @@
 
 import { counterpartyKey, ibanKey, ibansMatch, textHasKeyword, looksLikePerson, betaaldienstVariant } from "../utils/normalization.js";
 import { GEEN_PARTIJ, looksLikeForeignCardPayment, passendeRegels, FACTUUR_BETALING, bedrijfsnaamVan, verhuurderVan, horecaPinVan, besteRegel, zonderBetaalmiddel, origineelSleutel, leverancierSoortVan, sponsoringVan, verzekeringZakelijkVoorstel, SOFTWARE_NAAM, naamVoorDienst, belastingKenmerkVoorstel } from "./classify.js";
-import { displayCategory, keuzeLabel, SPLIT_CATEGORY_NAMES } from "./categories.js";
+import { keuzeLabel, SPLIT_CATEGORY_NAMES } from "./categories.js";
 // nieuw-V3R7 — inkoop van eten tegen 9% is dezelfde soort boeking als Zakelijke inkoop non-voedingsmiddelen.
 const INKOOP_CATEGORIEEN = new Set(["Zakelijke inkoop non-voedingsmiddelen", "Zakelijke inkoop voedingsmiddelen"]);
 // Een eigen keuze "Zakelijke inkoop non-voedingsmiddelen" die de app bij horeca naar de 9%-categorie zet (classify.js), blijft een eigen keuze.
@@ -59,7 +59,7 @@ export function scoreClassification(tx, rules, overridesByCounterparty, override
   const kv = belastingKenmerkVoorstel(tx, overridesByCounterparty, overridesByRow, tx.accountType || tx.type);
   if (kv && kv.soort === resolvedCategory) {
     const wat = [kv.periode, kv.jaar].filter(Boolean).join(" ");
-    return { level: "heuristic", kenmerkVoorstel: true, label: `Betalingskenmerk: ${displayCategory(kv.soort)}${wat ? ` (${wat})` : ""}. Je koos eerder ${displayCategory(kv.eerder)} voor alle betalingen aan de Belastingdienst. Klopt deze soort?` };
+    return { level: "heuristic", kenmerkVoorstel: true, label: `${kv.vanKenmerk ? "Betalingskenmerk" : "Omschrijving"}: ${kv.soort}${wat ? ` (${wat})` : ""}. Je koos eerder ${kv.eerder} voor alle boekingen van de Belastingdienst. Klopt deze soort?` };
   }
 
   const ik = ibanKey(tx.counterpartyIban, tx.amount);

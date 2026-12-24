@@ -154,8 +154,6 @@ export function tariefStatusVoorJaar(year) {
   return { status: combineerTariefStatus(statussen), per };
 }
 
-export const IB_MIN_YEAR = 2020;
-export const IB_MAX_YEAR = 2027;
 
 // Winst na zelfstandigenaftrek en mkb-winstvrijstelling — dit is tegelijk de belastbare winst
 // voor box 1 (IB) én de grondslag ("bijdrage-inkomen") voor de inkomensafhankelijke bijdrage

@@ -1,4 +1,3 @@
-import HelpHint from "../shared/HelpHint.jsx";
 
 // V89 — vervangt de vier RollupCards op Overzicht ("Nog te controleren", "Nog in te stellen",
 // "Resultaten", "Automatische herkenning") door één compacte kaart:
@@ -10,9 +9,6 @@ export default function NextStepCard({ stappen, overgeslagen = [], onAlsnogDoen,
   // V3R7 — soort = de stap in de stappenbalk (Import, Controleren, Bedrijfsmiddelen of Instellingen), meegegeven door App.
   const alle = stappen.map((i) => ({ ...i, soort: i.soort || (i.key === "btwSettings" ? "Instellingen" : "Controleren") }));
   const volgende = volgendeIn ? { ...volgendeIn, soort: alle.find((x) => x.key === volgendeIn.key)?.soort } : alle[0];
-  const totaal = (controleCount || 0) + (instellingCount || 0);
-  // release19V8: de lijst met alle open punten is standaard ingeklapt, zodat Overzicht compact blijft.
-  const lijstOpen = true; // release19V10: lijst met open punten weer altijd zichtbaar (ingeklapt gaf een groot wit vlak)
 
   // Alles afgehandeld en niets te hervatten: de route-balk erboven zegt al hetzelfde, dus geen aparte kaart.
   if (alle.length === 0 && !hervat) return null;

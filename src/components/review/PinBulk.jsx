@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import CategorieSelect from "../shared/CategorieSelect.jsx";
-import { displayCategory, getCategorieProfiel, keuzeLabel } from "../../classification/categories.js";
+import { getCategorieProfiel, keuzeLabel } from "../../classification/categories.js";
 import { eur } from "../../utils/amounts.js";
 import { vraagBevestiging } from "../shared/bevestig.jsx"; // V3R6
 

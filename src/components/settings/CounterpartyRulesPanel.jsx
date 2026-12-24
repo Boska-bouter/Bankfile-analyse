@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { ChevronDown, ChevronRight, Trash2 } from "lucide-react";
-import { mainCategoryOf, displayCategory, hoofdKleur, keuzeLabel } from "../../classification/categories.js";
+import { mainCategoryOf, hoofdKleur, keuzeLabel } from "../../classification/categories.js";
 import SearchInput from "../shared/SearchInput.jsx";
 import HelpHint from "../shared/HelpHint.jsx";
 

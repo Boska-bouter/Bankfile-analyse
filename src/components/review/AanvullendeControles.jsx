@@ -10,7 +10,6 @@ import CategorieSelect from "../shared/CategorieSelect.jsx";
 
 const KLEUR = { data: "bg-emerald-400", "leeg-ok": "bg-slate-300", leeg: "bg-amber-400", buiten: "bg-slate-100" };
 const dat = (d) => new Date(d).toLocaleDateString("nl-NL");
-const ymLabel = (s) => { const [y, m] = s.split("-"); return `${MAANDEN[Number(m) - 1]} ${y}`; };
 
 function Knop({ children, onClick, primair }) {
   return <button type="button" onClick={onClick} className={`rounded-full px-3 py-1 text-xs font-semibold ${primair ? "bg-teal-700 text-white hover:bg-teal-800" : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}>{children}</button>;

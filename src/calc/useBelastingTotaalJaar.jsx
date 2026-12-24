@@ -1,13 +1,16 @@
 // Uit App.jsx gehaald (opsplitsing). Zelfde berekening, alle invoer komt binnen via `p`.
 import { useMemo } from "react";
 import { korHeelJaar } from "../tax/korPeriode.js";
+import { alBetaaldeBelasting } from "../tax/alBetaald.js";
 
 
 export function useBelastingTotaalJaar(p) {
   const {
     activeYear, dashboardAangifteIndicatie, dashboardVpbIndicatie, korRegeling, quarterlyBtwData,
-    rechtsvorm,
+    rechtsvorm, classified,
   } = p;
+  // V4R7 — Boska 23-12: wat volgens de bank al betaald is over dit jaar (IB, Zvw, btw per kwartaal), zie tax/alBetaald.js.
+  const alBetaald = useMemo(() => (activeYear ? alBetaaldeBelasting(classified || [], activeYear) : null), [classified, activeYear]);
 
   return useMemo(() => {
     if (!activeYear) return null;
@@ -26,6 +29,14 @@ export function useBelastingTotaalJaar(p) {
       delen.push({ label: "IB (na heffingskorting)", bedrag: Math.max(0, (dashboardAangifteIndicatie.ib?.belasting || 0) - hk) });
       delen.push({ label: "Zvw", bedrag: dashboardAangifteIndicatie.zvw?.bijdrage || 0 });
     }
-    return { delen, totaal: delen.reduce((a, d) => a + d.bedrag, 0), btw: kor ? null : btw };
-  }, [activeYear, korRegeling, quarterlyBtwData, rechtsvorm, dashboardVpbIndicatie, dashboardAangifteIndicatie]);
+    const totaal = delen.reduce((a, d) => a + d.bedrag, 0);
+    // Al betaald: bij zzp IB + Zvw (Vpb staat niet in de kenmerk-herkenning), bij beide de btw van dit jaar.
+    const betaaldJaar = rechtsvorm === "bv" || !alBetaald ? 0 : alBetaald.ib.bedrag + alBetaald.zvw.bedrag;
+    const betaaldBtw = kor || !alBetaald ? 0 : alBetaald.ob.totaal;
+    return {
+      jaar: activeYear, delen, totaal, btw: kor ? null : btw, alBetaald,
+      betaaldJaar, nogJaar: Math.round((totaal - betaaldJaar) * 100) / 100,
+      betaaldBtw, nogBtw: kor ? null : Math.round((btw - betaaldBtw) * 100) / 100,
+    };
+  }, [activeYear, korRegeling, quarterlyBtwData, rechtsvorm, dashboardVpbIndicatie, dashboardAangifteIndicatie, alBetaald]);
 }

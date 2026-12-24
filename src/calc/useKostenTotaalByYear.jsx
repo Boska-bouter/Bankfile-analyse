@@ -9,7 +9,6 @@ import { computeIbBoxMapping, zakItemsVoorIb } from "../tax/boxMapping.js";
 import { computeKmVergoedingVoorJaar } from "../tax/kmVergoeding.js";
 import { computeLeaseAutoKostenVoorJaar } from "../tax/autoBijtelling.js";
 import { computeLeaseRenteForYear, computeLoanRenteForYear } from "../tax/loanAmortization.js";
-import { fiscalTreatmentOf } from "../classification/categories.js";
 
 export function useKostenTotaalByYear(p) {
   const {

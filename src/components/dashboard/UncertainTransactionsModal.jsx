@@ -1,11 +1,12 @@
 import { useMemo, useRef, useState } from "react";
 import { X, Check, Lock, Sparkles, ChevronDown, ChevronRight } from "lucide-react";
-import { mainCategoryOf, displayCategory, subtypeChoicesFor, storedCategoryForChoice, categoryForMainChange, soortenVoor, hoofdcategorieenAlfa, hoofdKleur, keuzeLabel } from "../../classification/categories.js";
+import { mainCategoryOf, displayCategory, hoofdKleur, keuzeLabel } from "../../classification/categories.js";
 import CategorieSelect from "../shared/CategorieSelect.jsx";
 import TochKnop from "../shared/TochKnop.jsx";
 import { korteJaren, counterpartyKey } from "../../utils/normalization.js";
 import { eur } from "../../utils/amounts.js";
 import ExpandableDescription from "../shared/ExpandableDescription.jsx";
+import { losKenmerk, toonKenmerk } from "../../utils/kenmerk.js";
 import { metBolletjes } from "../shared/StatusDot.jsx";
 
 const LEVEL_INFO = {
@@ -131,7 +132,7 @@ export default function UncertainTransactionsModal({
         </div>
         ) : (
         <div className="flex-1 min-w-[9rem]">
-          <p className="font-medium truncate">
+          <p className="font-medium break-words">
             {g?.ai && <span className="mr-1.5 inline-flex items-center gap-0.5 rounded bg-violet-100 text-violet-800 px-1 py-px text-xs font-semibold align-middle" title="Categorie opgezocht met AI: controleer of hij klopt"><Sparkles className="h-2.5 w-2.5" />AI</span>}
             {klaar && <span className="mr-1 inline-block rounded-md bg-emerald-100 px-1.5 py-0.5 text-xs font-semibold text-emerald-800 align-middle">✓ Gecontroleerd</span>}
             {g ? g.naam : (tx.counterparty || tx.description || "(geen omschrijving)")}
@@ -145,6 +146,28 @@ export default function UncertainTransactionsModal({
               {openGroepen.has(g.key) ? `${g.txs.length} transacties verbergen` : `Alle ${g.txs.length} transacties bekijken`}
             </button>
           )}
+          {/* V4R6 — Boska 23-12: ook een losse boeking in detail kunnen bekijken (net als "Alle N transacties bekijken"). */}
+          {!meer && (() => {
+            const k = `los:${tx.id}`;
+            const isOpen = openGroepen.has(k);
+            return (<>
+              <button onClick={() => wisselGroep(k)} className="mt-0.5 mb-0.5 inline-flex items-center gap-0.5 text-xs font-medium text-teal-700 underline underline-offset-2 hover:text-teal-900" aria-expanded={isOpen}>
+                {isOpen ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+                {isOpen ? "Details verbergen" : "Transactie bekijken"}
+              </button>
+              {isOpen && (
+                <dl className="mt-1 mb-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 rounded-lg border border-slate-200 bg-slate-50/70 p-2 text-xs text-slate-600">
+                  <dt className="text-slate-400">Datum</dt><dd>{tx.date.toLocaleDateString("nl-NL")}</dd>
+                  <dt className="text-slate-400">Bedrag</dt><dd className="font-mono">{eur(tx.amount)}</dd>
+                  <dt className="text-slate-400">Tegenpartij</dt><dd className="break-words">{tx.counterparty || "—"}</dd>
+                  <dt className="text-slate-400">Tegenrekening</dt><dd className="font-mono select-all">{tx.counterpartyIban || "—"}</dd>
+                  <dt className="text-slate-400">Omschrijving</dt><dd className="whitespace-normal break-words">{tx.fullDescription || tx.description || "—"}</dd>
+                  {losKenmerk(tx) && (<><dt className="text-slate-400">Betalingskenmerk</dt><dd className="font-mono select-all">{toonKenmerk(losKenmerk(tx))}</dd></>)}
+                  <dt className="text-slate-400">Bestand</dt><dd className="break-all">{tx.source || "—"}</dd>
+                </dl>
+              )}
+            </>);
+          })()}
           <p className="text-xs text-slate-400 font-mono select-all">Tegenrekening: {tx.counterpartyIban || "—"}</p>
           <p className="text-xs text-slate-400">
             {tx.date.toLocaleDateString("nl-NL")} · {tx.confidence.label}

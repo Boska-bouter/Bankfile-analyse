@@ -140,7 +140,6 @@ export default function CategoryPercentagePanel({
   const gedeeldeZichtbaar = (gedeeldeRijen || []).filter((r) => r.gedeelde);
   if (!activeYear || (categorieen.length === 0 && !autoOpDeZaakDitJaar && gedeeldeZichtbaar.length === 0)) return null;
 
-  const heeftHuisvesting = categorieen.some((c) => WERKRUIMTE_CATEGORIEEN.includes(c)) || gedeeldeZichtbaar.length > 0;
   const rekeningTotaal = (rek) => Object.values(werkruimteBetaling).reduce((a, r) => ({ som: a.som + (rek === "zakelijk" ? r.zakelijk : r.prive), n: a.n + (rek === "zakelijk" ? r.aantalZakelijk : r.aantalPrive) }), { som: 0, n: 0 });
   const rekeningen = ["zakelijk", "prive"].filter((rek) => rekeningTotaal(rek).n > 0);
   const toonWerkruimte = rekeningen.length > 0 && !!onSetWerkruimte;

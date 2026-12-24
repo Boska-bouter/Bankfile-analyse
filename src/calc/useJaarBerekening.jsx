@@ -24,7 +24,7 @@ import { computeKmVergoedingVoorJaar } from "../tax/kmVergoeding.js";
 // beide-V11R8 — uit App.jsx gehaald (opsplitsing): rente, kosten, winst en belasting voor het actieve jaar en per jaar.
 export function useJaarBerekening(p) {
   const {
-    btwVerlegd, korRegeling, rechtsvorm, modus, priveAntwoorden, kwartaalStatus, voorbelastingExcluded, fixedCategories, zelfstandigenaftrekStatus, zaLegacyJaDefault, tariefOverrides, overigInkomenBox1, startersaftrekEff, autoStatus, huurZakelijkPercentageStatus, energieZakelijkPercentageStatus, gemeentelijkeKostenZakelijkPercentageStatus, periodeQuarterOverrides, loanDetails, leaseDetails, activaDetails, autoWizardStatus, autoActivaDetails, kmVergoedingDetails, eigenRekeningenExtra, activeYear, eenvoudigActief, effectiveCategoryBtwRates, eigenRekeningenGeladen, classified, loanSummary, leaseSummary, activaSummary, years, eenvoudigLease, categoryZakelijkPercentageEff, heeftLeaseAutoDossierBreed,
+    btwVerlegd, rechtsvorm, modus, priveAntwoorden, kwartaalStatus, voorbelastingExcluded, fixedCategories, zelfstandigenaftrekStatus, zaLegacyJaDefault, tariefOverrides, overigInkomenBox1, startersaftrekEff, autoStatus, huurZakelijkPercentageStatus, energieZakelijkPercentageStatus, gemeentelijkeKostenZakelijkPercentageStatus, periodeQuarterOverrides, loanDetails, leaseDetails, activaDetails, autoWizardStatus, autoActivaDetails, kmVergoedingDetails, eigenRekeningenExtra, activeYear, eenvoudigActief, effectiveCategoryBtwRates, eigenRekeningenGeladen, classified, loanSummary, leaseSummary, activaSummary, years, eenvoudigLease, categoryZakelijkPercentageEff, heeftLeaseAutoDossierBreed,
   } = p;
 
   // Rente-voor-jaar staat hier vóór yearlySummary/yearlySummaries: de winstberekening trekt alleen

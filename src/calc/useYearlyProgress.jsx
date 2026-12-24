@@ -61,7 +61,6 @@ export function useYearlyProgress(p) {
       // Huishoudboekje bleef de KOR-vraag anders altijd een open punt (melding Boska 4-11).
       const zakelijkJaar = zakItems.length > 0;
       if (zakelijkJaar) checks.push({ frac: korRegeling !== null ? 1 : 0 });
-      const kwTotal = quartersForYear.length;
       // V3R5 — KOR per periode: een jaar dat niet helemaal onder de KOR valt, heeft btw-vragen en btw-kwartalen.
       const btwJaar = korRegeling === false || (korRegeling === true && heeftKorPeriode() && !korHeelJaar(year));
       if (zakelijkJaar && btwJaar) {

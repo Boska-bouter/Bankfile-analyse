@@ -8,7 +8,6 @@ import { schoonKenmerk } from "../utils/kenmerk.js";
 // beide-V5R0 / V9R2 — rente of aflossing die de bank incasseert: hypotheek of lening (zie shouldSkip… hieronder).
 export const HYPOTHEEK_BIJ_BANK = /inzake\s+rente|inzake\s+aflossing|hypothe|leningdeel|rente\s+lening|aflossing\s+lening/;
 
-
 // V58 — woordgrens voor KORTE standaardzoekwoorden. "izz" matchte "Pizza", "aldi" matchte "Kanaaldijk",
 // "avia" matchte "Transavia", "q8" matchte een betaalreferentie ("CXQ8PH"). Voor een standaardzoekwoord
 // van maximaal 5 tekens (zonder eigen omsluitende spaties) moet daarom het woord op een woordgrens
@@ -197,13 +196,6 @@ function regelKandidaten(rules, text, accountType, partij) {
 function gelijkeSoort(a, b) {
   const kern = (x) => x.toLowerCase().replace(/^(privé|prive|zakelijke?)\s*[-:]?\s*/, "").replace(/\s*\(.*\)$/, "");
   return kern(a) === kern(b) || SPLIT_CATEGORY_NAMES[a] === b || SPLIT_CATEGORY_NAMES[b] === a || displayCategory(a) === displayCategory(b);
-}
-
-// Categorieën die per definitie Zakelijk zijn wanneer ze via een snelkoppeling worden gekozen.
-export function defaultTypeForCategory(category) {
-  return category === "Zakelijke inkomsten" || category === "Privé opnames"
-    ? "Zakelijk"
-    : "Prive";
 }
 
 // Generieke trefwoorden voor een interne overboeking naar/van de eigen zakelijke spaarrekening
@@ -981,7 +973,6 @@ export const HORECA_TABAK = /caf[eé]\b|restaurant|eethuis|lunch|tave?erne|cafet
 const BOODSCHAPPEN_PIN = /kiosk|quiosk|bakker|patisserie|tabak|sigaren|sigaret|snoep|tabac/i;
 // huishoudboekje-V6R4 — ook Rabobank: "Betaalautomaat 12:30 pasnr. 015" (Koenders 6-11). Een Rabo-iDEAL ("x9400 pasnr.001") is geen pinbetaling.
 export const PINBETALING = /pasvolgnr|\bpas: ?\d|\bterm:|\bbetaalautomaat \d{1,2}:\d{2}\b/i;
-export const HORECA_PIN_CATEGORIEEN = new Set(["Boodschappen", "Privé - vrijetijd-uitgaan-vakantie & uit eten"]);
 export function horecaPinVan(tx) {
   const naam = String(tx.counterparty || "").split(/\s+via\s+/i)[0];
   if (!PINBETALING.test(`${tx.description || ""} ${tx.fullDescription || ""}`) || !HORECA_TABAK.test(naam)) return null;
@@ -1044,7 +1035,7 @@ export function belastingKenmerkInfo(tx) {
   const tekst = `${tx.description || ""} ${tx.fullDescription || ""} ${schoonKenmerk(tx.kenmerk)}`;
   const m = /(?<![\d])(\d{4})[ .]?(\d{4})[ .]?(\d{4})[ .]?(\d{4})(?![\d])/.exec(tekst);
   const jaarTx = tx.date instanceof Date ? tx.date.getFullYear() : Number(String(tx.month || "").slice(0, 4));
-  const jaarUit = (c) => { if (!jaarTx || !/\d/.test(c || "")) return null; let y = jaarTx; while (y % 10 !== Number(c)) y--; return y; };
+  const jaarUit = (c) => { if (!jaarTx || !/\d/.test(c || "")) return null; let y = jaarTx + 1; while (y % 10 !== Number(c)) y--; return y; }; // V4R7 — ook vooruitbetaald (voorlopige aanslag volgend jaar)
   if (!m) return { soort, jaar: null, periode: "", vanKenmerk: false };
   const k = m.slice(1).join("");
   const p10 = k[9];

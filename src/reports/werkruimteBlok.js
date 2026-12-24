@@ -1,5 +1,5 @@
 // release20V6 — blok in de indicatieve aangifteberekening over huur/energie/gemeentelijke lasten, per rekening.
-import { computeSplitsbareCategorieTotalenVoorJaar, defaultZakelijkPercentage } from "../tax/categorySplit.js";
+import { defaultZakelijkPercentage } from "../tax/categorySplit.js";
 import { WERKRUIMTE_CATEGORIEEN, WERKRUIMTE_LABELS, werkruimteSoorten, betaaldPerRekening } from "../tax/werkruimte.js";
 import { eur } from "../utils/amounts.js";
 

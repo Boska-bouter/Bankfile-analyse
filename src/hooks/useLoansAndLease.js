@@ -1,6 +1,5 @@
 import { useMemo } from "react";
 import { computeLoanSummary, computeLeaseSummary } from "../tax/loanAmortization.js";
-import { normalizeKenteken } from "../tax/financialLease.js";
 
 // Twee leaseovereenkomsten kunnen in de bank onder verschillende tegenpartijnamen verschijnen
 // (bijv. de eerste afschrijving anders benoemd dan de maandelijkse termijnen) — automatisch

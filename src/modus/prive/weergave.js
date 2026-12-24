@@ -36,9 +36,6 @@ export function isTerugbetaling(naam) {
   return !!PER_NAAM.get(naam)?.terugbetaling;
 }
 
-export function fiscaleVlag(naam) {
-  return PER_NAAM.get(naam)?.fiscaal || null;
-}
 
 const hoofdVan = (naam) => PER_NAAM.get(naam)?.hoofd || eigen.get(naam) || PRIVE_STANDAARD_HOOFD;
 const label = (naam) => PER_NAAM.get(naam)?.label || naam;
