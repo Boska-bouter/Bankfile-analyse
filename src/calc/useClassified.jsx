@@ -15,6 +15,8 @@ import { verschuifNaarFactuurjaar, verschuifKostenNaarVorigJaar, verschuifNaarVe
 import { LENING_CATS, heeftLeningWoord, hoortBijLening, LENING_EIGEN, VOORGESCHOTEN_EIGEN } from "../classification/leningBoeking.js";
 import { gedeeldeKeuzeLabel } from "../classification/gedeeldeNamen.js";
 import { maakLeerModel, leerVoorstel, leerLabel, LEER_ONBEKEND } from "../classification/lerenVanKeuzes.js";
+import { koppelTeruggaafOverboekingen } from "../tax/teruggaafOverboeking.js";
+import { pasKentekenKeuzeToe } from "../tax/kentekenMrb.js";
 
 export function useClassified(p) {
   const {
@@ -28,6 +30,8 @@ export function useClassified(p) {
     kostenVorigJaar = null, // nieuw-V3R0 — [ids] teruggaven in een kostencategorie die bij het vorige jaar horen
     verkoopJaar = null, // V1R1 — jaar van verkoop onderneming (bevestigdeControles.verkoopJaar)
     factuurjaar = null, // beide-V11R7 — { uit, niet: [ids] } uit bevestigdeControles (classification/factuurjaar.js)
+    kentekenKeuze = null, // V5R1 — { KENTEKEN: "zaak"|"prive" } (tax/kentekenMrb.js)
+    kentekenSleutel = "", // V5R1 — tekst van kentekenKeuze voor de memo
     gedeeldeNamenVersie = 0, // nieuw-V2R1 — opnieuw indelen als de gedeelde namenlijst binnen is
     eigenRekeningAanpasbaar = false, // huishoudboekje-V1R2 — opgegeven (niet geladen) eigen rekening ligt niet vast
   } = p;
@@ -231,7 +235,9 @@ export function useClassified(p) {
         mirrors.push({ ...tx, id: `${tx.id}-prive-spiegel`, amount: -tx.amount, type: "Prive", viewType: "Prive", isMirror: true });
       }
     }
-    const result = mirrors.length ? [...base, ...mirrors] : base;
+    // V5R1 — overboeking "teruggave belasting" tussen eigen rekeningen: bijbehorende teruggaaf + vervallen eigen keuze zichtbaar.
+    const baseK = koppelTeruggaafOverboekingen(pasKentekenKeuzeToe(base, kentekenKeuze, overridesByRow), overridesByRow);
+    const result = mirrors.length ? [...baseK, ...mirrors] : baseK;
     // V46 — dossier met ALLEEN privérekening(en): elke transactie met categorie "Zakelijke
     // inkomsten"/"Zakelijke inkoop non-voedingsmiddelen" is een zakelijke boeking via de privérekening. Het
     // `type` blijft de rekening (Prive); alleen de zakelijke OVERZICHTEN (viewType) tonen ze, zodat
@@ -241,5 +247,5 @@ export function useClassified(p) {
     return result.map((tx) =>
       !tx.isMirror && tx.viewType !== "Zakelijk" && ZAKELIJKE_SPIEGEL_CATEGORIEEN.includes(tx.category) ? { ...tx, viewType: "Zakelijk" } : tx
     );
-  }, [transactions, categoryZakelijkPercentage, werkruimteStatus, categoryRules, businessKeywords, businessExpenseKeywords, accountTypeByFile, overridesByCounterparty, overridesByRow, ownAccountsElsewhereByFile, eigenNamenKeywords, zakelijkeSpaarKeywords, parsedFiles, herkenning, leaseSoortWizard, factuurjaar, kostenVorigJaar, kostenVorigJaarNiet, verkoopJaar, gedeeldeNamenVersie, reviewedOverigKeys, reviewedPersonKeys]);
+  }, [transactions, categoryZakelijkPercentage, werkruimteStatus, categoryRules, businessKeywords, businessExpenseKeywords, accountTypeByFile, overridesByCounterparty, overridesByRow, ownAccountsElsewhereByFile, eigenNamenKeywords, zakelijkeSpaarKeywords, parsedFiles, herkenning, leaseSoortWizard, factuurjaar, kostenVorigJaar, kostenVorigJaarNiet, verkoopJaar, gedeeldeNamenVersie, reviewedOverigKeys, reviewedPersonKeys, kentekenSleutel]); // eslint-disable-line react-hooks/exhaustive-deps
 }

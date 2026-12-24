@@ -1,4 +1,6 @@
 import { markeerOmzetViaRekening } from "./classification/omzetViaRekening.js";
+import { teruggaafOverboekingVragen } from "./tax/teruggaafOverboeking.js";
+import { kentekenKeuzes, kentekenKeuzeSleutel, kentekenVragen, kentekenSleutel as kentekenBevestigSleutel } from "./tax/kentekenMrb.js";
 import { soortAlBetaald, belastingPeriodeVan, belastingJaarOpen, belastingJaarGekozen, keuzeSleutel as belJaarSleutel } from "./tax/alBetaald.js";
 import { kmBekend, kmMaxVoorJaar } from "./tax/kmVergoeding.js";
 import { useCallback, useEffect, useMemo, useRef, useState, startTransition } from "react";
@@ -1033,6 +1035,7 @@ export default function App() {
   setZakelijkVanPrive(eigenNamen?.zakelijkVanPrive); // huishoudboekje-V6R5
   const gedeeldeNamenVersie0 = useGedeeldeNamenLijst(ingelogdAls); // nieuw-V2R1
   const gedeeldeNamenVersie = `${gedeeldeNamenVersie0}|${zetOpgeslagenUitkomsten(gedeeldeUitkomsten)}`; // V2R5
+  const kentekenKeuze = useMemo(() => kentekenKeuzes(bevestigdeControles), [bevestigdeControles]); // V5R1
   const classifiedBasis = useClassified({
     ZAKELIJKE_SPIEGEL_CATEGORIEEN, accountTypeByFile, businessExpenseKeywords, businessKeywords, categoryRules,
     eigenNamenKeywords, overridesByCounterparty, overridesByRow, ownAccountsElsewhereByFile, parsedFiles,
@@ -1045,6 +1048,7 @@ export default function App() {
     kostenVorigJaar: bevestigdeControles?.kostenVorigJaar || null,
     kostenVorigJaarNiet: bevestigdeControles?.kostenVorigJaarNiet || null,
     eigenRekeningAanpasbaar: huishoudboekje, gedeeldeNamenVersie,
+    kentekenKeuze, kentekenSleutel: kentekenKeuzeSleutel(kentekenKeuze), // V5R1 — MRB per kenteken zakelijk of privé
   });
   useNamenTerugsturen(classifiedBasis, namenToestemming); // nieuw-V2R1 — alleen met toestemming
   // V2R5 — wat de gedeelde namenlijst of de AI opleverde, vastleggen in het dossier (zie gedeeldeNamen.js).
@@ -1546,6 +1550,8 @@ export default function App() {
       // V4R9 — Boska 24-12: belastingbetaling of teruggaaf zonder jaar in omschrijving of kenmerk → kiezen in Controleren.
       belastingJaar: modus?.berekening === "prive" ? [] : belastingJaarOpen(classified, bevestigdeControles, { zonderOb: (j) => korHeelJaar(j), zonderIbZvw: rechtsvorm === "bv" }),
       belastingJaarGekozen: modus?.berekening === "prive" ? [] : belastingJaarGekozen(classified, bevestigdeControles), // telt niet als open punt
+      teruggaafOverb: modus?.berekening === "prive" ? [] : teruggaafOverboekingVragen(classified, bevestigdeControles), // V5R1
+      kentekens: modus?.berekening === "prive" ? [] : kentekenVragen(classified, bevestigdeControles, JSON.stringify([leaseSummary, leaseDetails])), // V5R1 — ook beantwoorde (wijzigen)
       grooteTeruggaven: (() => {
         const jaren = new Set(allTransactions.map((t) => t.year));
         return classified.filter((t) => !t.isMirror && !t.kostenjaarVerschoven && t.amount >= 1000 && fiscalTreatmentOf(t.category, t) === "kosten"
@@ -1606,6 +1612,7 @@ export default function App() {
     return { ...(prev || {}), kostenVorigJaar: [...set], kostenVorigJaarNiet: [...niet] };
   });
   const bevestigControle = (sleutel) => setBevestigdeControles((prev) => ({ ...prev, [sleutel]: true }));
+  const zetKenteken = (kt, waarde) => setBevestigdeControles((prev) => ({ ...prev, [kentekenBevestigSleutel(kt)]: waarde })); // V5R1
   const zetBelastingJaar = (tx, waarde) => setBevestigdeControles((prev) => ({ ...prev, [belJaarSleutel(tx)]: waarde })); // V4R9
   const bevestigControles = (sleutels) => setBevestigdeControles((prev) => { const next = { ...prev }; for (const k of sleutels) next[k] = true; return next; });
   const herroepControle = (sleutel) => setBevestigdeControles((prev) => { const next = { ...prev }; delete next[sleutel]; return next; });
@@ -1799,7 +1806,7 @@ export default function App() {
     pendingPersonReview, personBulkAction, personReviewSectionRef, personSearch, personSummary,
     reviewedOverigKeys, reviewedPersonKeys,
     priGroupForYear, priGroupShown, privateLoanSummary, priveOnlyDossier, priveRekeningGeladen,
-    removeDuplicateGroup, removeDuplicates, removeFile, requestSetCategoryZakelijkPercentage, requestSetRekeningPercentage, restoreDuplicateGroup, verwijderDubbel, zetActivaExcl, zetKia, korStoptHier, zetBelastingJaar,
+    removeDuplicateGroup, removeDuplicates, removeFile, requestSetCategoryZakelijkPercentage, requestSetRekeningPercentage, restoreDuplicateGroup, verwijderDubbel, zetActivaExcl, zetKia, korStoptHier, zetBelastingJaar, zetKenteken,
     setActivaDetailsModalKey, setAutoStatus, setDismissedDuplicateNotice, setDuplicateDetailGroup, setEnergieZakelijkPercentageStatus,
     setGemeentelijkeKostenZakelijkPercentageStatus, setHelpPopupChapter, setHuurZakelijkPercentageStatus, setIncomeSearch, setKmVergoedingField,
     setLeaseDetailsModalKey, openLeaseWizard, addManualLease, removeManualLease, koppelBetalingen, wijsKandidatenAf, behandelAlsLease, wijsZoekAf, verwachteLeaseOverig, setLoanDetailsModalKey, setOpenConfidenceLevel, setOverigSearch, setPersonSearch,

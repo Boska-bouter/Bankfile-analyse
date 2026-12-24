@@ -3,7 +3,8 @@
 // komt uit het betalingskenmerk (belastingKenmerkInfo), uit de omschrijving van een teruggaaf ("OB.3EKWART21", "TERUGGAAF NR. …") of
 // uit "Jaar 2019". Staat het jaar nergens, dan wordt de betaling niet toegerekend maar apart getoond bij het jaar van betalen
 // (onbekend). Een teruggaaf (geld binnen) verlaagt wat al betaald is. De soort komt uit de categorie (die kan iemand zelf kiezen).
-import { belastingKenmerkInfo } from "../classification/classify.js";
+import { belastingKenmerkInfo, belastingSoortUitKenmerk } from "../classification/classify.js";
+import { schoonKenmerk } from "../utils/kenmerk.js";
 
 const IB = new Set(["Belastingen: IB", "Belastingen: IH", "Belastingen: Naheffingen IB voorgaande jaren"]);
 const ZVW = new Set(["Belastingen: ZVW"]);
@@ -52,13 +53,13 @@ export function belastingPeriodeVan(tx, keuzes = null) {
   const ob = /\bOB\.?\s*([1-4])\s*E?\s*KWART(?:AAL)?\.?\s*(\d{2}|\d{4})\b/i.exec(tekst);
   if (ob) {
     const j = ob[2].length === 2 ? 2000 + Number(ob[2]) : Number(ob[2]);
-    return { jaar: j, kwartaal: Number(ob[1]), bron: "omschrijving" };
+    return { jaar: j, kwartaal: Number(ob[1]), bron: "omschrijving", tekst: ob[0] };
   }
   // "TERUGGAAF NR. 231329362O010270": na RSIN en letter: 2 cijfers, laatste cijfer jaar, tijdvak (21/24/27/30 = kwartaal, 01-12 maand).
   const tg = /TERUGGAAF\s+NR\.?\s*\d{9}[A-Z]\d{2}(\d)(\d{2})\d\b/i.exec(tekst);
   if (tg) {
     const j = jaarUitCijfer(tg[1], jaarTx);
-    if (j) return { jaar: j, kwartaal: tvNaarKwartaal(Number(tg[2])), bron: "omschrijving" };
+    if (j) return { jaar: j, kwartaal: tvNaarKwartaal(Number(tg[2])), bron: "omschrijving", tekst: tg[0] };
   }
   const info = belastingKenmerkInfo(tx);
   if (info?.jaar) {
@@ -66,11 +67,11 @@ export function belastingPeriodeVan(tx, keuzes = null) {
     return { jaar: info.jaar, kwartaal, bron: "kenmerk" };
   }
   // Maandelijkse incasso voorlopige aanslag: "ZVW 2022 2313.29.362.W.20.01.4 … MAAND FEBRUARI" (ook IB/IH).
-  const inc = /\b(?:IB|IH|ZVW|inkomstenbelasting|zorgverzekeringswet)\s+(20\d{2})\b/i.exec(tekst);
-  if (inc && Number(inc[1]) <= (jaarTx ? jaarTx + 1 : 9999)) return { jaar: Number(inc[1]), kwartaal: null, bron: "omschrijving" };
+  const inc = /\b(?:IB\/PVV|IB|IH|ZVW|inkomstenbelasting|zorgverzekeringswet)\s+(20\d{2})\b/i.exec(tekst); // V5R1 — ook "IB/PVV 2020"
+  if (inc && Number(inc[1]) <= (jaarTx ? jaarTx + 1 : 9999)) return { jaar: Number(inc[1]), kwartaal: null, bron: "omschrijving", tekst: inc[0] };
   // "onverschuldigde betaling … Jaar 2019"
   const jr = /\bJaar\s+(20\d{2})\b/i.exec(tekst);
-  if (jr && Number(jr[1]) <= (jaarTx ? jaarTx + 1 : 9999)) return { jaar: Number(jr[1]), kwartaal: null, bron: "omschrijving" };
+  if (jr && Number(jr[1]) <= (jaarTx ? jaarTx + 1 : 9999)) return { jaar: Number(jr[1]), kwartaal: null, bron: "omschrijving", tekst: jr[0] };
   return { jaar: null, kwartaal: null, bron: null };
 }
 
@@ -86,6 +87,7 @@ export function alBetaaldeBelasting(transactions, jaar, keuzes = null) {
     ob: { totaal: 0, kwartalen: { 1: leeg(), 2: leeg(), 3: leeg(), 4: leeg() }, zonderKwartaal: leeg(), aangenomen: leeg() },
     onbekend: { ib: leeg(), zvw: leeg(), ob: leeg() },
     elders: { ihZvw: leeg(), ob: leeg() },
+    herkomst: {}, // V5R0 — tx.id → { soort, jaar, kenmerk }: waar soort en jaar vandaan komen
   };
   if (!jaar || !Array.isArray(transactions)) return r;
   for (const tx of transactions) {
@@ -98,7 +100,9 @@ export function alBetaaldeBelasting(transactions, jaar, keuzes = null) {
       if (jaarVanBetaling(tx) !== Number(jaar)) continue;
       // V4R9 — Boska 24-12: btw ontvangen in december zonder jaar gaat meestal over dat jaar zelf. Telt mee in het jaartotaal
       // (geen kwartaal), zichtbaar als aanname. Niet voor IB/Zvw: een teruggaaf daarvan gaat vaak over een eerder jaar.
-      if (decemberAanname(tx, soort)) tel(r.ob.aangenomen, tx);
+      const aangenomen = decemberAanname(tx, soort);
+      r.herkomst[tx.id] = herkomstBelasting(tx, keuzes, { aangenomen });
+      if (aangenomen) tel(r.ob.aangenomen, tx);
       else tel(r.onbekend[soort], tx);
       continue;
     }
@@ -106,6 +110,7 @@ export function alBetaaldeBelasting(transactions, jaar, keuzes = null) {
       if (jaarVanBetaling(tx) === Number(jaar)) tel(soort === "ob" ? r.elders.ob : r.elders.ihZvw, tx);
       continue;
     }
+    r.herkomst[tx.id] = herkomstBelasting(tx, keuzes);
     if (soort === "ob") tel(p.kwartaal ? r.ob.kwartalen[p.kwartaal] : r.ob.zonderKwartaal, tx);
     else tel(r[soort], tx);
   }
@@ -152,4 +157,55 @@ export function belastingJaarGekozen(transactions, keuzes = null) {
     if (keuze) uit.push({ tx, keuze });
   }
   return uit.sort((a, b) => (new Date(a.tx.date) - new Date(b.tx.date)) || 0);
+}
+
+// V5R0 — Boska 24-12: bij elke boeking onder "Betalingen bekijken" laten zien waar soort en jaar vandaan komen.
+const CODE_TEKST = { 1: "btw-aangifte", 5: "naheffing btw", 6: "loonheffing", 0: "naheffing loonheffing", 70: "inkomstenbelasting", 71: "inkomstenbelasting", 73: "inkomstenbelasting", 75: "Zvw" };
+const KW_TV = { 21: "Q1", 24: "Q2", 27: "Q3", 30: "Q4" };
+function kenmerkCijfers(tx) {
+  const tekst = `${tx.description || ""} ${tx.fullDescription || ""} ${schoonKenmerk(tx.kenmerk)}`;
+  const m = /(?<![\d])(\d{4})[ .]?(\d{4})[ .]?(\d{4})[ .]?(\d{4})(?![\d])/.exec(tekst);
+  return m ? m.slice(1).join("") : null;
+}
+export function herkomstBelasting(tx, keuzes = null, { aangenomen = false, kiesbaar = true } = {}) {
+  const k = kenmerkCijfers(tx);
+  const per = belastingPeriodeVan(tx, keuzes);
+  const codeUitleg = () => {
+    if (!k) return "";
+    const p10 = k[9], twee = k.slice(9, 11);
+    const nr = `cijfers 2-9 = ${k.slice(1, 9)} (fiscaal nummer)`;
+    if ("0156".includes(p10)) return `${nr}, cijfer 10 = ${p10} (${CODE_TEKST[p10]})`;
+    const naam = CODE_TEKST[twee] || (/^2[3-8]$/.test(twee) ? "toeslagen" : /^7[68]$/.test(twee) ? "motorrijtuigenbelasting" : "");
+    return `${nr}, cijfers 10-11 = ${twee}${naam ? ` (${naam})` : " (geen bekende belastingcode)"}`;
+  };
+  // Foutenreview V5R0: groep vergelijken (IH/IB, naheffing/gewoon), teruggaaf-tekst gaat voor, een afwijkend kenmerk altijd noemen.
+  const eigen = tx.confidence?.level === "override";
+  const basis = eigen ? "eigen keuze in het dossier" : "uit de naam en omschrijving van de boeking (zoekwoord of eerdere keuze)";
+  const tekst = `${tx.description || ""} ${tx.fullDescription || ""}`;
+  const teruggaafOb = /teruggaaf|teveelbet/i.test(tekst) && /\bOB\.|\bOB\s+\d|omzetbelasting/i.test(tekst);
+  const kenmerkSoort = k ? belastingSoortUitKenmerk({ ...tx, description: "", fullDescription: "", kenmerk: k }) : null;
+  const zelfde = (a) => !!a && (a === tx.category || (soortAlBetaald(a) && soortAlBetaald(a) === soortAlBetaald(tx.category)));
+  let soort;
+  const tekstSoort = !k || teruggaafOb ? belastingSoortUitKenmerk({ ...tx, kenmerk: "" }) : null; // V5R1 — ook "IB/PVV 2020", "BIJDRAGE ZVW 2020"
+  if (teruggaafOb && soortAlBetaald(tx.category) === "ob") soort = eigen ? `${basis}, klopt met de omschrijving (teruggaaf omzetbelasting)` : "uit de omschrijving (teruggaaf omzetbelasting)";
+  else if (tekstSoort && zelfde(tekstSoort)) {
+    const wat = teruggaafOb ? "teruggaaf omzetbelasting" : tekstSoort.replace(/^Belastingen: /, "");
+    soort = eigen ? `${basis}, klopt met de omschrijving (${wat})` : `uit de omschrijving (${wat})`;
+  }
+  else if (k && kenmerkSoort && zelfde(kenmerkSoort)) soort = eigen ? `${basis}, klopt met het betalingskenmerk (${codeUitleg()})` : `uit het betalingskenmerk: ${codeUitleg()}`;
+  else if (k && kenmerkSoort) soort = `${basis}. Let op: het betalingskenmerk wijst op ${kenmerkSoort.replace(/^Belastingen: /, "")} (${codeUitleg()})`;
+  else if (k) soort = `${basis} (betalingskenmerk: ${codeUitleg()})`;
+  else soort = basis;
+  let jaar;
+  if (per.bron === "gekozen") jaar = "eigen keuze in Controleren";
+  else if (per.bron === "geen") jaar = "telt niet mee (eigen keuze in Controleren)";
+  else if (per.bron === "kenmerk" && k) {
+    const ob = "0156".includes(k[9]);
+    jaar = ob
+      ? `uit het betalingskenmerk: cijfer 11 = ${k[10]} (${per.jaar}), cijfers 14-15 = ${k.slice(13, 15)}${KW_TV[k.slice(13, 15)] ? ` (${KW_TV[k.slice(13, 15)]})` : ""}`
+      : `uit het betalingskenmerk: cijfer 12 = ${k[11]} (${per.jaar})`;
+  } else if (per.bron === "omschrijving") jaar = `uit de omschrijving: "${per.tekst}"`;
+  else if (aangenomen) jaar = "aangenomen: btw ontvangen in december zonder jaar, telt voorlopig bij dat jaar (bevestigen in Controleren)";
+  else jaar = `niet te bepalen: ${k ? "het betalingskenmerk bevat bij deze code geen jaar" : "geen betalingskenmerk"} en de omschrijving noemt geen jaar${kiesbaar ? ". Jaar kiezen in Controleren" : ""}`;
+  return { soort, jaar, kenmerk: k };
 }

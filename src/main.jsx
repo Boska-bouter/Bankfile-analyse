@@ -4,9 +4,12 @@ import App from "./App.jsx";
 import { ErrorBoundary } from "./ErrorBoundary.jsx";
 import { installStoragePolyfill } from "./storage/projectStorage.js";
 import { laadTarieven } from "./tax/tarievenLaden.js";
+import { installeerSchermHerstel } from "./utils/schermHerstel.js";
 import "./index.css";
 
 installStoragePolyfill();
+// V5R2 — iPad (beginscherm-app): onderbalk en zijbalk blijven niet meer hangen na het sluiten van het toetsenbord.
+installeerSchermHerstel();
 
 // Escape sluit het bovenste open venster (de donkere achtergrond is het klikgebied dat het venster sluit).
 // Niet als je in een invoerveld typt: dan is Escape voor dat veld.

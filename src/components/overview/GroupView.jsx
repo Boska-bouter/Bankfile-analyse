@@ -276,6 +276,17 @@ const DetailRij = memo(function DetailRij({ t, cpOpen, descOpen, bewerken, noteD
           // V4R4 — betalingskenmerk (vooral belastingbetalingen): altijd zichtbaar, te selecteren om te kopiëren.
           <div className="font-mono text-xs text-slate-600 whitespace-nowrap select-all" title="Betalingskenmerk">Kenmerk {toonKenmerk(losKenmerk(t))}</div>
         )}
+        {/* V5R1 — overboeking "teruggave belasting" tussen eigen rekeningen: bij welke teruggaaf hij hoort; vervallen eigen keuze. */}
+        {t.teruggaafKoppeling && (
+          <div className="mt-0.5 text-xs text-slate-600 whitespace-normal" data-testid="teruggaaf-koppeling">
+            {t.teruggaafKoppeling.boekingen.length
+              ? <>Hoort {t.teruggaafKoppeling.exact ? "bij" : "waarschijnlijk (deels) bij"}: teruggaaf {t.teruggaafKoppeling.boekingen.map((b) => `${String(b.soort || "").replace(/^Belastingen: /, "")}${b.jaar ? ` ${b.jaar}` : ""} ${eur(b.amount)}`).join(" + ")}, ontvangen op de andere eigen rekening. Telt daar mee, deze overboeking niet.</>
+              : <>Geen ontvangst van de Belastingdienst gevonden op de rekening waar dit vandaan kwam.</>}
+          </div>
+        )}
+        {t.vervallenKeuze && (
+          <div className="mt-0.5 text-xs text-amber-800 whitespace-normal">Eerdere eigen keuze "{t.vervallenKeuze}" geldt niet meer: overboeking tussen eigen rekeningen.</div>
+        )}
         {heeftNote && (
           bewerken ? (
             <div className="flex items-center gap-1 mt-1">

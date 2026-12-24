@@ -106,8 +106,10 @@ function JaarOverzichtBelasting({ year, bt, rechtsvorm }) {
   const som = (f) => rijen.reduce((a, r) => a + (f(r) || 0), 0);
   const tot = { berekend: som((r) => r.berekend), betaald: som((r) => r.betaald) };
   tot.open = tot.berekend - tot.betaald;
-  const boekingen = ab ? [...ab.ib.boekingen, ...ab.zvw.boekingen, ...[1, 2, 3, 4].flatMap((k) => ab.ob.kwartalen[k].boekingen), ...ab.ob.zonderKwartaal.boekingen, ...(ab.ob.aangenomen?.boekingen || [])] : [];
-  const onbekend = ab ? [...ab.onbekend.ib.boekingen, ...ab.onbekend.zvw.boekingen, ...ab.onbekend.ob.boekingen] : [];
+  // Foutenreview V5R0: alleen boekingen van soorten die in de tabel staan (BV: geen IB/Zvw; KOR-jaar: geen btw).
+  const metIbZvw = rechtsvorm !== "bv", metOb = bt.btw != null;
+  const boekingen = ab ? [...(metIbZvw ? [...ab.ib.boekingen, ...ab.zvw.boekingen] : []), ...(metOb ? [...[1, 2, 3, 4].flatMap((k) => ab.ob.kwartalen[k].boekingen), ...ab.ob.zonderKwartaal.boekingen, ...(ab.ob.aangenomen?.boekingen || [])] : [])] : [];
+  const onbekend = ab ? [...(metIbZvw ? [...ab.onbekend.ib.boekingen, ...ab.onbekend.zvw.boekingen] : []), ...(metOb ? ab.onbekend.ob.boekingen : [])] : [];
   const cel = "py-2 px-2 text-right tabular-nums whitespace-nowrap";
   return (
     <div className="mt-4 rounded-paneel border border-slate-200 bg-slate-50 px-4 py-3" data-testid="jaaroverzicht-belasting">
@@ -139,11 +141,12 @@ function JaarOverzichtBelasting({ year, bt, rechtsvorm }) {
           </tr>
         </tbody>
       </table>
-      <div className="mt-1 flex flex-wrap items-center gap-x-3">
-        <AlBetaaldLijst boekingen={boekingen} />
-        {onbekend.length > 0 && (
-          <span className="text-xs text-amber-800">{onbekend.length === 1 ? "1 boeking" : `${onbekend.length} boekingen`} zonder belastingjaar: telt nog niet mee, jaar kiezen in Controleren (Aanvullende controles).</span>
-        )}
+      {/* V5R0 — Boska 24-12: melding onder de tabel (niet los ernaast); de lijst toont het volledige afschrift per boeking. */}
+      {onbekend.length > 0 && (
+        <p className="mt-2 text-xs text-amber-800">{onbekend.length === 1 ? "1 boeking" : `${onbekend.length} boekingen`} zonder belastingjaar: telt nog niet mee, jaar kiezen in Controleren (Aanvullende controles).</p>
+      )}
+      <div className="mt-1">
+        <AlBetaaldLijst boekingen={boekingen} onbekend={onbekend} herkomst={ab?.herkomst || {}} />
       </div>
     </div>
   );

@@ -5,6 +5,7 @@ import { telAanvullend } from "../../calc/aanvullendTelling.js";
 import { ChevronDown, ChevronRight, Check, AlertCircle } from "lucide-react";
 import { MAANDEN } from "../../tax/controleSuggesties.js";
 import { eur } from "../../utils/amounts.js";
+import { teruggaafOverbSleutel } from "../../tax/teruggaafOverboeking.js";
 import { mainCategoryOf } from "../../classification/categories.js";
 import CategorieSelect from "../shared/CategorieSelect.jsx";
 
@@ -337,7 +338,79 @@ function BelastingJaarVragen({ lijst, gekozen, onBelastingJaar }) {
     </div>
   );
 }
-function ExtraControles({ data, onBevestig, onBevestigAlles, onVerplaats, onOpenLease, onVerwijderDubbel, onActivaExcl, onKia, onKorGrens, onBelastingJaar }) {
+// V5R1 — Boska 24-12: overboeking "teruggave belasting" tussen eigen rekeningen. De app kiest niet zelf: geen passende ontvangst
+// van de Belastingdienst of een ander bedrag, of een eigen keuze die vervalt door een extra ingelezen rekening → hier laten zien.
+const datumTx = (d) => { const x = d instanceof Date ? d : new Date(d); return Number.isNaN(x.getTime()) ? "" : x.toLocaleDateString("nl-NL"); };
+export function teruggaafTekst(k) {
+  return k.boekingen.map((b) => `${String(b.soort || "").replace(/^Belastingen: /, "")}${b.jaar ? ` ${b.jaar}` : ""} ${eur(b.amount)} (${datumTx(b.date)})`).join(" + ");
+}
+function TeruggaafOverbVragen({ lijst, onBevestig }) {
+  if (!lijst?.length) return null;
+  return (
+    <div>
+      <h4 className="font-semibold text-slate-800 mb-1.5">Overboeking tussen eigen rekeningen</h4>
+      {lijst.map((tx) => {
+        const k = tx.teruggaafKoppeling;
+        return (
+          <div key={tx.id} className="rounded-lg bg-white border border-slate-100 p-3 mb-2" data-testid="teruggaaf-overb">
+            <p><strong>{datumTx(tx.date)}</strong> · {tx.counterparty || "eigen rekening"} · <strong>{eur(tx.amount)}</strong> · "{tx.description || tx.fullDescription}"</p>
+            {tx.vervallenKeuze && (
+              <p className="text-amber-800">Je koos eerder "{tx.vervallenKeuze}" voor deze boeking. Nu de andere rekening ook is ingelezen, is het een overboeking tussen eigen rekeningen ({tx.category}) en geldt die keuze niet meer.</p>
+            )}
+            {k && k.boekingen.length > 0 && (
+              <p>Ontvangen van de Belastingdienst op de rekening waar het geld vandaan kwam: {teruggaafTekst(k)}{k.boekingen.length > 1 ? `, samen ${eur(k.som)}` : ""}. Die teruggaaf telt zelf bij "al betaald"; de overboeking telt niet mee.{!k.exact && <> Het bedrag is niet gelijk: misschien een deel of afgerond.</>}</p>
+            )}
+            {k && k.boekingen.length === 0 && (
+              <p>Er is geen ontvangst van de Belastingdienst gevonden op de rekening waar het geld vandaan kwam (tot 31 dagen ervoor). Staat die teruggaaf op een rekening die niet is ingelezen, dan telt hij nergens mee.</p>
+            )}
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <Knop primair onClick={() => onBevestig(teruggaafOverbSleutel(tx))}>Gezien, klopt zo</Knop>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+// V5R1 — besluit Boska 24-12: per kenteken één keer kiezen of de auto van de zaak is. Alleen dan telt de motorrijtuigenbelasting
+// als autokosten (ook als die van de privérekening is betaald). Beantwoorde kentekens blijven zichtbaar om te wijzigen.
+function KentekenVragen({ lijst, onKenteken }) {
+  const [openGekozen, setOpenGekozen] = useState(false);
+  if (!lijst?.length || !onKenteken) return null;
+  const open = lijst.filter((k) => !k.keuze), gekozen = lijst.filter((k) => k.keuze);
+  const perJaar = (k) => Object.entries(k.perJaar).sort(([a], [b]) => a - b).map(([j, b]) => `${j}: ${eur(b)}`).join(" · ");
+  return (
+    <div>
+      <h4 className="font-semibold text-slate-800 mb-1.5">Motorrijtuigenbelasting: auto van de zaak of privé?</h4>
+      {open.length > 0 && <p className="text-slate-500 mb-1.5">Alleen voor een auto van de zaak telt de motorrijtuigenbelasting als autokosten, ook als die van de privérekening is betaald. Tot je kiest, telt hij mee als autokosten.</p>}
+      {open.map((k) => (
+        <div key={k.kenteken} className="rounded-lg bg-white border border-slate-100 p-3 mb-2" data-testid="kenteken-vraag">
+          <p><strong className="font-mono">{k.kenteken}</strong> · {k.aantal} betaling{k.aantal === 1 ? "" : "en"} van de {k.rekeningen.join(" en ")}{k.bijLease ? " · staat bij een lease in dit dossier" : ""}</p>
+          <p className="text-slate-500">{perJaar(k)}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <Knop primair onClick={() => onKenteken(k.kenteken, "zaak")}>Auto van de zaak</Knop>
+            <Knop onClick={() => onKenteken(k.kenteken, "prive")}>Privéauto</Knop>
+          </div>
+        </div>
+      ))}
+      {gekozen.length > 0 && (
+        <div className="mt-1 mb-2">
+          <button type="button" onClick={() => setOpenGekozen((o) => !o)} className="min-h-[44px] text-sm font-semibold text-blue-700 underline" data-testid="kenteken-gekozen">
+            {openGekozen ? "Verberg" : "Bekijk"} gekozen kentekens ({gekozen.length})
+          </button>
+          {openGekozen && gekozen.map((k) => (
+            <div key={k.kenteken} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-white border border-slate-100 px-3 py-2 mb-1 text-sm">
+              <span className="font-mono text-slate-700">{k.kenteken}</span>
+              <span className="font-semibold text-slate-900">{k.keuze === "zaak" ? "auto van de zaak" : "privéauto (telt niet als kosten)"}</span>
+              <button type="button" onClick={() => onKenteken(k.kenteken, null)} className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700">Wijzigen</button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+function ExtraControles({ data, onBevestig, onBevestigAlles, onVerplaats, onOpenLease, onVerwijderDubbel, onActivaExcl, onKia, onKorGrens, onBelastingJaar, onKenteken }) {
   const uitOmzet = data.uitgavenAlsOmzet || [], dubbel = data.dubbeleBetalingen || [], lease = data.leaseSignalen || [], btw = data.btwSchuld;
   const inclBtw = data.activaInclBtw || [];
   const buitenland = data.buitenlandVerlegd || [];
@@ -346,9 +419,13 @@ function ExtraControles({ data, onBevestig, onBevestigAlles, onVerplaats, onOpen
   const kiaVragen = onKia ? data.kiaVragen || [] : [];
   const belastingJaar = onBelastingJaar ? data.belastingJaar || [] : [];
   const belastingGekozen = onBelastingJaar ? data.belastingJaarGekozen || [] : [];
-  if (!uitOmzet.length && !dubbel.length && !lease.length && !btw && !inclBtw.length && !buitenland.length && !korVerlegd.length && !korGrens.length && !kiaVragen.length && !belastingJaar.length && !belastingGekozen.length) return null;
+  const teruggaafOverb = data.teruggaafOverb || [];
+  const kentekens = onKenteken ? data.kentekens || [] : [];
+  if (!uitOmzet.length && !dubbel.length && !lease.length && !btw && !inclBtw.length && !buitenland.length && !korVerlegd.length && !korGrens.length && !kiaVragen.length && !belastingJaar.length && !belastingGekozen.length && !teruggaafOverb.length && !kentekens.length) return null;
   return (
     <>
+      <TeruggaafOverbVragen lijst={teruggaafOverb} onBevestig={onBevestig} />
+      <KentekenVragen lijst={kentekens} onKenteken={onKenteken} />
       <BelastingJaarVragen lijst={belastingJaar} gekozen={belastingGekozen} onBelastingJaar={onBelastingJaar} />
       {kiaVragen.map((j) => <KiaVraag key={j.jaar} j={j} onKia={onKia} />)}
       {/* V3R5 — mockup V3R5 (akkoord Boska 22-12): boven € 20.000 omzet stopt de KOR direct, vanaf de verkoop waarmee de grens wordt overschreden. */}
@@ -476,7 +553,7 @@ function ExtraControles({ data, onBevestig, onBevestigAlles, onVerplaats, onOpen
   );
 }
 
-export default function AanvullendeControles({ data, onBevestig, onBevestigAlles, onToepassenTerugkerend, onToepassenTerugkerendAlle, onVerplaatsBijschrijvingen, onFactuurjaar, onFactuurjaarBoeking, onKostenVorigJaar, onOpenLease, onVerwijderDubbel, onActivaExcl, onKia, onKorGrens, onBelastingJaar }) {
+export default function AanvullendeControles({ data, onBevestig, onBevestigAlles, onToepassenTerugkerend, onToepassenTerugkerendAlle, onVerplaatsBijschrijvingen, onFactuurjaar, onFactuurjaarBoeking, onKostenVorigJaar, onOpenLease, onVerwijderDubbel, onActivaExcl, onKia, onKorGrens, onBelastingJaar, onKenteken }) {
   const [openOverride, setOpenOverride] = useState(null);
   const dicht = useSubkaartDicht();
   const sprongRef = useOpenOnJump(setOpenOverride);
@@ -538,7 +615,7 @@ export default function AanvullendeControles({ data, onBevestig, onBevestigAlles
             <p className="text-xs text-slate-400">Groen = transacties · grijs = geen mutaties (saldo klopt) · amber = controleren · licht = buiten de geladen periode</p>
           </div>
 
-          <ExtraControles data={data} onBevestig={onBevestig} onBevestigAlles={onBevestigAlles} onVerplaats={onVerplaatsBijschrijvingen} onOpenLease={onOpenLease} onVerwijderDubbel={onVerwijderDubbel} onActivaExcl={onActivaExcl} onKia={onKia} onKorGrens={onKorGrens} onBelastingJaar={onBelastingJaar} />
+          <ExtraControles data={data} onBevestig={onBevestig} onBevestigAlles={onBevestigAlles} onVerplaats={onVerplaatsBijschrijvingen} onOpenLease={onOpenLease} onVerwijderDubbel={onVerwijderDubbel} onActivaExcl={onActivaExcl} onKia={onKia} onKorGrens={onKorGrens} onBelastingJaar={onBelastingJaar} onKenteken={onKenteken} />
 
           <FactuurjaarBlok overzicht={data.factuurjaar} uit={data.factuurjaarUit} onFactuurjaar={onFactuurjaar} onFactuurjaarBoeking={onFactuurjaarBoeking} />
 

@@ -1004,6 +1004,12 @@ export function belastingSoortUitKenmerk(tx) {
   // V4R5 — ook het losse betalingskenmerk (Rabobank-kolom e.d., V4R4); Boska 23-12 "Ja".
   const tekst = `${tx.description || ""} ${tx.fullDescription || ""} ${schoonKenmerk(tx.kenmerk)}`;
   if (/\b[A-Z0-9]{1,3}-[A-Z0-9]{1,3}-[A-Z0-9]{1,3}\b\s+\d{2}-\d{2}-\d{4}\s+t\/m\b/i.test(tekst)) return "Belastingen: MRB";
+  // V5R1 — Koenders v15 (Boska 24-12): "6-VLN-96 LET OP, NIEUW TARIEF 16-02-2021 t/m …" en "RESTSCHULD … tm …" zijn ook MRB,
+  // net als "TERUGGAAF NR. … MOTORRYTUIGENB.22"; teruggaven IB en Zvw: "IB/PVV 2020" en "BIJDRAGE ZVW 2020".
+  if (/\b(?=[A-Z0-9-]*[A-Z])(?=[A-Z0-9-]*\d)[A-Z0-9]{1,3}-[A-Z0-9]{1,3}-[A-Z0-9]{1,3}\b\s+(?:LET OP,? NIEUW TARIEF|RESTSCHULD)\s*\d{2}-\d{2}-\d{4}\s*(?:t\/m|tm)\b/i.test(tekst)) return "Belastingen: MRB";
+  if (/MOTORR[IY]{1,2}TUIGENB/i.test(tekst) && /belastingdienst|teruggaaf|teveelbet/i.test(`${tekst} ${tx.counterparty || ""}`)) return "Belastingen: MRB";
+  if (/\bIB\/PVV\s+20\d{2}\b/i.test(tekst)) return "Belastingen: IH";
+  if (/\bBIJDRAGE\s+ZVW\s+20\d{2}\b/i.test(tekst)) return "Belastingen: ZVW";
   // nieuw-V7R4 — "TERUGGAAF NR. … OB.2EKWART25": btw-teruggaaf (analyse Dakhlaoui v23, Boska 17-11)
   if (/teruggaaf/i.test(tekst) && /\bOB\.|\bOB\s+\d|omzetbelasting/i.test(tekst)) return "Belastingen: OB";
   const m = /(?<![\d])(\d{4})[ .]?(\d{4})[ .]?(\d{4})[ .]?(\d{4})(?![\d])/.exec(tekst);
