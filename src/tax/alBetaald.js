@@ -17,6 +17,11 @@ const jaarVanBetaling = (tx) => {
   if (tx.date) { const d = new Date(tx.date); if (!Number.isNaN(d.getTime())) return d.getFullYear(); }
   return Number(tx.year) || Number(String(tx.month || "").slice(0, 4)) || null;
 };
+const maandVan = (tx) => {
+  const d = tx.date instanceof Date ? tx.date : tx.date ? new Date(tx.date) : null;
+  if (d && !Number.isNaN(d.getTime())) return d.getMonth() + 1;
+  return Number(String(tx.month || "").slice(5, 7)) || null;
+};
 // Laatste jaar (hooguit één jaar na het jaar van betalen: vooruitbetaalde voorlopige aanslag) dat eindigt op cijfer c.
 const jaarUitCijfer = (c, jaarTx) => { if (!jaarTx || !/^\d$/.test(String(c))) return null; let y = jaarTx + 1; while (y % 10 !== Number(c)) y--; return y; };
 const tvNaarKwartaal = (tv) => KWARTAAL_TV[tv] || (tv >= 1 && tv <= 12 ? Math.ceil(tv / 3) : null);
@@ -28,8 +33,19 @@ export function soortAlBetaald(category) {
   return null;
 }
 
+// V4R9 — Boska 24-12 "als het onduidelijk is zet het in controle": een eigen keuze in Controleren (bevestigdeControles
+// "belJaar|<id>" = { jaar, kwartaal } of { geen: true }) gaat voor alles.
+export const keuzeSleutel = (tx) => `belJaar|${tx.id}`;
+const keuzeVan = (tx, keuzes) => {
+  const k = keuzes?.[keuzeSleutel(tx)];
+  return k && typeof k === "object" ? k : null;
+};
+
 // Belastingjaar en (btw) kwartaal van één betaling: { jaar, kwartaal, bron } of { jaar: null }.
-export function belastingPeriodeVan(tx) {
+export function belastingPeriodeVan(tx, keuzes = null) {
+  const keuze = keuzeVan(tx, keuzes);
+  if (keuze?.geen) return { jaar: null, kwartaal: null, bron: "geen" };
+  if (keuze?.jaar) return { jaar: Number(keuze.jaar), kwartaal: keuze.kwartaal ? Number(keuze.kwartaal) : null, bron: "gekozen" };
   const tekst = `${tx.description || ""} ${tx.fullDescription || ""}`;
   const jaarTx = jaarVanBetaling(tx);
   // Teruggaaf omzetbelasting: "OB.3EKWART21" (kwartaal en jaar voluit in de omschrijving).
@@ -64,10 +80,10 @@ const tel = (bak, tx) => { bak.bedrag -= Number(tx.amount) || 0; bak.boekingen.p
 // Alles wat over `jaar` betaald is (bedrag positief = betaald, negatief = per saldo teruggekregen).
 // ob.kwartalen[1..4] per kwartaal, ob.zonderKwartaal = wel het jaar, niet het kwartaal.
 // onbekend = betaald IN `jaar` zonder herkenbaar belastingjaar (niet meegeteld). elders = betaald in `jaar` maar over een ander jaar.
-export function alBetaaldeBelasting(transactions, jaar) {
+export function alBetaaldeBelasting(transactions, jaar, keuzes = null) {
   const r = {
     ib: leeg(), zvw: leeg(),
-    ob: { totaal: 0, kwartalen: { 1: leeg(), 2: leeg(), 3: leeg(), 4: leeg() }, zonderKwartaal: leeg() },
+    ob: { totaal: 0, kwartalen: { 1: leeg(), 2: leeg(), 3: leeg(), 4: leeg() }, zonderKwartaal: leeg(), aangenomen: leeg() },
     onbekend: { ib: leeg(), zvw: leeg(), ob: leeg() },
     elders: { ihZvw: leeg(), ob: leeg() },
   };
@@ -76,9 +92,14 @@ export function alBetaaldeBelasting(transactions, jaar) {
     if (!tx || tx.isMirror || tx.nietBank || tx.synthetic) continue;
     const soort = soortAlBetaald(tx.category);
     if (!soort) continue;
-    const p = belastingPeriodeVan(tx);
+    const p = belastingPeriodeVan(tx, keuzes);
+    if (p.bron === "geen") continue; // in Controleren: "telt niet mee"
     if (p.jaar == null) {
-      if (jaarVanBetaling(tx) === Number(jaar)) tel(r.onbekend[soort], tx);
+      if (jaarVanBetaling(tx) !== Number(jaar)) continue;
+      // V4R9 — Boska 24-12: btw ontvangen in december zonder jaar gaat meestal over dat jaar zelf. Telt mee in het jaartotaal
+      // (geen kwartaal), zichtbaar als aanname. Niet voor IB/Zvw: een teruggaaf daarvan gaat vaak over een eerder jaar.
+      if (decemberAanname(tx, soort)) tel(r.ob.aangenomen, tx);
+      else tel(r.onbekend[soort], tx);
       continue;
     }
     if (p.jaar !== Number(jaar)) {
@@ -88,10 +109,47 @@ export function alBetaaldeBelasting(transactions, jaar) {
     if (soort === "ob") tel(p.kwartaal ? r.ob.kwartalen[p.kwartaal] : r.ob.zonderKwartaal, tx);
     else tel(r[soort], tx);
   }
-  r.ob.totaal = [1, 2, 3, 4].reduce((a, k) => a + r.ob.kwartalen[k].bedrag, 0) + r.ob.zonderKwartaal.bedrag;
+  r.ob.totaal = [1, 2, 3, 4].reduce((a, k) => a + r.ob.kwartalen[k].bedrag, 0) + r.ob.zonderKwartaal.bedrag + r.ob.aangenomen.bedrag;
   return r;
+}
+
+// V4R9 — december-aanname alleen voor gewone btw (niet naheffing over eerdere jaren) die echt van de Belastingdienst komt;
+// geld van een eigen rekening e.d. blijft een open punt zonder voorstel (foutenreview V4R9).
+function decemberAanname(tx, soort) {
+  return soort === "ob" && tx.category === "Belastingen: OB" && Number(tx.amount) > 0 && maandVan(tx) === 12
+    && /belastingdienst/i.test(String(tx.counterparty || ""));
 }
 
 // Nog te betalen (+) of terug te krijgen (−) = verschuldigd − al betaald. Afronding op centen.
 export const nogOpen = (verschuldigd, betaald) => Math.round(((Number(verschuldigd) || 0) - (Number(betaald) || 0)) * 100) / 100;
 export const heeftBedrag = (bak) => !!bak && (bak.boekingen.length > 0 || Math.abs(bak.bedrag) >= 0.005);
+
+// V4R9 — open punten voor Controleren: belastingbetalingen en teruggaven zonder herkenbaar jaar en zonder eigen keuze.
+// voorstel = jaar van ontvangst bij btw ontvangen in december (telt al mee als aanname), anders null.
+export function belastingJaarOpen(transactions, keuzes = null, opties = {}) {
+  const uit = [];
+  for (const tx of transactions || []) {
+    if (!tx || tx.isMirror || tx.nietBank || tx.synthetic) continue;
+    const soort = soortAlBetaald(tx.category);
+    if (!soort || keuzeVan(tx, keuzes)) continue;
+    if (belastingPeriodeVan(tx).jaar != null) continue;
+    const jaar = jaarVanBetaling(tx);
+    if (jaar == null) continue; // zonder bruikbare datum valt er niets te kiezen
+    if (opties.zonderOb?.(jaar) && soort === "ob") continue; // KOR het hele jaar: btw telt niet
+    if (opties.zonderIbZvw && soort !== "ob") continue; // BV: IB en Zvw staan niet in het overzicht
+    uit.push({ tx, soort, jaar, voorstel: decemberAanname(tx, soort) ? jaar : null });
+  }
+  return uit.sort((a, b) => (new Date(a.tx.date) - new Date(b.tx.date)) || 0);
+}
+
+// V4R9 (foutenreview) — boekingen waarvoor al een jaar of "telt niet mee" is gekozen, om die keuze te kunnen wijzigen.
+export function belastingJaarGekozen(transactions, keuzes = null) {
+  const uit = [];
+  for (const tx of transactions || []) {
+    if (!tx || tx.isMirror || tx.nietBank || tx.synthetic) continue;
+    if (!soortAlBetaald(tx.category)) continue;
+    const keuze = keuzeVan(tx, keuzes);
+    if (keuze) uit.push({ tx, keuze });
+  }
+  return uit.sort((a, b) => (new Date(a.tx.date) - new Date(b.tx.date)) || 0);
+}

@@ -263,16 +263,93 @@ function KiaVraag({ j, onKia }) {
     </div>
   );
 }
-function ExtraControles({ data, onBevestig, onBevestigAlles, onVerplaats, onOpenLease, onVerwijderDubbel, onActivaExcl, onKia, onKorGrens }) {
+
+// V4R9 — Boska 24-12: belastingbetaling of teruggaaf zonder jaar in omschrijving of kenmerk. Kies het jaar (en bij btw het
+// kwartaal) waar de belasting over gaat, of "telt niet mee". Bewaard in bevestigdeControles "belJaar|<id>".
+const SOORT_NAAM = { ib: "inkomstenbelasting", zvw: "Zvw", ob: "btw" };
+function BelastingJaarItem({ b, onBelastingJaar }) {
+  const tx = b.tx;
+  const [jaar, setJaar] = useState(String(b.voorstel || b.jaar - 1));
+  const [kw, setKw] = useState("");
+  const jaren = [b.jaar + 1, b.jaar, b.jaar - 1, b.jaar - 2, b.jaar - 3, b.jaar - 4];
+  const d = tx.date instanceof Date ? tx.date : new Date(tx.date);
+  const veld = "min-h-[44px] rounded-lg border border-slate-300 bg-white px-2 text-sm";
+  return (
+    <div className="rounded-lg bg-white border border-slate-100 p-3 mb-2" data-testid="belasting-jaar-vraag">
+      <p>
+        <strong>{eur(Math.abs(tx.amount))}</strong> {tx.amount > 0 ? "ontvangen" : "betaald"} op {d.toLocaleDateString("nl-NL")}{" "}
+        {tx.amount > 0 ? "van" : "aan"} <strong>{tx.counterparty || "onbekend"}</strong> · {tx.category}
+      </p>
+      <p className="text-slate-500 break-words">{tx.fullDescription || tx.description || "(geen omschrijving)"}</p>
+      {!/belastingdienst/i.test(String(tx.counterparty || "")) && (
+        <p className="text-amber-800">Deze boeking komt niet van de Belastingdienst. Is het bijvoorbeeld geld van een eigen rekening, kies dan "Telt niet mee" en deel de boeking anders in.</p>
+      )}
+      {b.voorstel && <p className="text-slate-500">Voorstel: {b.voorstel} (btw ontvangen in december gaat meestal over dat jaar). Telt nu al zo mee.</p>}
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <label className="text-sm text-slate-600">Over {SOORT_NAAM[b.soort]} van
+          <select className={`${veld} ml-1`} value={jaar} onChange={(e) => setJaar(e.target.value)}>
+            {jaren.map((j) => <option key={j} value={j}>{j}</option>)}
+          </select>
+        </label>
+        {b.soort === "ob" && (
+          <select className={veld} value={kw} onChange={(e) => setKw(e.target.value)} aria-label="Kwartaal">
+            <option value="">kwartaal onbekend</option>
+            {[1, 2, 3, 4].map((k) => <option key={k} value={k}>{k}e kwartaal</option>)}
+          </select>
+        )}
+        <Knop primair onClick={() => onBelastingJaar(tx, { jaar: Number(jaar), kwartaal: kw ? Number(kw) : null })}>Opslaan</Knop>
+        <Knop onClick={() => onBelastingJaar(tx, { geen: true })}>Telt niet mee</Knop>
+      </div>
+    </div>
+  );
+}
+// V4R9 (foutenreview) — gemaakte keuzes blijven zichtbaar (ingeklapt) en zijn te wijzigen.
+function BelastingJaarGekozen({ lijst, onBelastingJaar }) {
+  const [open, setOpen] = useState(false);
+  if (!lijst?.length) return null;
+  return (
+    <div className="mt-1 mb-2">
+      <button type="button" onClick={() => setOpen((o) => !o)} className="min-h-[44px] text-sm font-semibold text-blue-700 underline" data-testid="belasting-jaar-gekozen">
+        {open ? "Verberg" : "Bekijk"} gekozen belastingjaren ({lijst.length})
+      </button>
+      {open && lijst.map(({ tx, keuze }) => {
+        const d = tx.date instanceof Date ? tx.date : new Date(tx.date);
+        const wat = keuze.geen ? "telt niet mee" : `over ${keuze.jaar}${keuze.kwartaal ? `, kwartaal ${keuze.kwartaal}` : ""}`;
+        return (
+          <div key={tx.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-white border border-slate-100 px-3 py-2 mb-1 text-sm">
+            <span className="text-slate-700">{Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("nl-NL")} · {tx.counterparty || "onbekend"} · {eur(tx.amount)}</span>
+            <span className="font-semibold text-slate-900">{wat}</span>
+            <button type="button" onClick={() => onBelastingJaar(tx, null)} className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700">Wijzigen</button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+function BelastingJaarVragen({ lijst, gekozen, onBelastingJaar }) {
+  if ((!lijst?.length && !gekozen?.length) || !onBelastingJaar) return null;
+  return (
+    <div>
+      <h4 className="font-semibold text-slate-800 mb-1.5">Belasting: over welk jaar?</h4>
+      {lijst?.length > 0 && <p className="text-slate-500 mb-1.5">In de omschrijving en het betalingskenmerk staat niet over welk jaar deze betaling of teruggaaf gaat. Het Overzicht telt hem pas mee bij "al betaald" als het jaar gekozen is.</p>}
+      {(lijst || []).map((b) => <BelastingJaarItem key={b.tx.id} b={b} onBelastingJaar={onBelastingJaar} />)}
+      <BelastingJaarGekozen lijst={gekozen} onBelastingJaar={onBelastingJaar} />
+    </div>
+  );
+}
+function ExtraControles({ data, onBevestig, onBevestigAlles, onVerplaats, onOpenLease, onVerwijderDubbel, onActivaExcl, onKia, onKorGrens, onBelastingJaar }) {
   const uitOmzet = data.uitgavenAlsOmzet || [], dubbel = data.dubbeleBetalingen || [], lease = data.leaseSignalen || [], btw = data.btwSchuld;
   const inclBtw = data.activaInclBtw || [];
   const buitenland = data.buitenlandVerlegd || [];
   const korVerlegd = data.korVerlegd || [];
   const korGrens = data.korGrens || [];
   const kiaVragen = onKia ? data.kiaVragen || [] : [];
-  if (!uitOmzet.length && !dubbel.length && !lease.length && !btw && !inclBtw.length && !buitenland.length && !korVerlegd.length && !korGrens.length && !kiaVragen.length) return null;
+  const belastingJaar = onBelastingJaar ? data.belastingJaar || [] : [];
+  const belastingGekozen = onBelastingJaar ? data.belastingJaarGekozen || [] : [];
+  if (!uitOmzet.length && !dubbel.length && !lease.length && !btw && !inclBtw.length && !buitenland.length && !korVerlegd.length && !korGrens.length && !kiaVragen.length && !belastingJaar.length && !belastingGekozen.length) return null;
   return (
     <>
+      <BelastingJaarVragen lijst={belastingJaar} gekozen={belastingGekozen} onBelastingJaar={onBelastingJaar} />
       {kiaVragen.map((j) => <KiaVraag key={j.jaar} j={j} onKia={onKia} />)}
       {/* V3R5 — mockup V3R5 (akkoord Boska 22-12): boven € 20.000 omzet stopt de KOR direct, vanaf de verkoop waarmee de grens wordt overschreden. */}
       {korGrens.length > 0 && (
@@ -399,7 +476,7 @@ function ExtraControles({ data, onBevestig, onBevestigAlles, onVerplaats, onOpen
   );
 }
 
-export default function AanvullendeControles({ data, onBevestig, onBevestigAlles, onToepassenTerugkerend, onToepassenTerugkerendAlle, onVerplaatsBijschrijvingen, onFactuurjaar, onFactuurjaarBoeking, onKostenVorigJaar, onOpenLease, onVerwijderDubbel, onActivaExcl, onKia, onKorGrens }) {
+export default function AanvullendeControles({ data, onBevestig, onBevestigAlles, onToepassenTerugkerend, onToepassenTerugkerendAlle, onVerplaatsBijschrijvingen, onFactuurjaar, onFactuurjaarBoeking, onKostenVorigJaar, onOpenLease, onVerwijderDubbel, onActivaExcl, onKia, onKorGrens, onBelastingJaar }) {
   const [openOverride, setOpenOverride] = useState(null);
   const dicht = useSubkaartDicht();
   const sprongRef = useOpenOnJump(setOpenOverride);
@@ -461,7 +538,7 @@ export default function AanvullendeControles({ data, onBevestig, onBevestigAlles
             <p className="text-xs text-slate-400">Groen = transacties · grijs = geen mutaties (saldo klopt) · amber = controleren · licht = buiten de geladen periode</p>
           </div>
 
-          <ExtraControles data={data} onBevestig={onBevestig} onBevestigAlles={onBevestigAlles} onVerplaats={onVerplaatsBijschrijvingen} onOpenLease={onOpenLease} onVerwijderDubbel={onVerwijderDubbel} onActivaExcl={onActivaExcl} onKia={onKia} onKorGrens={onKorGrens} />
+          <ExtraControles data={data} onBevestig={onBevestig} onBevestigAlles={onBevestigAlles} onVerplaats={onVerplaatsBijschrijvingen} onOpenLease={onOpenLease} onVerwijderDubbel={onVerwijderDubbel} onActivaExcl={onActivaExcl} onKia={onKia} onKorGrens={onKorGrens} onBelastingJaar={onBelastingJaar} />
 
           <FactuurjaarBlok overzicht={data.factuurjaar} uit={data.factuurjaarUit} onFactuurjaar={onFactuurjaar} onFactuurjaarBoeking={onFactuurjaarBoeking} />
 

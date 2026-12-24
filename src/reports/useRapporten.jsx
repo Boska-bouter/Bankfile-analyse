@@ -23,7 +23,7 @@ import { buildOnderbouwingHtml, downloadOnderbouwing } from "./onderbouwing.js";
 import { printHtmlDocument } from "./printReport.js";
 import { buildPriveSamenvattingHtml } from "./prive/budgetRapport.js";
 import { metRapportKop } from "./rapportKop.js";
-import { voorlopigPerJaar } from "./voorlopigeAanslag.js";
+import { alBetaaldeBelasting } from "../tax/alBetaald.js";
 import { toonMelding } from "../components/shared/bevestig.jsx"; // V3R6
 
 export function useRapporten({
@@ -127,7 +127,7 @@ export function useRapporten({
       if (hk > ibVoor + 0.005) hkNoot = { totaal: hk, vervalt: hk - ibVoor };
     }
     const totaal = delen.filter((d) => d.telt || rechtsvorm === "bv").reduce((a, d) => a + d.bedrag, 0);
-    return { jaar: y, periode: yearPeriod[y]?.label, omzetNetto: s.zakelijkeInkomstenNetto - (s.verkoopOnderneming || 0), winst: s.winstWv ?? s.winst, aftrekken, belastbaar, hkNoot, belasting: { delen, totaal, btw: btwSaldo } };
+    return { jaar: y, periode: yearPeriod[y]?.label, omzetNetto: s.zakelijkeInkomstenNetto - (s.verkoopOnderneming || 0), winst: s.winstWv ?? s.winst, aftrekken, belastbaar, hkNoot, belasting: { delen, totaal, btw: btwSaldo }, alBetaald: alBetaaldeBelasting(classified || [], y, bevestigdeControles) }; // V4R9 — jaaroverzicht
   };
   const [onderbouwingKeuze, setOnderbouwingKeuze] = useState(null);
   const [onderbouwingHtml, setOnderbouwingHtml] = useState(null);
@@ -183,7 +183,6 @@ export function useRapporten({
     setKlantSamenvattingHtml(metRapportKop(buildKlantSamenvattingHtml({
       klantNaam: eigenNamen?.ondernemer, rechtsvorm,
       jaren: jaren.map(klantJaarData),
-      voorlopig: rechtsvorm === "bv" ? null : voorlopigPerJaar(jaren, (y) => klantJaarData(y).belasting?.totaal ?? null, voorlopigeAanslag),
       profiel: dossierProfiel,
       openPunten: alleStappen.map((s) => ({ label: s.label, count: s.count })),
       // nieuw-V3R7 — vanuit Eenvoudig: één regel met de zekerheid per jaar (onzeker bedrag in euro's).

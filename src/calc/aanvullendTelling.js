@@ -6,5 +6,5 @@ export function telAanvullend(ac) {
     + (ac.uitgavenAlsOmzet?.length || 0) + (ac.dubbeleBetalingen || []).filter((d) => !d.tip).length + (ac.leaseSignalen?.length || 0)
     + (ac.kiaVragen || []).reduce((n, j) => n + (j.open?.length || 0), 0) + (ac.btwSchuld ? 1 : 0)
     + (ac.activaInclBtw?.length || 0) + (ac.buitenlandVerlegd?.length || 0) + (ac.korVerlegd?.length || 0)
-    + (ac.korGrens?.length || 0) + (ac.grooteTeruggaven?.length || 0); // zelfde telling als het paneel zelf
+    + (ac.korGrens?.length || 0) + (ac.grooteTeruggaven?.length || 0) + (ac.belastingJaar?.length || 0); // zelfde telling als het paneel zelf
 }

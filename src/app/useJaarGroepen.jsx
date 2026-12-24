@@ -214,7 +214,7 @@ export function useJaarGroepen(invoer) {
   // (zzp) of Vpb (BV). Positief = te betalen, negatief = terug te krijgen.
   const belastingTotaalJaar = useBelastingTotaalJaar({
     activeYear, dashboardAangifteIndicatie, dashboardVpbIndicatie, korRegeling, quarterlyBtwData,
-    rechtsvorm, classified,
+    rechtsvorm, classified, bevestigdeControles,
   });
   // v283 — zelfde drieluik (Omzet incl. BTW / Omzet excl. BTW / Zakelijke kosten) als de
   // "kerncijfers"-kaart in het BV-Aangiftevoorstel (reports/aangiftevoorstel-bv.js), nu ook als korte

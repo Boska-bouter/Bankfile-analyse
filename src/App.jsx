@@ -1,5 +1,5 @@
 import { markeerOmzetViaRekening } from "./classification/omzetViaRekening.js";
-import { soortAlBetaald, belastingPeriodeVan } from "./tax/alBetaald.js";
+import { soortAlBetaald, belastingPeriodeVan, belastingJaarOpen, belastingJaarGekozen, keuzeSleutel as belJaarSleutel } from "./tax/alBetaald.js";
 import { kmBekend, kmMaxVoorJaar } from "./tax/kmVergoeding.js";
 import { useCallback, useEffect, useMemo, useRef, useState, startTransition } from "react";
 import { balansSleutel, haalMeldingen } from "./reports/aangiftevoorstel.js";
@@ -1543,6 +1543,9 @@ export default function App() {
       factuurjaarUit: !!bevestigdeControles?.factuurjaar?.uit,
       kostenVorigJaar: classified.filter((t) => t.kostenjaarVerschoven),
       // nieuw-V3R0 — grote teruggaven (>= € 1.000) in januari–juni in een kostencategorie: horen ze bij het vorige jaar?
+      // V4R9 — Boska 24-12: belastingbetaling of teruggaaf zonder jaar in omschrijving of kenmerk → kiezen in Controleren.
+      belastingJaar: modus?.berekening === "prive" ? [] : belastingJaarOpen(classified, bevestigdeControles, { zonderOb: (j) => korHeelJaar(j), zonderIbZvw: rechtsvorm === "bv" }),
+      belastingJaarGekozen: modus?.berekening === "prive" ? [] : belastingJaarGekozen(classified, bevestigdeControles), // telt niet als open punt
       grooteTeruggaven: (() => {
         const jaren = new Set(allTransactions.map((t) => t.year));
         return classified.filter((t) => !t.isMirror && !t.kostenjaarVerschoven && t.amount >= 1000 && fiscalTreatmentOf(t.category, t) === "kosten"
@@ -1603,6 +1606,7 @@ export default function App() {
     return { ...(prev || {}), kostenVorigJaar: [...set], kostenVorigJaarNiet: [...niet] };
   });
   const bevestigControle = (sleutel) => setBevestigdeControles((prev) => ({ ...prev, [sleutel]: true }));
+  const zetBelastingJaar = (tx, waarde) => setBevestigdeControles((prev) => ({ ...prev, [belJaarSleutel(tx)]: waarde })); // V4R9
   const bevestigControles = (sleutels) => setBevestigdeControles((prev) => { const next = { ...prev }; for (const k of sleutels) next[k] = true; return next; });
   const herroepControle = (sleutel) => setBevestigdeControles((prev) => { const next = { ...prev }; delete next[sleutel]; return next; });
   const toepassenTerugkerend = (t) => {
@@ -1795,7 +1799,7 @@ export default function App() {
     pendingPersonReview, personBulkAction, personReviewSectionRef, personSearch, personSummary,
     reviewedOverigKeys, reviewedPersonKeys,
     priGroupForYear, priGroupShown, privateLoanSummary, priveOnlyDossier, priveRekeningGeladen,
-    removeDuplicateGroup, removeDuplicates, removeFile, requestSetCategoryZakelijkPercentage, requestSetRekeningPercentage, restoreDuplicateGroup, verwijderDubbel, zetActivaExcl, zetKia, korStoptHier,
+    removeDuplicateGroup, removeDuplicates, removeFile, requestSetCategoryZakelijkPercentage, requestSetRekeningPercentage, restoreDuplicateGroup, verwijderDubbel, zetActivaExcl, zetKia, korStoptHier, zetBelastingJaar,
     setActivaDetailsModalKey, setAutoStatus, setDismissedDuplicateNotice, setDuplicateDetailGroup, setEnergieZakelijkPercentageStatus,
     setGemeentelijkeKostenZakelijkPercentageStatus, setHelpPopupChapter, setHuurZakelijkPercentageStatus, setIncomeSearch, setKmVergoedingField,
     setLeaseDetailsModalKey, openLeaseWizard, addManualLease, removeManualLease, koppelBetalingen, wijsKandidatenAf, behandelAlsLease, wijsZoekAf, verwachteLeaseOverig, setLoanDetailsModalKey, setOpenConfidenceLevel, setOverigSearch, setPersonSearch,

@@ -7,10 +7,10 @@ import { alBetaaldeBelasting } from "../tax/alBetaald.js";
 export function useBelastingTotaalJaar(p) {
   const {
     activeYear, dashboardAangifteIndicatie, dashboardVpbIndicatie, korRegeling, quarterlyBtwData,
-    rechtsvorm, classified,
+    rechtsvorm, classified, bevestigdeControles,
   } = p;
   // V4R7 — Boska 23-12: wat volgens de bank al betaald is over dit jaar (IB, Zvw, btw per kwartaal), zie tax/alBetaald.js.
-  const alBetaald = useMemo(() => (activeYear ? alBetaaldeBelasting(classified || [], activeYear) : null), [classified, activeYear]);
+  const alBetaald = useMemo(() => (activeYear ? alBetaaldeBelasting(classified || [], activeYear, bevestigdeControles) : null), [classified, activeYear, bevestigdeControles]);
 
   return useMemo(() => {
     if (!activeYear) return null;

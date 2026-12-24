@@ -317,7 +317,11 @@ export function useDashboardCards(p) {
                 const q = quarterlyBtwData.find((item) => item.kwartaal === kwartaal);
                 return q ? q.verschuldigdBtw21 + q.verschuldigdBtw9 - q.voorbelasting + (q.btwPrivegebruikAuto || 0) : 0;
               }),
-              subtitle: quartersOpenCount > 0 ? "nog niet aangegeven/betaald" : "Alle kwartalen bijgewerkt",
+              // V4R9 — Boska 24-12: "nog niet aangegeven/betaald" las als herhaling van de bankregels. Het gaat om de eigen
+              // afvinklijst (aangegeven + betaald per kwartaal, in het BTW-kwartaaloverzicht); nu met de kwartalen erbij.
+              subtitle: quartersOpenCount > 0
+                ? `Nog niet afgevinkt als aangegeven en betaald: ${checklistData.quartersOpen.map((q) => `Q${q.kwartaal}`).join(", ")} (afvinken in het kwartaaloverzicht)`
+                : "Alle kwartalen afgevinkt als aangegeven en betaald",
               tone: quartersOpenCount > 0 ? "attention" : "ok",
               hint: "Naar het BTW-kwartaaloverzicht",
               onClick: () => setShowQuarterlyBtwModal(true),

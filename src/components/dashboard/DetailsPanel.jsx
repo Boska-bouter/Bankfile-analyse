@@ -5,6 +5,7 @@ import IndicatieveAangifteCard from "./IndicatieveAangifteCard.jsx";
 import IndicatieveVpbCard from "./IndicatieveVpbCard.jsx";
 import { eur } from "../../utils/amounts.js";
 import { heeftBedrag } from "../../tax/alBetaald.js";
+import AlBetaaldLijst from "./AlBetaaldLijst.jsx";
 
 import { KNOP_PIL } from "../ui/stijl.js";
 // Fase 1, dashboard-restyling (Stijl F) — "Details en overzichten"-paneel onderaan het Overzicht-
@@ -37,50 +38,115 @@ function LinkOut({ label, onClick }) {
 
 
 // V4R7 — Belastingdienst rekent in hele euro's: een verschil onder € 1 telt als voldaan.
-function nogTekstBtw(nog, betaald) {
-  if (nog != null && nog <= -1 && betaald > 0) return `${eur(Math.abs(nog))} meer betaald dan berekend`;
-  return nogTekst(nog);
+// V4R9 — mockup Boska 24-12: "nog te betalen" (na wat volgens de bank al betaald is) is overal het hoofdbedrag.
+function openTekst(open, betaald) {
+  if (open == null) return "";
+  if (Math.abs(open) < 1) return "niets meer te betalen";
+  if (open < 0 && betaald > 0) return `${eur(Math.abs(open))} meer betaald dan berekend`;
+  return open < 0 ? `${eur(Math.abs(open))} nog te ontvangen` : `${eur(open)} nog te betalen`;
+}
+const openKleur = (open) => (open != null && open < 1 ? "ontvangen" : "betalen");
+
+const BD = /belastingdienst/i;
+function boekingTekst(tx) {
+  const d = tx.date instanceof Date ? tx.date : tx.date ? new Date(tx.date) : null;
+  const datum = d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString("nl-NL", { day: "numeric", month: "numeric", year: "numeric" }) : "";
+  const wie = String(tx.counterparty || "").trim();
+  const van = !wie ? "" : BD.test(wie) ? (tx.amount > 0 ? " van de Belastingdienst" : " aan de Belastingdienst") : `${tx.amount > 0 ? " van" : " aan"} ${wie} (niet de Belastingdienst)`;
+  return `${tx.amount > 0 ? "Ontvangen" : "Betaald"} ${datum}${van}`;
 }
 
-function nogTekst(nog) {
-  if (nog == null || Math.abs(nog) < 1) return "niets meer te betalen";
-  return nog < 0 ? `nog ${eur(Math.abs(nog))} terug te krijgen` : `nog ${eur(nog)} te betalen`;
-}
-
-function kwartaalSub(saldo, b) {
-  if (!heeftBedrag(b)) return null;
-  const open = saldo - b.bedrag;
-  const wat = b.bedrag < 0 ? "ontvangen" : "betaald";
-  if (Math.abs(open) < 1) return { sub: `${wat} volgens de bank ✓`, subKleur: "ok" };
-  // Meer betaald dan de app berekent: geen "te ontvangen" beloven (de aangifte zelf kan anders zijn), alleen het verschil noemen.
-  if (open < 0 && b.bedrag > 0) return { sub: `${wat} ${eur(Math.abs(b.bedrag))} · ${eur(Math.abs(open))} meer dan berekend` };
-  return { sub: `${wat} ${eur(Math.abs(b.bedrag))} · nog ${eur(Math.abs(open))} ${open < 0 ? "te ontvangen" : "te betalen"}` };
+function kwartaalRegel(l, saldo, b) {
+  const betaald = heeftBedrag(b) ? b.bedrag : 0;
+  const open = saldo - betaald;
+  const wat = betaald < 0 ? "ontvangen" : "betaald";
+  const sub = `berekend ${eur(Math.abs(saldo))}${saldo < -0.005 ? " terug" : ""} · ${heeftBedrag(b) ? `${wat} ${eur(Math.abs(betaald))}` : "nog niets betaald of ontvangen"}`;
+  return { ...l, value: openTekst(open, betaald), kleur: openKleur(open), sub };
 }
 
 function metBtwBetaald(card, bt) {
   const ob = bt?.alBetaald?.ob;
   if (!card || !ob || bt.btw == null) return card;
-  const kw = [1, 2, 3, 4].map((k) => ob.kwartalen[k]);
   const extra = [];
   if (heeftBedrag(ob.zonderKwartaal)) {
     const z = ob.zonderKwartaal.bedrag;
     extra.push({ label: z < 0 ? "Ontvangen, kwartaal onbekend" : "Betaald, kwartaal onbekend", value: `${eur(Math.abs(z))} ${z < 0 ? "ontvangen" : "betaald"}`, kleur: z < 0 ? "ontvangen" : "betalen" });
   }
-  const onb = bt.alBetaald.onbekend?.ob;
-  if (heeftBedrag(onb)) {
-    extra.push({ label: `In ${bt.jaar || "dit jaar"} ${onb.bedrag < 0 ? "ontvangen" : "betaald"}, belastingjaar onbekend (niet meegeteld)`, value: eur(Math.abs(onb.bedrag)), kleur: onb.bedrag < 0 ? "ontvangen" : "betalen" });
+  // V4R9 — Boska 24-12: per boeking datum en afzender, zodat duidelijk is welke boeking het is (bijv. € 4.500 van een eigen rekening).
+  for (const tx of ob.aangenomen?.boekingen || []) {
+    extra.push({ label: `${boekingTekst(tx)}, zonder jaar: voorlopig ${bt.jaar} (bevestigen in Controleren)`, value: `${eur(Math.abs(tx.amount))} ${tx.amount > 0 ? "ontvangen" : "betaald"}`, kleur: tx.amount > 0 ? "ontvangen" : "betalen" });
   }
-  if (!kw.some(heeftBedrag) && !heeftBedrag(ob.zonderKwartaal)) return extra.length ? { ...card, lines: [...(card.lines || []), ...extra] } : card;
+  for (const tx of bt.alBetaald.onbekend?.ob?.boekingen || []) {
+    extra.push({ label: `${boekingTekst(tx)}, zonder jaar: telt nog niet mee (jaar kiezen in Controleren)`, value: `${eur(Math.abs(tx.amount))} ${tx.amount > 0 ? "ontvangen" : "betaald"}` });
+  }
   const lines = (card.lines || []).map((l) => {
     const k = Number(String(l.label).replace(/^Q/, ""));
-    const saldo = bt.alBetaald && card.saldoPerKwartaal ? card.saldoPerKwartaal[k - 1] : null;
-    const s = saldo == null ? null : kwartaalSub(saldo, ob.kwartalen[k]);
-    return s ? { ...l, ...s } : l;
+    const saldo = card.saldoPerKwartaal ? card.saldoPerKwartaal[k - 1] : null;
+    return saldo == null ? l : kwartaalRegel(l, saldo, ob.kwartalen[k]);
   });
-  extra.push(bt.nogBtw <= -1 && bt.betaaldBtw > 0
-    ? { label: "Meer betaald dan berekend", value: eur(Math.abs(bt.nogBtw)), kleur: "ontvangen" }
-    : { label: "Nog te betalen (na wat al betaald is)", value: nogTekst(bt.nogBtw).replace(/^nog /, ""), kleur: bt.nogBtw <= -1 ? "ontvangen" : "betalen" });
-  return { ...card, lines: [...lines, ...extra] };
+  return { ...card, value: openTekst(bt.nogBtw, bt.betaaldBtw), valueKleur: openKleur(bt.nogBtw), lines: [...lines, ...extra] };
+}
+
+// V4R9 — mockup Boska 24-12: één jaaroverzicht met per belasting berekend, al betaald (bank) en nog te betalen, plus totaal.
+// btw: meer betaald dan berekend (de aangifte kan anders zijn); IB/Zvw: terug bij de definitieve aanslag.
+function nogCel(open, betaald, btw = false) {
+  if (Math.abs(open) < 1) return <span className="text-emerald-700">€ 0,00</span>;
+  if (open < 0) return <span className="text-emerald-700">{eur(Math.abs(open))} {btw && betaald > 0 ? "meer betaald" : "terug"}</span>;
+  return eur(open);
+}
+function JaarOverzichtBelasting({ year, bt, rechtsvorm }) {
+  const ab = bt.alBetaald;
+  const rijen = rechtsvorm === "bv"
+    ? [{ label: "Vennootschapsbelasting", berekend: bt.delen[0]?.bedrag || 0, betaald: null }]
+    : [
+        { label: "Inkomstenbelasting", berekend: bt.delen[0]?.bedrag || 0, betaald: ab ? ab.ib.bedrag : 0 },
+        { label: "Zvw-bijdrage", berekend: bt.delen[1]?.bedrag || 0, betaald: ab ? ab.zvw.bedrag : 0 },
+      ];
+  if (bt.btw != null) rijen.push({ label: "Btw (4 kwartalen)", berekend: bt.btw, betaald: bt.betaaldBtw || 0, btw: true });
+  const som = (f) => rijen.reduce((a, r) => a + (f(r) || 0), 0);
+  const tot = { berekend: som((r) => r.berekend), betaald: som((r) => r.betaald) };
+  tot.open = tot.berekend - tot.betaald;
+  const boekingen = ab ? [...ab.ib.boekingen, ...ab.zvw.boekingen, ...[1, 2, 3, 4].flatMap((k) => ab.ob.kwartalen[k].boekingen), ...ab.ob.zonderKwartaal.boekingen, ...(ab.ob.aangenomen?.boekingen || [])] : [];
+  const onbekend = ab ? [...ab.onbekend.ib.boekingen, ...ab.onbekend.zvw.boekingen, ...ab.onbekend.ob.boekingen] : [];
+  const cel = "py-2 px-2 text-right tabular-nums whitespace-nowrap";
+  return (
+    <div className="mt-4 rounded-paneel border border-slate-200 bg-slate-50 px-4 py-3" data-testid="jaaroverzicht-belasting">
+      <p className="text-sm font-bold text-slate-900">Jaaroverzicht belasting {year}</p>
+      <p className="text-klein text-slate-500">Al betaald = wat volgens de bank over {year} is betaald (min teruggaven), ook als dat later is gebeurd. Indicatief.</p>
+      <table className="mt-2 w-full border-collapse text-sm">
+        <thead>
+          <tr className="border-b border-slate-200 text-xs text-slate-500">
+            <th className="py-1.5 px-2 text-left font-semibold">Belasting over {year}</th>
+            <th className="py-1.5 px-2 text-right font-semibold">Berekend</th>
+            <th className="py-1.5 px-2 text-right font-semibold">Al betaald (bank)</th>
+            <th className="py-1.5 px-2 text-right font-semibold">Nog te betalen</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rijen.map((r) => (
+            <tr key={r.label} className="border-b border-slate-100">
+              <td className="py-2 px-2 text-slate-700">{r.label}</td>
+              <td className={`${cel} text-slate-600`}>{eur(r.berekend)}</td>
+              <td className={`${cel} text-slate-600`}>{r.betaald == null ? "—" : `${eur(Math.abs(r.betaald))}${r.betaald < -0.005 ? " terug" : ""}`}</td>
+              <td className={`${cel} font-semibold text-slate-900`}>{nogCel(r.berekend - (r.betaald || 0), r.betaald || 0, r.btw)}</td>
+            </tr>
+          ))}
+          <tr>
+            <td className="pt-3 px-2 font-bold text-slate-900">Totaal</td>
+            <td className={`${cel} pt-3 font-bold text-slate-700`}>{eur(tot.berekend)}</td>
+            <td className={`${cel} pt-3 font-bold text-slate-700`}>{eur(Math.abs(tot.betaald))}{tot.betaald < -0.005 ? " terug" : ""}</td>
+            <td className={`${cel} pt-3 text-lg font-bold text-slate-900`} data-testid="jaaroverzicht-nog">{nogCel(tot.open, tot.betaald)}</td>
+          </tr>
+        </tbody>
+      </table>
+      <div className="mt-1 flex flex-wrap items-center gap-x-3">
+        <AlBetaaldLijst boekingen={boekingen} />
+        {onbekend.length > 0 && (
+          <span className="text-xs text-amber-800">{onbekend.length === 1 ? "1 boeking" : `${onbekend.length} boekingen`} zonder belastingjaar: telt nog niet mee, jaar kiezen in Controleren (Aanvullende controles).</span>
+        )}
+      </div>
+    </div>
+  );
 }
 
 export default function DetailsPanel({
@@ -256,8 +322,6 @@ export default function DetailsPanel({
                 breakdown={omzetBreakdown}
                 showTrend={showTrend}
                 prevWinst={previousWinst}
-                onShowFullCalculation={onShowFullCalculation}
-                alBetaald={belastingTotaal?.alBetaald}
               />
               <div className="flex flex-col gap-4">
                 {keuzelijsten}
@@ -269,36 +333,7 @@ export default function DetailsPanel({
           )
         )}
 
-        {belastingTotaal && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 rounded-paneel border border-slate-200 bg-slate-50 px-4 py-3">
-            <div>
-              <p className="text-sm font-bold text-slate-900">Jaarlijks te betalen / terug te krijgen {year}</p>
-              <p className="text-klein text-slate-500">
-                {belastingTotaal.delen.map((d) => `${d.label} ${eur(d.bedrag)}`).join(" + ")} · indicatief
-              </p>
-            </div>
-            <p className="text-lg font-bold text-slate-900">
-              {eur(Math.abs(belastingTotaal.totaal))}{" "}
-              <span className="text-xs font-semibold text-slate-500">{belastingTotaal.totaal < 0 ? "terug te krijgen" : "te betalen"}</span>
-            </p>
-            {Math.abs(belastingTotaal.betaaldJaar || 0) >= 0.005 && (
-              <p className="basis-full text-klein text-slate-600" data-testid="jaarregel-al-betaald">
-                Al {belastingTotaal.betaaldJaar < 0 ? "teruggekregen" : "betaald"} volgens de bank {eur(Math.abs(belastingTotaal.betaaldJaar))}{" · "}
-                <span className="font-semibold text-slate-800">{nogTekst(belastingTotaal.nogJaar)}</span>
-              </p>
-            )}
-            {belastingTotaal.btw != null && (
-              <p className="basis-full text-klein text-slate-500 border-t border-slate-200 pt-2 mt-1">
-                Daarnaast, per kwartaal aangegeven en los van het jaarbedrag: BTW-saldo {year}{" "}
-                <span className="font-semibold text-slate-700">{eur(Math.abs(belastingTotaal.btw))} {belastingTotaal.btw < 0 ? "terug te krijgen" : "te betalen"}</span>
-                {Math.abs(belastingTotaal.betaaldBtw || 0) >= 0.005 && (
-                  <>; al {belastingTotaal.betaaldBtw < 0 ? "ontvangen" : "betaald"} {eur(Math.abs(belastingTotaal.betaaldBtw))},{" "}
-                    <span className="font-semibold text-slate-700">{nogTekstBtw(belastingTotaal.nogBtw, belastingTotaal.betaaldBtw)}</span></>
-                )}
-              </p>
-            )}
-          </div>
-        )}
+        {belastingTotaal && <JaarOverzichtBelasting year={year} bt={belastingTotaal} rechtsvorm={rechtsvorm} />}
 
           </>
         )}
