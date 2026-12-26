@@ -59,6 +59,19 @@ select {
 .fixed.inset-0.bg-slate-900\/50 { height: 100vh; height: 100dvh; }
 body:has(.fixed.inset-0.bg-slate-900\/50) .onderbalk { display: none; }
 
+/* V5R3 — iPad beginscherm-app: onderbalk vast op de echte onderkant van het scherm en zijbalk precies schermhoog,
+   ook als iPadOS na het toetsenbord (of na een pauze) een te kleine schermhoogte blijft gebruiken. Waarden zet
+   src/utils/schermHerstel.js; zonder data-scherm-vast (Safari, Split View) blijft alles zoals het was. */
+html[data-scherm-vast] .onderbalk {
+  position: fixed !important;
+  top: calc(var(--scherm-h) - var(--balk-h)) !important;
+  bottom: auto !important;
+  left: var(--zijbalk-r, 0px);
+  right: 0;
+}
+html[data-scherm-vast] .onderbalk-ruimte { height: var(--balk-h); }
+html[data-scherm-vast] .sb-root { height: var(--scherm-h) !important; }
+
 /* Bedragen en cijfers: cijfers van gelijke breedte, zodat kolommen en totalen onder elkaar goed te vergelijken zijn. */
 body { font-variant-numeric: tabular-nums; }
 

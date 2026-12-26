@@ -2679,6 +2679,8 @@ export default function App() {
         )}
       </main>
 
+      {/* V5R3 — ruimte voor de onderbalk als die op de iPad vast aan de schermrand staat (index.css data-scherm-vast) */}
+      <div className="onderbalk-ruimte" aria-hidden="true" />
       {/* Vaste onderbalk (neemt zelf ruimte in): de knoppen "Hulpvraag of feedback" en "Categorieën" komen
           daardoor nooit over de tekst heen te hangen. */}
       <div

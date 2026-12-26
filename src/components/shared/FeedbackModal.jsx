@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { X } from "lucide-react";
 import { APP_RELEASE } from "../../version.js";
+import { schermGegevens } from "../../utils/schermHerstel.js";
 import { sessieVerlopen, meldSessieVerlopen } from "../../dossier/useSessieWaarschuwing.jsx";
 
 export const FEEDBACK_ENDPOINT = "/api/feedback";
@@ -8,7 +9,8 @@ export const FEEDBACK_ENDPOINT = "/api/feedback";
 const NOODMAIL = "paul@paulgerits.eu";
 
 // Hulpvraag of feedback: de app stuurt de tekst naar een Cloudflare-Worker (zie /worker/feedback) die het naar de
-// maker mailt. Er gaan geen dossiergegevens mee: alleen wat de gebruiker zelf typt, het releasenummer, en (door
+// maker mailt. Er gaan geen dossiergegevens mee: alleen wat de gebruiker zelf typt, het releasenummer, de schermmaten
+// (V5R3, voor schermproblemen op de iPad), en (door
 // Cloudflare toegevoegd) het e-mailadres waarmee is ingelogd, zodat er geantwoord kan worden.
 export default function FeedbackModal({ onClose, voorinvullen = null }) {
   const [soort, setSoort] = useState("Hulpvraag");
@@ -18,9 +20,11 @@ export default function FeedbackModal({ onClose, voorinvullen = null }) {
   const [sessieWeg, setSessieWeg] = useState(false);
   const [status, setStatus] = useState("invullen"); // invullen | bezig | verstuurd | mislukt
   const [gekopieerd, setGekopieerd] = useState(false);
+  // V5R3 — schermmaten meten vóór het venster de onderbalk verbergt
+  const [scherm] = useState(() => schermGegevens());
 
   const subject = `[BankafschriftenTool] ${soort}${onderwerp.trim() ? `: ${onderwerp.trim()}` : ""}`;
-  const body = `${bericht.trim()}\n\n—\n${naam.trim() ? `Van: ${naam.trim()}\n` : ""}App: ${APP_RELEASE}`;
+  const body = `${bericht.trim()}\n\n—\n${naam.trim() ? `Van: ${naam.trim()}\n` : ""}App: ${APP_RELEASE}\nScherm: ${scherm}`;
   const kanVersturen = bericht.trim().length > 0 && status !== "bezig";
 
   const versturen = async () => {
@@ -29,7 +33,7 @@ export default function FeedbackModal({ onClose, voorinvullen = null }) {
       const r = await fetch(FEEDBACK_ENDPOINT, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ soort, naam: naam.trim(), onderwerp: onderwerp.trim(), bericht: bericht.trim(), release: APP_RELEASE }),
+        body: JSON.stringify({ soort, naam: naam.trim(), onderwerp: onderwerp.trim(), bericht: bericht.trim(), release: APP_RELEASE, scherm }),
       });
       const d = await r.json().catch(() => ({}));
       if (r.ok && d.ok) { setStatus("verstuurd"); return; }

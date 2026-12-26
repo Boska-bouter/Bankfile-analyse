@@ -137,10 +137,11 @@ export default {
     const onderwerp = schoon(body?.onderwerp, MAX.onderwerp);
     const bericht = schoon(body?.bericht, MAX.bericht);
     const release = schoon(body?.release, 40);
+    const scherm = schoon(body?.scherm, 300); // V5R3 — schermmaten van het apparaat (geen dossiergegevens)
     if (!bericht) return json({ ok: false, fout: "Bericht is leeg" }, 400);
 
     const subject = `[BankafschriftenTool] ${soort}${onderwerp ? `: ${onderwerp.replace(/[\r\n]+/g, " ")}` : ""}`;
-    const regels = [`Van: ${naam || "(geen naam)"} <${email}>`, `App: ${release || "onbekend"}`];
+    const regels = [`Van: ${naam || "(geen naam)"} <${email}>`, `App: ${release || "onbekend"}`, ...(scherm ? [`Scherm: ${scherm}`] : [])];
     const text = `${bericht}\n\n—\n${regels.join("\n")}`;
     const html = `<div style="font-family:Arial,sans-serif;font-size:14px;white-space:pre-wrap">${esc(bericht)}</div><hr><p style="font-family:Arial,sans-serif;font-size:12px;color:#555">${regels.map(esc).join("<br>")}</p>`;
 
